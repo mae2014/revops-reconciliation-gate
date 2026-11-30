@@ -223,3 +223,93 @@ def test_finding_carries_every_required_field(tmp_path):
         assert key in f
     assert f["evidence"]["sources"] == [{"file": "crm_deals.csv", "key": "D-0001", "line": 2}]
     assert date.fromisoformat(f["evidence"]["compared"]["close_date"]) == date(2026, 10, 1)
+
+
+# -------------------------------------------------------------------------- R5 with instructed amounts
+def test_r5_cross_currency_payment_covers_invoice_through_instructed_amount(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{"currency": "USD"}], invoices=[paid(currency="USD", tax_amount="0.00")],
+                          settlements=[{"currency": "EUR", "settled_amount": "780.00", "instructed_currency": "USD",
+                                        "instructed_amount": "1000.00"}])
+    assert findings(folder, R5) == []  # the conversion loss (if any) is R6's, never counted twice
+
+
+# ---------------------------------------------------------------------------------------------- R6
+R6, R7, R8 = "R6_FX_RATE_DISCREPANCY", "R7_UNAPPLIED_CASH", "R8_DUPLICATE_INVOICE"
+
+
+@pytest.mark.parametrize("credited, expected", [
+    ("800.00", None),       # reference: 1000 USD = 800 EUR (1.25 USD per EUR)
+    ("792.00", None),       # -1.00 %: exactly at tolerance
+    ("791.92", "Low"),      # -1.01 %: 10.10 USD at risk = 8.08 EUR -> Low
+    ("700.00", "Medium"),   # -12.5 %: 125 USD = 100 EUR -> Medium
+    ("880.00", "Low"),      # +10 % above reference: flagged in either direction; 100 USD = 80 EUR
+])
+def test_r6_deviation_against_reference(tmp_path, credited, expected):
+    folder = make_dataset(tmp_path, deals=[{"currency": "USD"}], invoices=[paid(currency="USD", tax_amount="0.00")],
+                          settlements=[{"currency": "EUR", "settled_amount": credited, "instructed_currency": "USD",
+                                        "instructed_amount": "1000.00"}])
+    got = findings(folder, R6)
+    assert [f["severity"] for f in got] == ([expected] if expected else [])
+
+
+def test_r6_amount_evidence_and_cross_rate_between_two_non_eur_currencies(tmp_path):
+    # USD invoice credited in GBP. Reference GBP per USD = 0.80 / 1.25 = 0.64; 1000 USD -> 640 GBP.
+    folder = make_dataset(tmp_path, deals=[{"currency": "USD"}], invoices=[paid(currency="USD", tax_amount="0.00")],
+                          settlements=[{"currency": "GBP", "settled_amount": "608.00", "instructed_currency": "USD",
+                                        "instructed_amount": "1000.00"}])
+    (f,) = findings(folder, R6)
+    assert (f["amount_at_risk"], f["currency"], f["owner"]) == ("50.00", "USD", "Treasury")
+    c = f["evidence"]["compared"]
+    assert (c["reference_rate"], c["implicit_rate"], c["deviation_pct"], c["direction"]) == \
+           ("0.640000", "0.608000", "-5.0000", "below_reference")
+    assert {s["file"] for s in f["evidence"]["sources"]} == {"bank_settlements.csv", "billing_invoices.csv", "fx_rates.csv"}
+    assert f["amount_at_risk_reporting_eur"] == "40.00"  # 50 USD / 1.25
+
+
+def test_r6_ignores_pending_and_same_currency(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{}], invoices=[paid()], settlements=[
+        {"settlement_id": "STL-00001", "currency": "USD", "settled_amount": "1.00", "instructed_currency": "EUR",
+         "instructed_amount": "1200.00", "status": "pending"},
+        {"settlement_id": "STL-00002"}])
+    assert findings(folder, R6) == []
+
+
+# ---------------------------------------------------------------------------------------------- R7
+@pytest.mark.parametrize("amount, ccy, status, expected", [
+    ("1250.00", "USD", "settled", "High"),     # 1250 / 1.25 = 1000.00 EUR: High band starts here
+    ("124.99", "USD", "settled", "Low"),       # 99.99 EUR
+    ("80.00", "GBP", "settled", "Medium"),     # 100 EUR
+    ("5000.00", "EUR", "pending", None),
+    ("5000.00", "EUR", "reversed", None),
+])
+def test_r7_unapplied_cash(tmp_path, amount, ccy, status, expected):
+    folder = make_dataset(tmp_path, settlements=[{"invoice_id": "", "settled_amount": amount, "currency": ccy,
+                                                  "status": status}])
+    got = findings(folder, R7)
+    assert [f["severity"] for f in got] == ([expected] if expected else [])
+    if got:
+        assert got[0]["deal_id"] is None and got[0]["owner"] == "AR / Billing Ops"
+
+
+# ---------------------------------------------------------------------------------------------- R8
+def test_r8_flags_every_copy_after_the_first(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{}], invoices=[
+        {"invoice_id": "INV-00003", "issue_date": "2026-11-02"},
+        {"invoice_id": "INV-00001", "issue_date": "2026-11-04"},
+        {"invoice_id": "INV-00002", "issue_date": "2026-11-02"},
+    ], settlements=[])
+    got = findings(folder, R8)
+    assert [f["entity_id"] for f in got] == ["INV-00001", "INV-00003"]  # INV-00002 is the original
+    assert {f["severity"] for f in got} == {"High"} and got[0]["amount_at_risk"] == "1200.00"
+    assert findings(folder, R2) == []
+
+
+@pytest.mark.parametrize("second", [
+    {"status": "void"},                          # voided copy
+    {"billing_period_start": "2026-12-01"},      # next period
+    {"billed_amount": "500.00"},                 # different amount (an R2 matter, not a duplicate)
+])
+def test_r8_decoys(tmp_path, second):
+    folder = make_dataset(tmp_path, deals=[{}], invoices=[{"invoice_id": "INV-00001"},
+                                                           {"invoice_id": "INV-00002", **second}], settlements=[])
+    assert findings(folder, R8) == []

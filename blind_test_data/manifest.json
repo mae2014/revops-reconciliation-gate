@@ -1,0 +1,22 @@
+{
+  "dataset": "blind_test_data",
+  "description": "Independent blind validation set. Synthetic; every name and figure is fictitious.",
+  "as_of_date": "2026-12-31",
+  "generator": "tools/generate_blind_test.py (seeded, independent of generate_sample_data.py)",
+  "seed": 20270101,
+  "decoys": {
+    "D-2001": "lost deal",
+    "D-2016": "closed exactly 5 days ago",
+    "D-2017": "lost deal",
+    "D-2031": "50% with approval",
+    "D-2049": "still a proposal",
+    "D-2060": "void copy then a single live invoice",
+    "D-2071": "paid in three exact parts",
+    "D-2085": "exactly at the cap",
+    "D-2091": "converted 0.9% below reference: inside the 1.50% tolerance",
+    "D-2094": "billed 0.01 above contract: inside tolerance",
+    "D-2102": "open and overdue, but not failed or past_due",
+    "STL-60295": "reversed",
+    "STL-60313": "pending, not cash yet"
+  }
+}

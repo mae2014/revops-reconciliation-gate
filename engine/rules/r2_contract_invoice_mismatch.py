@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import date
 from decimal import Decimal
 
-from ..policy import Policy
-from ..schema import Dataset
-from .common import Finding, expected_amount, source
+from .common import Context, Finding, expected_amount, source
 
+OWNER = "Billing Lead"
 RULE_ID = "R2_CONTRACT_INVOICE_MISMATCH"
 HIGH_FROM, MEDIUM_FROM = Decimal("1000"), Decimal("100")
 
 
-def evaluate(ds: Dataset, policy: Policy, as_of: date) -> list[Finding]:
+def evaluate(ctx: Context) -> list[Finding]:
+    ds, policy, as_of = ctx.ds, ctx.policy, ctx.as_of
     deals = ds.deals_by_id
     out = []
     for inv in ds.invoices.rows:
@@ -31,7 +30,7 @@ def evaluate(ds: Dataset, policy: Policy, as_of: date) -> list[Finding]:
             severity = "High" if diff >= HIGH_FROM else "Medium" if diff >= MEDIUM_FROM else "Low"
             amount, issue = diff, ("underbilled" if billed < expected else "overbilled")
         out.append(Finding(
-            RULE_ID, "invoice", inv["invoice_id"], d, severity, amount, d["currency"],
+            RULE_ID, OWNER, "invoice", inv["invoice_id"], d, severity, amount, d["currency"],
             compared={"issue": issue, "billed_amount": billed, "invoice_currency": inv["currency"],
                       "expected_amount": expected, "contract_currency": d["currency"],
                       "contracted_mrr": d["contracted_mrr"], "billing_cycle": d["billing_cycle"],

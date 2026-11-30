@@ -23,12 +23,41 @@ CENT = Decimal("0.01")
 TAX_RATE = {"EUR": Decimal("0.20"), "GBP": Decimal("0.20"), "USD": Decimal("0.00")}
 DEFAULT_METHOD = {"EUR": "sepa_debit", "GBP": "card", "USD": "ach_debit"}
 
+FX_START = date(2026, 8, 1)
+SEVERITY_BANDS = ((Decimal("1000"), "High"), (Decimal("100"), "Medium"))
+OWNERS = {
+    "R1_UNBILLED_WON": "Billing Lead", "R2_CONTRACT_INVOICE_MISMATCH": "Billing Lead",
+    "R3_UNAUTHORIZED_DISCOUNT": "VP Sales", "R4_FAILED_PAYMENT_DUNNING": "Billing Support",
+    "R5_INVOICE_CASH_GAP": "AR / Billing Ops", "R6_FX_RATE_DISCREPANCY": "Treasury",
+    "R7_UNAPPLIED_CASH": "AR / Billing Ops", "R8_DUPLICATE_INVOICE": "Billing Lead",
+}
+
+
+def fx_rate(ccy: str, on: date) -> Decimal:
+    """Units of ccy for 1 EUR. Deterministic synthetic curve, 6 decimals."""
+    if ccy == "EUR":
+        return Decimal(1)
+    i = (on - FX_START).days
+    if ccy == "USD":
+        return Decimal("1.080000") + Decimal("0.000250") * (((i * 7) % 29) - 14)
+    return Decimal("0.850000") + Decimal("0.000200") * (((i * 5) % 23) - 11)
+
+
+def to_eur(amount: Decimal, ccy: str) -> Decimal:
+    return money(amount / fx_rate(ccy, AS_OF))
+
+
+def band(eur: Decimal) -> str:
+    return next((sev for floor, sev in SEVERITY_BANDS if eur >= floor), "Low")
+
+
 POLICY = {
     "max_discount_pct_without_approval": Decimal("15"),
     "max_days_close_to_invoice": 3,
     "dunning_critical_attempts": 2,
     "dunning_critical_days_past_due": 7,
     "amount_tolerance": Decimal("0.01"),
+    "fx_tolerance_pct": Decimal("1.00"),
 }
 
 
@@ -99,6 +128,8 @@ class Settlement:
     currency: str
     payment_method: str
     status: str = "settled"
+    instructed_currency: str = ""
+    instructed_amount: Decimal | None = None
 
 
 @dataclass
@@ -107,6 +138,7 @@ class Book:
     invoices: list[Invoice] = field(default_factory=list)
     settlements: list[Settlement] = field(default_factory=list)
     expected: list[dict] = field(default_factory=list)
+    decoys_extra: dict = field(default_factory=dict)
     _inv: int = 10000
     _stl: int = 50000
 
@@ -122,8 +154,9 @@ class Book:
                amount: Decimal, currency: str, note: str) -> None:
         self.expected.append({
             "rule_id": rule, "entity_type": entity_type, "entity_id": entity_id,
-            "expected_severity": severity, "amount_at_risk": f"{money(amount)}",
-            "currency": currency, "scenario": note,
+            "expected_severity": severity, "owner": OWNERS[rule], "amount_at_risk": f"{money(amount)}",
+            "currency": currency, "amount_at_risk_reporting_eur": f"{to_eur(money(amount), currency)}",
+            "scenario": note,
         })
 
     # -- builders ---------------------------------------------------------------------------
@@ -350,9 +383,57 @@ def build() -> Book:
     b.expect("R2_CONTRACT_INVOICE_MISMATCH", "invoice", inv.invoice_id, "High", D("3200.00"), "USD",
              "invoiced in EUR on a USD contract")
 
-    # ---- 8. Known gap kept visible: unapplied cash ----------------------------------------
-    b.settlements.append(Settlement(b.next_stl(), "", d("2026-11-23"), D("1476.00"), "EUR",
-                                    "bank_transfer"))
+    # ---- 8. R7 Unapplied cash ------------------------------------------------------------
+    for cur, amount, when in [("EUR", "1476.00", "2026-11-23"), ("USD", "85.00", "2026-11-26")]:
+        stl = Settlement(b.next_stl(), "", d(when), D(amount), cur, "bank_transfer")
+        b.settlements.append(stl)
+        b.expect("R7_UNAPPLIED_CASH", "settlement", stl.settlement_id, band(to_eur(D(amount), cur)), D(amount),
+                 cur, "cash received with no invoice reference")
+    # decoy: unapplied but still pending, not cash yet
+    b.settlements.append(Settlement(b.next_stl(), "", d("2026-11-29"), D("300.00"), "GBP", "bank_transfer",
+                                    status="pending"))
+    b.decoys_extra["STL-%05d" % b._stl] = "unapplied movement still pending: not cash yet"
+
+    # ---- 9. R6 FX rate discrepancy (invoice paid in another currency) --------------------
+    def cross_paid(did, name, cur, cycle, mrr, cd, terms, pay_day, deviation):
+        deal = Deal(did, name, d(cd), "growth", cycle, cur, D(mrr), payment_terms_days=terms, owner="S. Okafor")
+        b.deals.append(deal)
+        inv = Invoice(b.next_inv(), deal, deal.close_date, deal.close_date + timedelta(days=1),
+                      deal.expected_amount, "paid", 1)
+        b.invoices.append(inv)
+        when = d(pay_day)
+        ref = fx_rate("EUR", when) / fx_rate(cur, when)  # EUR per 1 unit of invoice currency
+        settled = money(inv.total * ref * (1 + deviation))
+        stl = Settlement(b.next_stl(), inv.invoice_id, when, settled, "EUR", "bank_transfer",
+                         instructed_currency=cur, instructed_amount=inv.total)
+        b.settlements.append(stl)
+        return inv, stl, ref
+
+    inv, stl, ref = cross_paid("D-1060", "Halo Analytics Inc", "USD", "monthly", "2400.00", "2026-11-03", 15,
+                               "2026-11-17", D("-0.030"))
+    amt = abs(inv.total - stl.settled_amount / ref)
+    b.expect("R6_FX_RATE_DISCREPANCY", "settlement", stl.settlement_id, band(to_eur(money(amt), "USD")), amt,
+             "USD", "USD invoice paid in EUR at 3.0% below the reference rate")
+    inv, stl, ref = cross_paid("D-1061", "Iris Hospitality Ltd", "GBP", "annual", "1500.00", "2026-10-07", 30,
+                               "2026-11-05", D("-0.025"))
+    amt = abs(inv.total - stl.settled_amount / ref)
+    b.expect("R6_FX_RATE_DISCREPANCY", "settlement", stl.settlement_id, band(to_eur(money(amt), "GBP")), amt,
+             "GBP", "GBP annual invoice paid in EUR at 2.5% below the reference rate")
+    cross_paid("D-1062", "Jasper Coffee Inc", "USD", "monthly", "1500.00", "2026-11-02", 15, "2026-11-16",
+               D("-0.004"))  # decoy: inside tolerance, and fully covered for R5
+
+    # ---- 10. R8 Duplicate invoices ---------------------------------------------------------
+    for did, name, mrr, cd in [("D-1063", "Kite Robotics GmbH", "960.00", "2026-11-09"),
+                               ("D-1064", "Lotus Yoga SAS", "320.00", "2026-11-14")]:
+        deal = Deal(did, name, d(cd), "growth", "monthly", "EUR", D(mrr), owner="M. Laurent")
+        b.deals.append(deal)
+        first = Invoice(b.next_inv(), deal, deal.close_date, deal.close_date + timedelta(days=1),
+                        deal.expected_amount, "open", 0)
+        dup = Invoice(b.next_inv(), deal, deal.close_date, deal.close_date + timedelta(days=3),
+                      deal.expected_amount, "open", 0)
+        b.invoices += [first, dup]
+        b.expect("R8_DUPLICATE_INVOICE", "invoice", dup.invoice_id, band(to_eur(dup.total, "EUR")), dup.total,
+                 "EUR", "second invoice for the same period and amount, issued 2 days later")
     return b
 
 
@@ -379,9 +460,16 @@ def write(book: Book, out: Path) -> None:
            i.last_failure_reason] for i in book.invoices])
     dump("bank_settlements.csv",
          ["settlement_id", "invoice_id", "settlement_date", "settled_amount", "currency",
-          "payment_method", "status"],
+          "payment_method", "status", "instructed_currency", "instructed_amount"],
          [[s.settlement_id, s.invoice_id, s.settlement_date, money(s.settled_amount), s.currency,
-           s.payment_method, s.status] for s in book.settlements])
+           s.payment_method, s.status, s.instructed_currency,
+           "" if s.instructed_amount is None else money(s.instructed_amount)] for s in book.settlements])
+    rates, day = [], FX_START
+    while day <= AS_OF:
+        for ccy, source in (("USD", "SYNTHETIC_REF"), ("GBP", "SYNTHETIC_REF")):
+            rates.append([day, "EUR", ccy, f"{fx_rate(ccy, day):.6f}", source])
+        day += timedelta(days=1)
+    dump("fx_rates.csv", ["rate_date", "base_currency", "quote_currency", "fx_rate", "source"], rates)
     dump("revops_policy.csv",
          ["policy_key", "value", "unit", "owner", "description"],
          [["max_discount_pct_without_approval", "15", "percent", "VP Sales",
@@ -393,10 +481,12 @@ def write(book: Book, out: Path) -> None:
           ["dunning_critical_days_past_due", "7", "days", "Billing Lead",
            "Days past due from which a dunning ticket becomes critical"],
           ["amount_tolerance", "0.01", "currency_amount", "Finance Controller",
-           "Absolute difference tolerated when comparing two amounts in the same currency"]])
+           "Absolute difference tolerated when comparing two amounts in the same currency"],
+          ["fx_tolerance_pct", "1.00", "percent", "Treasury",
+           "Deviation tolerated between an implicit conversion rate and the reference rate"]])
     dump("expected_findings.csv",
-         ["rule_id", "entity_type", "entity_id", "expected_severity", "amount_at_risk", "currency",
-          "scenario"],
+         ["rule_id", "entity_type", "entity_id", "expected_severity", "owner", "amount_at_risk", "currency",
+          "amount_at_risk_reporting_eur", "scenario"],
          [list(r.values()) for r in sorted(book.expected, key=lambda r: (r["rule_id"], r["entity_id"]))])
 
     manifest = {
@@ -408,6 +498,7 @@ def write(book: Book, out: Path) -> None:
             "deals": len(book.deals),
             "invoices": len(book.invoices),
             "settlements": len(book.settlements),
+            "fx_rates": (AS_OF - FX_START).days * 2 + 2,
             "expected_findings": len(book.expected),
         },
         "expected_findings_by_rule": {
@@ -420,16 +511,17 @@ def write(book: Book, out: Path) -> None:
             "D-1036": "still in negotiation",
             "D-1037": "closed exactly 3 days ago: boundary, not late",
             "D-1041": "annual price with cents (333.33 x 12 = 3,999.96) billed exactly",
-            "D-1042": "wrong invoice voided, then reissued at the right amount",
+            "D-1042": "wrong invoice voided, then reissued at the right amount (not a duplicate for R8)",
             "D-1046": "22% discount with an approved exception",
             "D-1047": "15% discount, exactly at the cap",
             "D-1048": "30% discount pending, but the deal was lost",
             "D-1053": "invoice open, not yet due",
             "D-1057": "paid with two bank transfers that add up exactly",
+            "D-1062": "USD invoice paid in EUR at 0.4% from reference: inside FX tolerance, fully covered for R5",
+            **book.decoys_extra,
         },
-        "known_gaps": {
-            "unapplied_cash": "one EUR bank transfer with no invoice_id; no rule covers it in v1",
-        },
+        "reporting_currency": "EUR",
+        "fx_closing_rates_as_of": {c: f"{fx_rate(c, AS_OF):.6f}" for c in ("USD", "GBP")},
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 

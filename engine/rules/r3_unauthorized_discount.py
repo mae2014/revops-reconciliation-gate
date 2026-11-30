@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import date
 from decimal import Decimal
 
-from ..policy import Policy
-from ..schema import Dataset
-from .common import Finding, source
+from .common import Context, Finding, source
 
+OWNER = "VP Sales"
 RULE_ID = "R3_UNAUTHORIZED_DISCOUNT"
 HUNDRED = Decimal(100)
 
 
-def evaluate(ds: Dataset, policy: Policy, as_of: date) -> list[Finding]:
+def evaluate(ctx: Context) -> list[Finding]:
+    ds, policy, as_of = ctx.ds, ctx.policy, ctx.as_of
     cap = policy.max_discount_pct_without_approval
     out = []
     for d in ds.deals.rows:
@@ -27,7 +26,7 @@ def evaluate(ds: Dataset, policy: Policy, as_of: date) -> list[Finding]:
         else:  # list price cannot be derived from a 100 % discount
             amount, list_text = Decimal(0), "undefined (100% discount)"
         out.append(Finding(
-            RULE_ID, "deal", d["deal_id"], d, "High" if d["approval_status"] == "rejected" else "Medium",
+            RULE_ID, OWNER, "deal", d["deal_id"], d, "High" if d["approval_status"] == "rejected" else "Medium",
             amount, d["currency"],
             compared={"discount_pct": disc, "cap_pct": cap, "excess_pct": disc - cap,
                       "approval_status": d["approval_status"], "contracted_mrr": d["contracted_mrr"],

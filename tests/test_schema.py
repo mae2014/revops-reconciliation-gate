@@ -28,7 +28,8 @@ def one(errs, **match):
 def test_sample_data_passes(sample_copy):
     ds, errs = load_dataset(sample_copy)
     assert errs == [] and ds is not None
-    assert len(ds.deals.rows) == 59 and len(ds.invoices.rows) == 84 and len(ds.settlements.rows) == 51
+    assert len(ds.deals.rows) == 64 and len(ds.invoices.rows) == 91 and len(ds.settlements.rows) == 56
+    assert len(ds.fx.rows) == 244
 
 
 def test_anomaly_has_the_five_fields(sample_copy):
@@ -186,7 +187,7 @@ def test_ragged_row(sample_copy):
     path = sample_copy / "bank_settlements.csv"
     with path.open("a", encoding="utf-8") as f:
         f.write("STL-59999,INV-10001,2026-11-01\n")
-    one(anomalies(sample_copy), file="bank_settlements.csv", row=53, expected="7 fields, found 3")
+    one(anomalies(sample_copy), file="bank_settlements.csv", row=58, expected="9 fields, found 3")
 
 
 def test_every_anomaly_is_reported_not_only_the_first(sample_copy):
@@ -203,15 +204,15 @@ def test_blocked_run_executes_no_rule(sample_copy):
     doc = run(sample_copy)
     assert doc["status"] == "blocked"
     assert doc["findings"] == [] and "kpis" not in doc
-    assert doc["data_checks"]["label"] == "Data checks: 3 of 4 passed"
+    assert doc["data_checks"]["label"] == "Data checks: 4 of 5 passed"
 
 
-def test_cli_exit_code_when_blocked(sample_copy, tmp_path, capsys):
-    edit_csv(sample_copy / "crm_deals.csv", lambda h, rows: rows[0].update(stage="won"))
-    code = main(["--data", str(sample_copy), "--as-of", "2026-11-30", "--out", str(tmp_path / "o" / "run.json")])
+def test_cli_exit_code_when_blocked(in_tmp, capsys):
+    edit_csv(in_tmp / "sample_data" / "crm_deals.csv", lambda h, rows: rows[0].update(stage="won"))
+    code = main(["--data", "sample_data", "--as-of", "2026-11-30", "--out", "o/run.json"])
     assert code == 1
-    assert "BLOCKED: 1 schema anomaly" in capsys.readouterr().err
-    assert (tmp_path / "o" / "run.json").exists()
+    assert "BLOCKED: 1 validation anomaly" in capsys.readouterr().err
+    assert (in_tmp / "o" / "run.json").exists()
 
 
 def test_cli_rejects_bad_as_of(tmp_path):
@@ -224,3 +225,44 @@ def test_mini_dataset_helper_is_valid(tmp_path):
     folder = make_dataset(tmp_path / "d", deals=[{}])
     assert load_dataset(folder)[1] == []
     assert AS_OF == date(2026, 11, 30)
+
+
+# ---------------------------------------------------------------------- settlements and FX contracts
+def test_stl_r1_instructed_fields_go_together(sample_copy):
+    edit_csv(sample_copy / "bank_settlements.csv", lambda h, rows: rows[0].update(instructed_currency="USD"))
+    one(anomalies(sample_copy), file="bank_settlements.csv", column="instructed_amount",
+        expected="instructed_currency and instructed_amount both present or both empty (STL-R1)")
+
+
+def test_stl_r2_same_currency_must_match(sample_copy):
+    def f(h, rows):
+        rows[0].update(instructed_currency=rows[0]["currency"], instructed_amount="1.00")
+    edit_csv(sample_copy / "bank_settlements.csv", f)
+    one(anomalies(sample_copy), column="instructed_amount",
+        expected="instructed_amount = settled_amount when instructed_currency = currency (STL-R2)")
+
+
+def test_fx_rate_scale_and_base(sample_copy):
+    def f(h, rows):
+        rows[0].update(fx_rate="1.0765001")
+        rows[1].update(base_currency="USD")
+    edit_csv(sample_copy / "fx_rates.csv", f)
+    errs = anomalies(sample_copy)
+    one(errs, file="fx_rates.csv", column="fx_rate", expected="a decimal number with at most 6 decimals")
+    one(errs, file="fx_rates.csv", column="base_currency", value="USD", expected="one of EUR")
+
+
+def test_fx_r1_missing_closing_rate_blocks_the_run(sample_copy):
+    edit_csv(sample_copy / "fx_rates.csv",
+             lambda h, rows: (h, [r for r in rows if not (r["rate_date"] == "2026-11-30" and r["quote_currency"] == "GBP")]))
+    doc = run(sample_copy)
+    assert doc["status"] == "blocked"
+    one(doc["data_checks"]["anomalies"], file="fx_rates.csv", value="2026-11-30",
+        expected="a EUR/GBP rate on 2026-11-30 (FX-R1)")
+
+
+def test_fx_r2_missing_settlement_date_rate_blocks_the_run(sample_copy):
+    edit_csv(sample_copy / "fx_rates.csv",
+             lambda h, rows: (h, [r for r in rows if not (r["rate_date"] == "2026-11-17" and r["quote_currency"] == "USD")]))
+    doc = run(sample_copy)
+    one(doc["data_checks"]["anomalies"], value="2026-11-17", expected="a EUR/USD rate on 2026-11-17 (FX-R2)")

@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-from datetime import date
 
-from ..policy import Policy
-from ..schema import Dataset
-from .common import Finding, expected_amount, source
+from .common import Context, Finding, expected_amount, source
 
+OWNER = "Billing Lead"
 RULE_ID = "R1_UNBILLED_WON"
 
 
-def evaluate(ds: Dataset, policy: Policy, as_of: date) -> list[Finding]:
+def evaluate(ctx: Context) -> list[Finding]:
+    ds, policy, as_of = ctx.ds, ctx.policy, ctx.as_of
     invoiced = {i["deal_id"] for i in ds.invoices.rows if i["status"] != "void"}
     out = []
     for d in ds.deals.rows:
@@ -21,7 +20,7 @@ def evaluate(ds: Dataset, policy: Policy, as_of: date) -> list[Finding]:
         if days <= policy.max_days_close_to_invoice:
             continue
         out.append(Finding(
-            RULE_ID, "deal", d["deal_id"], d, "High", expected_amount(d), d["currency"],
+            RULE_ID, OWNER, "deal", d["deal_id"], d, "High", expected_amount(d), d["currency"],
             compared={"close_date": d["close_date"], "as_of_date": as_of, "days_since_close": days,
                       "max_days_close_to_invoice": policy.max_days_close_to_invoice,
                       "non_void_invoices": 0, "billing_cycle": d["billing_cycle"],

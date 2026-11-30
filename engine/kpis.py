@@ -1,27 +1,38 @@
-"""Per-currency KPIs, from reconciled rows only. No FX conversion in v1."""
+"""KPIs per currency and consolidated in EUR at the as_of closing rate.
+
+Only reconciled rows count: an invoice issued in another currency than its contract is excluded
+from billed figures and reported separately.
+"""
 
 from __future__ import annotations
 
-from datetime import date
 from decimal import Decimal
 
-from .rules.common import Finding, money
-from .schema import Dataset
+from .rules.common import Context, Finding, money
+from .rules.r5_invoice_cash_gap import instructed
 
 CURRENCIES = ("EUR", "USD", "GBP")
 LEAKAGE_RULES = {"R1_UNBILLED_WON", "R2_CONTRACT_INVOICE_MISMATCH", "R3_UNAUTHORIZED_DISCOUNT",
-                 "R5_INVOICE_CASH_GAP"}
-COLLECTION_RULES = {"R4_FAILED_PAYMENT_DUNNING"}
+                 "R5_INVOICE_CASH_GAP", "R6_FX_RATE_DISCREPANCY"}
 ZERO = Decimal(0)
+AMOUNT_KEYS = ("contracted_arr", "billed_arr", "arr_gap", "collected_cash", "billed_due_to_date",
+               "collected_on_due_to_date", "collection_gap_to_date",
+               "revenue_leakage_at_risk", "collections_at_risk", "unapplied_cash_amount",
+               "billing_integrity_at_risk")
 
 
-def compute(ds: Dataset, findings: list[Finding], as_of: date) -> dict[str, dict[str, str | int | None]]:
+def _sum(findings: list[Finding], ccy: str, rules: set[str]) -> Decimal:
+    return sum((money(f.amount_at_risk) for f in findings if f.currency == ccy and f.rule_id in rules), ZERO)
+
+
+def compute(ctx: Context, findings: list[Finding]) -> dict:
+    ds, as_of = ctx.ds, ctx.as_of
     deals = ds.deals_by_id
     invoices = {i["invoice_id"]: i for i in ds.invoices.rows}
     won = [d for d in ds.deals.rows if d["stage"] == "closed_won"]
 
     latest: dict[str, dict] = {}
-    mismatched: dict[str, int] = {c: 0 for c in CURRENCIES}
+    mismatched = {c: 0 for c in CURRENCIES}
     for inv in ds.invoices.rows:
         if inv["status"] == "void":
             continue
@@ -34,53 +45,70 @@ def compute(ds: Dataset, findings: list[Finding], as_of: date) -> dict[str, dict
         if cur is None or key > (cur["billing_period_start"], cur["issue_date"], cur["invoice_id"]):
             latest[d["deal_id"]] = inv
 
-    out: dict[str, dict] = {}
+    applied = [s for s in ds.settlements.rows if s["status"] == "settled" and s["invoice_id"]]
+    raw: dict[str, dict[str, Decimal | int]] = {}
     for c in CURRENCIES:
-        contracted = sum((d["contracted_mrr"] * 12 for d in won if d["currency"] == c), ZERO)
-        billed_arr = sum((inv["billed_amount"] * (12 if deals[did]["billing_cycle"] == "monthly" else 1)
-                          for did, inv in latest.items()
-                          if deals[did]["stage"] == "closed_won" and inv["currency"] == c), ZERO)
-        reconciled = [s for s in ds.settlements.rows
-                      if s["status"] == "settled" and s["invoice_id"] and s["currency"] == c
-                      and invoices[s["invoice_id"]]["currency"] == c]
-        collected = sum((s["settled_amount"] for s in reconciled), ZERO)
-        due_invoices = {i["invoice_id"] for i in ds.invoices.rows
-                        if i["status"] != "void" and i["currency"] == c and i["due_date"] <= as_of
-                        and deals[i["deal_id"]]["currency"] == c}
-        billed_due = sum((invoices[k]["billed_amount"] + invoices[k]["tax_amount"] for k in due_invoices), ZERO)
-        collected_due = sum((s["settled_amount"] for s in reconciled if s["invoice_id"] in due_invoices), ZERO)
-        unapplied = [s for s in ds.settlements.rows
-                     if s["status"] == "settled" and not s["invoice_id"] and s["currency"] == c]
-        leakage = sum((f.amount_at_risk for f in findings if f.currency == c and f.rule_id in LEAKAGE_RULES), ZERO)
-        collections = sum((f.amount_at_risk for f in findings
-                           if f.currency == c and f.rule_id in COLLECTION_RULES), ZERO)
-        out[c] = {
-            "contracted_arr": str(money(contracted)),
-            "billed_arr": str(money(billed_arr)),
-            "arr_gap": str(money(contracted - billed_arr)),
-            "collected_cash": str(money(collected)),
-            "billed_due_to_date": str(money(billed_due)),
-            "net_collection_rate_pct": (str(money(collected_due / billed_due * 100)) if billed_due else None),
-            "revenue_leakage_at_risk": str(money(leakage)),
-            "collections_at_risk": str(money(collections)),
-            "unapplied_cash_amount": str(money(sum((s["settled_amount"] for s in unapplied), ZERO))),
-            "unapplied_cash_count": len(unapplied),
+        due = {i["invoice_id"] for i in ds.invoices.rows
+               if i["status"] != "void" and i["currency"] == c and i["due_date"] <= as_of
+               and deals[i["deal_id"]]["currency"] == c}
+        r: dict[str, Decimal | int] = {
+            "contracted_arr": sum((d["contracted_mrr"] * 12 for d in won if d["currency"] == c), ZERO),
+            "billed_arr": sum((inv["billed_amount"] * (12 if deals[k]["billing_cycle"] == "monthly" else 1)
+                               for k, inv in latest.items()
+                               if deals[k]["stage"] == "closed_won" and inv["currency"] == c), ZERO),
+            "collected_cash": sum((s["settled_amount"] for s in applied if s["currency"] == c), ZERO),
+            "billed_due_to_date": sum((invoices[k]["billed_amount"] + invoices[k]["tax_amount"] for k in due), ZERO),
+            "_collected_on_due": sum((instructed(s)[1] for s in applied
+                                      if s["invoice_id"] in due and instructed(s)[0] == c), ZERO),
+            "revenue_leakage_at_risk": _sum(findings, c, LEAKAGE_RULES),
+            "collections_at_risk": _sum(findings, c, {"R4_FAILED_PAYMENT_DUNNING"}),
+            "unapplied_cash_amount": _sum(findings, c, {"R7_UNAPPLIED_CASH"}),
+            "unapplied_cash_count": sum(1 for f in findings if f.currency == c and f.rule_id == "R7_UNAPPLIED_CASH"),
+            "billing_integrity_at_risk": _sum(findings, c, {"R8_DUPLICATE_INVOICE"}),
             "invoices_excluded_currency_mismatch": mismatched[c],
         }
-    return out
+        r["arr_gap"] = r["contracted_arr"] - r["billed_arr"]
+        r["collected_on_due_to_date"] = r["_collected_on_due"]
+        r["collection_gap_to_date"] = r["billed_due_to_date"] - r["_collected_on_due"]
+        raw[c] = r
+
+    def present(r: dict, convert) -> dict:
+        out = {k: str(money(convert(r[k]))) for k in AMOUNT_KEYS}
+        billed_due, collected = convert(r["billed_due_to_date"]), convert(r["_collected_on_due"])
+        out["net_collection_rate_pct"] = str(money(collected / billed_due * 100)) if billed_due else None
+        out["unapplied_cash_count"] = r["unapplied_cash_count"]
+        out["invoices_excluded_currency_mismatch"] = r["invoices_excluded_currency_mismatch"]
+        return out
+
+    by_currency = {c: present(raw[c], lambda x: x) for c in CURRENCIES}
+    total: dict[str, Decimal | int] = {}
+    for c in CURRENCIES:
+        for k, v in raw[c].items():
+            add = ctx.fx.to_eur(v, c, as_of) if isinstance(v, Decimal) else v
+            total[k] = total.get(k, ZERO if isinstance(v, Decimal) else 0) + add
+    return {
+        "reporting_currency": "EUR",
+        "fx_closing_date": as_of.isoformat(),
+        "fx_closing_rates": {c: str(ctx.fx.rate(c, as_of)) for c in CURRENCIES if c != "EUR"},
+        "by_currency": by_currency,
+        "consolidated_eur": present(total, lambda x: x),
+    }
 
 
 DEFINITIONS = {
-    "contracted_arr": "Sum of contracted_mrr x 12 over closed_won deals in this currency.",
+    "contracted_arr": "Sum of contracted_mrr x 12 over closed_won deals.",
     "billed_arr": "Latest non-void invoice of each closed_won deal, annualized (x12 if monthly, x1 if annual). "
                   "Invoices whose currency differs from the contract are excluded.",
     "arr_gap": "contracted_arr - billed_arr.",
-    "collected_cash": "Settled movements tied to an invoice of the same currency.",
+    "collected_cash": "Settled movements tied to an invoice, by currency credited.",
     "billed_due_to_date": "Totals incl. tax of non-void invoices due on or before as_of_date, in the contract currency.",
-    "net_collection_rate_pct": "Collected cash on those invoices / billed_due_to_date x 100. Null when nothing is due.",
-    "revenue_leakage_at_risk": "Sum of amount_at_risk for R1, R2, R3 and R5. An exposure to verify, not a loss.",
+    "collected_on_due_to_date": "Cash received on invoices due to date, by instructed amount in the invoice currency.",
+    "collection_gap_to_date": "billed_due_to_date - collected_on_due_to_date.",
+    "net_collection_rate_pct": "Cash received on those invoices (instructed amount, invoice currency) / "
+                               "billed_due_to_date x 100. Null when nothing is due.",
+    "revenue_leakage_at_risk": "Sum of amount_at_risk for R1, R2, R3, R5 and R6. An exposure to verify, not a loss.",
     "collections_at_risk": "Sum of amount_at_risk for R4 (failed or past-due invoices).",
-    "unapplied_cash_amount": "Settled movements with no invoice_id. Known gap: no rule covers them in v1.",
-    "unapplied_cash_count": "Number of those movements.",
-    "invoices_excluded_currency_mismatch": "Non-void invoices issued in this currency on a contract in another one.",
+    "unapplied_cash_amount": "Sum of amount_at_risk for R7 (settled cash with no invoice).",
+    "billing_integrity_at_risk": "Sum of amount_at_risk for R8 (duplicate invoices: customer over-billing risk).",
+    "consolidated_eur": "Each currency converted at the fx_rates closing rate on as_of_date, then summed.",
 }

@@ -15,6 +15,7 @@ class Policy:
     dunning_critical_attempts: int
     dunning_critical_days_past_due: int
     amount_tolerance: Decimal
+    fx_tolerance_pct: Decimal
 
     @classmethod
     def from_dataset(cls, ds: Dataset) -> "Policy":
@@ -25,6 +26,7 @@ class Policy:
             dunning_critical_attempts=int(v["dunning_critical_attempts"]),
             dunning_critical_days_past_due=int(v["dunning_critical_days_past_due"]),
             amount_tolerance=v["amount_tolerance"],
+            fx_tolerance_pct=v["fx_tolerance_pct"],
         )
 
     def to_dict(self) -> dict[str, str]:

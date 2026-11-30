@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>RevOps Reconciliation Gate</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <p class="banner" id="banner">Synthetic Demo Data · Deterministic Rule Engine · Amount at risk = unverified exposure requiring human review.</p>
+  <header class="top">
+    <div class="brand">
+      <h1 id="title">RevOps Reconciliation Gate</h1>
+      <p class="sub" id="subtitle"></p>
+    </div>
+    <div class="tools">
+      <span class="badge" id="source-badge" hidden></span>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+      </div>
+      <label class="file">
+        <span id="load-label">Load run.json</span>
+        <input type="file" id="file-input" accept=".json,application/json">
+      </label>
+      <button type="button" id="demo-btn" class="ghost">Open demo</button>
+      <button type="button" id="purge-btn" class="ghost">Clear session</button>
+    </div>
+  </header>
+  <div class="frame">
+    <nav class="nav" aria-label="Views">
+      <button type="button" data-view="overview" aria-current="page">Overview</button>
+      <button type="button" data-view="exceptions">Exceptions register</button>
+      <button type="button" data-view="queue">Billing support queue</button>
+      <button type="button" data-view="benchmark">Benchmark</button>
+      <button type="button" data-view="audit">Audit and governance</button>
+    </nav>
+    <main id="main" tabindex="-1"></main>
+  </div>
+  <aside class="drawer" id="drawer" hidden aria-labelledby="drawer-title">
+    <div class="drawer-head">
+      <h2 id="drawer-title"></h2>
+      <button type="button" id="drawer-close" class="ghost">Close</button>
+    </div>
+    <div id="drawer-body"></div>
+  </aside>
+</body>
+</html>

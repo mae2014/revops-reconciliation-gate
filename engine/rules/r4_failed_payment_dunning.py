@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import date
 
-from ..policy import Policy
-from ..schema import Dataset
-from .common import Finding, source
+from .common import Context, Finding, source
 
+OWNER = "Billing Support"
 RULE_ID = "R4_FAILED_PAYMENT_DUNNING"
 
 ACTIONS = {
@@ -18,7 +16,8 @@ ACTIONS = {
 }
 
 
-def evaluate(ds: Dataset, policy: Policy, as_of: date) -> list[Finding]:
+def evaluate(ctx: Context) -> list[Finding]:
+    ds, policy, as_of = ctx.ds, ctx.policy, ctx.as_of
     deals = ds.deals_by_id
     out = []
     for inv in ds.invoices.rows:
@@ -30,7 +29,7 @@ def evaluate(ds: Dataset, policy: Policy, as_of: date) -> list[Finding]:
                     or days >= policy.dunning_critical_days_past_due)
         action = ACTIONS[inv["last_failure_reason"]]
         out.append(Finding(
-            RULE_ID, "invoice", inv["invoice_id"], d, "High" if critical else "Medium",
+            RULE_ID, OWNER, "invoice", inv["invoice_id"], d, "High" if critical else "Medium",
             inv["billed_amount"] + inv["tax_amount"], inv["currency"],
             compared={"status": inv["status"], "due_date": inv["due_date"], "days_past_due": days,
                       "attempt_count": inv["attempt_count"], "last_failure_reason": inv["last_failure_reason"],

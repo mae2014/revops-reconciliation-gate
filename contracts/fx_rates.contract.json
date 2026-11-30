@@ -1,0 +1,67 @@
+{
+  "contract": "fx_rates",
+  "version": "1.0.0",
+  "file": "fx_rates.csv",
+  "description": "Daily reference rates against the reporting currency (EUR). Used to consolidate KPIs and amounts at risk in EUR, and as the reference for R6.",
+  "primary_key": [
+    "rate_date",
+    "base_currency",
+    "quote_currency"
+  ],
+  "columns": [
+    {
+      "name": "rate_date",
+      "type": "date",
+      "required": true,
+      "format": "YYYY-MM-DD"
+    },
+    {
+      "name": "base_currency",
+      "type": "enum",
+      "required": true,
+      "values": [
+        "EUR"
+      ],
+      "description": "Reporting currency. Fixed to EUR in v1."
+    },
+    {
+      "name": "quote_currency",
+      "type": "enum",
+      "required": true,
+      "values": [
+        "USD",
+        "GBP"
+      ]
+    },
+    {
+      "name": "fx_rate",
+      "type": "decimal",
+      "required": true,
+      "scale": 6,
+      "min": "0.000001",
+      "description": "Units of quote_currency for 1 unit of base_currency (ECB convention: 1 EUR = fx_rate USD)."
+    },
+    {
+      "name": "source",
+      "type": "enum",
+      "required": true,
+      "values": [
+        "ECB_REF",
+        "FED_REF",
+        "BOE_REF",
+        "SYNTHETIC_REF"
+      ]
+    }
+  ],
+  "row_rules": [],
+  "run_rules": [
+    {
+      "id": "FX-R1",
+      "rule": "a rate exists on as_of_date for every non-EUR currency present in the data (closing rate used for EUR reporting)"
+    },
+    {
+      "id": "FX-R2",
+      "rule": "a rate exists on settlement_date for every non-EUR currency of a cross-currency settlement (R6 reference)"
+    }
+  ]
+}

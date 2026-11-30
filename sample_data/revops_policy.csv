@@ -4,3 +4,4 @@ max_days_close_to_invoice,3,days,Billing Lead,Maximum days between close_date an
 dunning_critical_attempts,2,attempts,Billing Lead,Failed collection attempts from which a dunning ticket becomes critical
 dunning_critical_days_past_due,7,days,Billing Lead,Days past due from which a dunning ticket becomes critical
 amount_tolerance,0.01,currency_amount,Finance Controller,Absolute difference tolerated when comparing two amounts in the same currency
+fx_tolerance_pct,1.00,percent,Treasury,Deviation tolerated between an implicit conversion rate and the reference rate

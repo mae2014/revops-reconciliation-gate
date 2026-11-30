@@ -1,24 +1,128 @@
 {
   "contract": "crm_deals",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "file": "crm_deals.csv",
   "description": "One row per commercial deal exported from the CRM. Source of truth for what was sold and on which terms.",
-  "primary_key": ["deal_id"],
+  "primary_key": [
+    "deal_id"
+  ],
   "columns": [
-    {"name": "deal_id", "type": "string", "required": true, "pattern": "^D-[0-9]{4}$", "description": "Stable CRM deal identifier."},
-    {"name": "account_name", "type": "string", "required": true, "max_length": 120, "description": "Customer legal or trading name."},
-    {"name": "stage", "type": "enum", "required": true, "values": ["prospecting", "qualified", "proposal", "negotiation", "closed_won", "closed_lost"], "description": "CRM pipeline stage. Only closed_won deals create a billing obligation."},
-    {"name": "close_date", "type": "date", "required": true, "format": "YYYY-MM-DD", "description": "Date the deal reached its current closed stage (expected close date for open stages)."},
-    {"name": "plan_tier", "type": "enum", "required": true, "values": ["starter", "growth", "enterprise"]},
-    {"name": "billing_cycle", "type": "enum", "required": true, "values": ["monthly", "annual"], "description": "monthly: one invoice per month of contracted_mrr. annual: one invoice per year of contracted_mrr x 12."},
-    {"name": "currency", "type": "enum", "required": true, "values": ["EUR", "USD", "GBP"], "description": "ISO 4217 currency of the contract. Added to the brief: without it, multi-currency checks are impossible."},
-    {"name": "contracted_mrr", "type": "decimal", "required": true, "scale": 2, "min": 0, "description": "Monthly recurring revenue AFTER discount, excluding tax. This is the amount the customer agreed to pay per month."},
-    {"name": "discount_pct", "type": "decimal", "required": true, "scale": 2, "min": 0, "max": 100, "description": "Discount granted versus list price, in percent (15 means 15%). Informational for pricing; governs the discount control."},
-    {"name": "payment_terms_days", "type": "integer", "required": true, "min": 0, "max": 180, "description": "Days between invoice issue_date and due_date agreed in the contract."},
-    {"name": "approval_status", "type": "enum", "required": true, "values": ["not_required", "pending", "approved", "rejected"], "description": "Status of the discount approval workflow."},
-    {"name": "owner", "type": "string", "required": true, "description": "Account executive accountable for the deal."}
+    {
+      "name": "deal_id",
+      "type": "string",
+      "required": true,
+      "pattern": "^D-[0-9]{4}$",
+      "description": "Stable CRM deal identifier."
+    },
+    {
+      "name": "account_name",
+      "type": "string",
+      "required": true,
+      "max_length": 120,
+      "description": "Customer legal or trading name.",
+      "formula_safe": true
+    },
+    {
+      "name": "stage",
+      "type": "enum",
+      "required": true,
+      "values": [
+        "prospecting",
+        "qualified",
+        "proposal",
+        "negotiation",
+        "closed_won",
+        "closed_lost"
+      ],
+      "description": "CRM pipeline stage. Only closed_won deals create a billing obligation."
+    },
+    {
+      "name": "close_date",
+      "type": "date",
+      "required": true,
+      "format": "YYYY-MM-DD",
+      "description": "Date the deal reached its current closed stage (expected close date for open stages)."
+    },
+    {
+      "name": "plan_tier",
+      "type": "enum",
+      "required": true,
+      "values": [
+        "starter",
+        "growth",
+        "enterprise"
+      ]
+    },
+    {
+      "name": "billing_cycle",
+      "type": "enum",
+      "required": true,
+      "values": [
+        "monthly",
+        "annual"
+      ],
+      "description": "monthly: one invoice per month of contracted_mrr. annual: one invoice per year of contracted_mrr x 12."
+    },
+    {
+      "name": "currency",
+      "type": "enum",
+      "required": true,
+      "values": [
+        "EUR",
+        "USD",
+        "GBP"
+      ],
+      "description": "ISO 4217 currency of the contract. Added to the brief: without it, multi-currency checks are impossible."
+    },
+    {
+      "name": "contracted_mrr",
+      "type": "decimal",
+      "required": true,
+      "scale": 2,
+      "min": 0,
+      "description": "Monthly recurring revenue AFTER discount, excluding tax. This is the amount the customer agreed to pay per month."
+    },
+    {
+      "name": "discount_pct",
+      "type": "decimal",
+      "required": true,
+      "scale": 2,
+      "min": 0,
+      "max": 100,
+      "description": "Discount granted versus list price, in percent (15 means 15%). Informational for pricing; governs the discount control."
+    },
+    {
+      "name": "payment_terms_days",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 180,
+      "description": "Days between invoice issue_date and due_date agreed in the contract."
+    },
+    {
+      "name": "approval_status",
+      "type": "enum",
+      "required": true,
+      "values": [
+        "not_required",
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "description": "Status of the discount approval workflow."
+    },
+    {
+      "name": "owner",
+      "type": "string",
+      "required": true,
+      "description": "Account executive accountable for the deal.",
+      "formula_safe": true
+    }
   ],
   "row_rules": [
-    {"id": "DEAL-R1", "rule": "contracted_mrr > 0 when stage = closed_won"}
+    {
+      "id": "DEAL-R1",
+      "rule": "contracted_mrr > 0 when stage = closed_won"
+    }
   ]
 }

@@ -1,0 +1,82 @@
+{
+  "dataset": "blind_test_data",
+  "as_of_date": "2026-12-31",
+  "status": "ok",
+  "recall": {
+    "found": 29,
+    "expected": 29,
+    "pct": "100.00"
+  },
+  "precision": {
+    "true_positives": 29,
+    "false_positives": 0,
+    "pct": "100.00"
+  },
+  "severity_agreement": {
+    "matching": 29,
+    "of": 29
+  },
+  "amount_exact": {
+    "matching": 29,
+    "of": 29
+  },
+  "financial": {
+    "expected_total_eur": "492811.07",
+    "detected_total_eur": "492811.07",
+    "abs_gap_eur": "0.00"
+  },
+  "decoys": {
+    "count": 13,
+    "fired": []
+  },
+  "per_rule": {
+    "R1_UNBILLED_WON": {
+      "expected": 4,
+      "found": 4,
+      "false_positives": 0
+    },
+    "R2_CONTRACT_INVOICE_MISMATCH": {
+      "expected": 2,
+      "found": 2,
+      "false_positives": 0
+    },
+    "R3_UNAUTHORIZED_DISCOUNT": {
+      "expected": 4,
+      "found": 4,
+      "false_positives": 0
+    },
+    "R4_FAILED_PAYMENT_DUNNING": {
+      "expected": 3,
+      "found": 3,
+      "false_positives": 0
+    },
+    "R5_INVOICE_CASH_GAP": {
+      "expected": 6,
+      "found": 6,
+      "false_positives": 0
+    },
+    "R6_FX_RATE_DISCREPANCY": {
+      "expected": 2,
+      "found": 2,
+      "false_positives": 0
+    },
+    "R7_UNAPPLIED_CASH": {
+      "expected": 4,
+      "found": 4,
+      "false_positives": 0
+    },
+    "R8_DUPLICATE_INVOICE": {
+      "expected": 4,
+      "found": 4,
+      "false_positives": 0
+    }
+  },
+  "missed": [],
+  "false_positives": [],
+  "mismatched_details": [],
+  "criteria": {
+    "min_recall_pct": "95",
+    "min_precision_pct": "100"
+  },
+  "passed": true
+}

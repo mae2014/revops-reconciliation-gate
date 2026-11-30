@@ -1,0 +1,30 @@
+rule_id,entity_type,entity_id,expected_severity,owner,amount_at_risk,currency,amount_at_risk_reporting_eur,scenario
+R1_UNBILLED_WON,deal,D-2002,High,Billing Lead,50910.96,GBP,57012.49,"won 19 days ago, never invoiced"
+R1_UNBILLED_WON,deal,D-2040,High,Billing Lead,15683.64,GBP,17563.28,"won 42 days ago, never invoiced"
+R1_UNBILLED_WON,deal,D-2097,High,Billing Lead,5041.08,GBP,5645.24,"won 63 days ago, never invoiced"
+R1_UNBILLED_WON,deal,D-2098,High,Billing Lead,5047.00,GBP,5651.87,"won 51 days ago, never invoiced"
+R2_CONTRACT_INVOICE_MISMATCH,invoice,INV-20271,Low,Billing Lead,46.55,EUR,46.55,low: billed 3692.92 vs 3739.47
+R2_CONTRACT_INVOICE_MISMATCH,invoice,INV-20297,High,Billing Lead,5705.48,GBP,6389.27,invoiced in USD
+R3_UNAUTHORIZED_DISCOUNT,deal,D-2003,High,VP Sales,5759.27,USD,5072.05,35.00% rejected
+R3_UNAUTHORIZED_DISCOUNT,deal,D-2011,Medium,VP Sales,2498.72,GBP,2798.18,20.00% not_required
+R3_UNAUTHORIZED_DISCOUNT,deal,D-2055,Medium,VP Sales,1.53,EUR,1.53,12.01% pending
+R3_UNAUTHORIZED_DISCOUNT,deal,D-2076,Medium,VP Sales,3732.84,GBP,4180.21,18.50% pending
+R4_FAILED_PAYMENT_DUNNING,invoice,INV-20232,High,Billing Support,41333.33,GBP,46287.01,"past_due, 0 attempts, 10 days"
+R4_FAILED_PAYMENT_DUNNING,invoice,INV-20233,Medium,Billing Support,43164.58,GBP,48337.73,"failed, 2 attempts, 9 days"
+R4_FAILED_PAYMENT_DUNNING,invoice,INV-20249,Medium,Billing Support,28955.35,EUR,28955.35,"past_due, 1 attempts, 0 days"
+R5_INVOICE_CASH_GAP,invoice,INV-20154,Medium,AR / Billing Ops,28655.22,EUR,28655.22,pending_partial
+R5_INVOICE_CASH_GAP,invoice,INV-20155,High,AR / Billing Ops,35107.39,USD,30918.25,none
+R5_INVOICE_CASH_GAP,invoice,INV-20162,Medium,AR / Billing Ops,17776.35,USD,15655.21,partial_reversed
+R5_INVOICE_CASH_GAP,invoice,INV-20173,Low,AR / Billing Ops,86966.96,EUR,86966.96,pending_full
+R5_INVOICE_CASH_GAP,invoice,INV-20176,Medium,AR / Billing Ops,288.00,GBP,322.52,overpaid
+R5_INVOICE_CASH_GAP,invoice,INV-20177,Low,AR / Billing Ops,23562.01,USD,20750.50,mixed_cover
+R6_FX_RATE_DISCREPANCY,settlement,STL-60224,High,Treasury,914.48,GBP,1024.08,"GBP paid in EUR, 1.800% vs reference"
+R6_FX_RATE_DISCREPANCY,settlement,STL-60247,Medium,Treasury,990.46,USD,872.27,"USD paid in GBP, -2.200% vs reference"
+R7_UNAPPLIED_CASH,settlement,STL-60220,High,AR / Billing Ops,2500.00,GBP,2799.62,no invoice reference
+R7_UNAPPLIED_CASH,settlement,STL-60262,High,AR / Billing Ops,1999.99,USD,1761.34,no invoice reference
+R7_UNAPPLIED_CASH,settlement,STL-60279,Medium,AR / Billing Ops,450.00,EUR,450.00,no invoice reference
+R7_UNAPPLIED_CASH,settlement,STL-60316,Low,AR / Billing Ops,40.00,USD,35.23,no invoice reference
+R8_DUPLICATE_INVOICE,invoice,INV-20253,High,Billing Lead,3846.34,GBP,4307.31,triplicate
+R8_DUPLICATE_INVOICE,invoice,INV-20256,High,Billing Lead,3846.34,GBP,4307.31,triplicate
+R8_DUPLICATE_INVOICE,invoice,INV-20290,High,Billing Lead,27228.82,GBP,30492.12,duplicate 4 days later
+R8_DUPLICATE_INVOICE,invoice,INV-20291,High,Billing Lead,35552.37,EUR,35552.37,duplicate 4 days later

@@ -1,8 +1,9 @@
 # Data contracts — RevOps Reconciliation Gate
 
-Four CSV inputs, one contract each (`*.contract.json`). The engine validates every file
-against its contract **before** any control runs. If any file fails, no report is produced:
-the engine returns the list of schema anomalies (file, row, column, value, expected).
+Five CSV inputs, one contract each (`*.contract.json`). The engine validates every file
+against its contract **before** any rule runs. If anything fails, no rule runs and no KPI is
+computed: the engine returns the full list of anomalies (`file`, `row`, `column`, `value`,
+`expected`). This is fail-closed.
 
 | File | Grain | Primary key | Joins |
 | --- | --- | --- | --- |
@@ -10,6 +11,7 @@ the engine returns the list of schema anomalies (file, row, column, value, expec
 | `billing_invoices.csv` | one invoice | `invoice_id` | `deal_id` → `crm_deals` |
 | `bank_settlements.csv` | one cash movement | `settlement_id` | `invoice_id` → `billing_invoices` (nullable) |
 | `revops_policy.csv` | one threshold | `policy_key` | — |
+| `fx_rates.csv` | one daily rate | `rate_date, base_currency, quote_currency` | — |
 
 ## Columns added to the original brief
 
@@ -17,41 +19,77 @@ the engine returns the list of schema anomalies (file, row, column, value, expec
 | --- | --- | --- |
 | `crm_deals.csv` | `currency` | Without a contract currency, a USD invoice on a EUR deal cannot be detected. |
 | `billing_invoices.csv` | `currency` | Same reason; also required to sum cash per currency. |
-| `billing_invoices.csv` | `billing_period_start` | Distinguishes the 3rd monthly invoice of a deal from a duplicate invoice. |
+| `billing_invoices.csv` | `billing_period_start` | Distinguishes the 3rd monthly invoice of a deal from a duplicate (R8). |
+| `bank_settlements.csv` | `instructed_currency`, `instructed_amount` | What the payer meant to settle. Separates a partial payment (R5) from a poor conversion (R6). |
 
-## Parsing rules (apply to every file)
+## Parsing and input hardening (apply to every file)
 
-- Encoding UTF-8, comma separator, header row required, column order free, extra columns rejected.
-- Dates: ISO `YYYY-MM-DD` only.
-- Amounts: decimal with a dot, at most 2 decimals, parsed with `decimal.Decimal` — never `float`.
+- UTF-8 (a BOM is tolerated), comma separator, header row required, column order free,
+  **unknown columns rejected**, duplicate column names rejected, ragged rows rejected.
+- Dates: ISO `YYYY-MM-DD` only. Amounts: dot decimal, at most the contract scale, parsed with
+  `decimal.Decimal` — never `float`. `1e3`, `1,000.50`, `NaN` are rejected.
 - Empty string = null. A required column may never be null.
-- Duplicate primary key = schema error.
-- A foreign key pointing to a missing row = schema error (except a null `invoice_id` in settlements).
+- Duplicate primary key = error. A foreign key pointing to a missing row = error.
+- **Formula-safe text:** a column flagged `formula_safe` may not start with `=`, `+`, `-`, `@`,
+  tab or carriage return (spreadsheet formula injection). Exports also neutralize these.
+- **Resource limits:** a file larger than 50 MB or with more than 250,000 data rows is rejected
+  before parsing. A symbolic link in place of an input file is rejected.
+- Error messages name files by their base name only; no absolute path is ever reported.
 
 ## Business semantics
 
 - **Reference date (`as_of_date`)** is a run parameter, not data. Every "days late" is computed
-  against it, so a run is reproducible. The sample uses `2026-11-30` (see `sample_data/manifest.json`).
-- **Expected invoice amount (excl. tax)** for a `closed_won` deal:
-  `monthly` → `contracted_mrr`; `annual` → `contracted_mrr × 12`.
-- **`contracted_mrr` is net of discount.** List MRR is derived as
-  `contracted_mrr / (1 − discount_pct / 100)`.
-- **Void invoices** are ignored by every control.
-- **Cash received for an invoice** = sum of `settled_amount` where `status = settled`.
-  `pending` is not cash yet; `reversed` is cash taken back.
-- **Amount comparison** uses `amount_tolerance` from the policy (absolute, in invoice currency).
-- **KPIs are reported per currency.** No FX conversion in v1: a deterministic engine has no
-  trustworthy rate to apply.
+  against it, so a run is reproducible. The sample uses `2026-11-30`.
+- **Expected invoice amount (excl. tax)** for a deal: `monthly` → `contracted_mrr`;
+  `annual` → `contracted_mrr × 12`.
+- **`contracted_mrr` is net of discount.** List MRR = `contracted_mrr / (1 − discount_pct / 100)`.
+- **Void invoices** are ignored by every rule.
+- **Effective instructed amount** of a settlement = `instructed_amount` in `instructed_currency`,
+  or `settled_amount` in `currency` when those columns are empty.
+- **Cash received for an invoice** = sum of effective instructed amounts of `settled` movements
+  whose effective instructed currency is the invoice currency. `pending` is not cash yet;
+  `reversed` is cash taken back.
+- **FX.** `fx_rate` = units of quote currency for 1 EUR. A cross rate X-per-Y on a date =
+  `rate(X) / rate(Y)`, with `rate(EUR) = 1`. A rate missing for a date the run needs blocks the
+  run (FX-R1, FX-R2).
+- **Reporting currency** is EUR. Every amount at risk is also expressed in EUR at the
+  `as_of_date` closing rate (`amount_at_risk_reporting_eur`). KPIs are given per currency and
+  consolidated in EUR at the same rate.
+- **Amount comparison** uses `amount_tolerance` (absolute, in the invoice currency).
 
-## Controls, severity and amount at risk (proposed — to be confirmed before coding the engine)
+## Rules
 
-| Rule | Triggers when | Amount at risk | Severity |
+`owner` is the accountable function. The deal's account executive is reported separately as
+`account_executive`.
+
+| Rule | Owner | Triggers when | Amount at risk | Severity |
+| --- | --- | --- | --- | --- |
+| `R1_UNBILLED_WON` | Billing Lead | `closed_won`, `as_of − close_date > max_days_close_to_invoice`, no non-void invoice | Value of the first billing period | High |
+| `R2_CONTRACT_INVOICE_MISMATCH` | Billing Lead | Non-void invoice whose `billed_amount` differs from the expected amount by more than the tolerance, or whose currency differs from the deal | `\|billed − expected\|`; the full expected amount if the currency differs | High if ≥ 1,000 or currency differs; Medium if ≥ 100; Low otherwise (contract currency) |
+| `R3_UNAUTHORIZED_DISCOUNT` | VP Sales | `closed_won`, `discount_pct > max_discount_pct_without_approval`, `approval_status ≠ approved` | 12 × list MRR × (discount − cap) / 100 | High if `rejected`; Medium otherwise |
+| `R4_FAILED_PAYMENT_DUNNING` | Billing Support | Invoice `failed` or `past_due` | Invoice total incl. tax | High if `attempt_count ≥ dunning_critical_attempts` or days past due ≥ `dunning_critical_days_past_due`; Medium otherwise |
+| `R5_INVOICE_CASH_GAP` | AR / Billing Ops | Invoice `paid` whose cash received differs from billed + tax by more than the tolerance | \|billed + tax − cash received\| | High if neither settled nor pending cash exists; Low if pending cash covers the gap; Medium otherwise (partial or overpaid) |
+| `R6_FX_RATE_DISCREPANCY` | Treasury | `settled` movement with `instructed_currency ≠ currency`; implicit rate `settled_amount / instructed_amount` deviates from the reference cross rate on `settlement_date` by more than `fx_tolerance_pct` (either direction) | \|instructed_amount − settled_amount / reference\|, in the instructed currency | By EUR amount: High ≥ 1,000; Medium ≥ 100; Low otherwise |
+| `R7_UNAPPLIED_CASH` | AR / Billing Ops | `settled` movement with no `invoice_id` | `settled_amount` | By EUR amount, same bands |
+| `R8_DUPLICATE_INVOICE` | Billing Lead | Another non-void invoice exists with the same `deal_id`, `billing_period_start` and `billed_amount`; every copy after the first issued (by `issue_date`, then `invoice_id`) is flagged | Total incl. tax of the copy | By EUR amount, same bands |
+
+**Separation of rules.** R5 compares cash in the invoice currency using the instructed amount,
+so a conversion loss is reported by R6 only, never twice. R8 duplicates bill the expected
+amount, so they never trigger R2.
+
+**Ordering.** Findings are sorted by severity (High, Medium, Low), then
+`amount_at_risk_reporting_eur` descending, then `rule_id`, then `entity_id`.
+
+## Thresholds (`revops_policy.csv`)
+
+| Key | Unit | Sample value | Used by |
 | --- | --- | --- | --- |
-| `R1_UNBILLED_WON` | `closed_won`, `as_of − close_date > max_days_close_to_invoice`, no non-void invoice | Value of the first billing period | High |
-| `R2_CONTRACT_INVOICE_MISMATCH` | Non-void invoice whose `billed_amount` differs from the expected amount by more than the tolerance, or whose currency differs from the deal | `|billed − expected|`; the full expected amount if currency differs | High if ≥ 1,000 or currency differs; Medium if ≥ 100; Low otherwise |
-| `R3_UNAUTHORIZED_DISCOUNT` | `closed_won`, `discount_pct > max_discount_pct_without_approval`, `approval_status ≠ approved` | 12 × list MRR × (discount − cap) / 100 | High if `rejected`; Medium otherwise |
-| `R4_FAILED_PAYMENT_DUNNING` | Invoice `failed` or `past_due` | Invoice total incl. tax | High if `attempt_count ≥ dunning_critical_attempts` or days past due ≥ `dunning_critical_days_past_due`; Medium otherwise |
-| `R5_INVOICE_CASH_GAP` | Invoice `paid` whose settled cash differs from billed + tax by more than the tolerance | Billed + tax − settled cash | High if neither settled nor pending cash exists (missing or reversed); Low if the gap is fully covered by `pending` cash; Medium otherwise (partial payment) |
+| `max_discount_pct_without_approval` | percent | 15 | R3 |
+| `max_days_close_to_invoice` | days | 3 | R1 |
+| `dunning_critical_attempts` | attempts | 2 | R4 |
+| `dunning_critical_days_past_due` | days | 7 | R4 |
+| `amount_tolerance` | currency_amount | 0.01 | R2, R5 |
+| `fx_tolerance_pct` | percent | 1.00 | R6 |
 
-Known gap, kept out of v1 on purpose: **unapplied cash** (a settlement with no `invoice_id`).
-The sample contains one such row so the gap stays visible.
+`max_payment_terms_days` was requested but is not included: no rule uses it, and a threshold
+with no control behind it would suggest a check that does not exist.

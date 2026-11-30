@@ -20,7 +20,12 @@ from pathlib import Path
 from typing import Any, Callable
 
 CONTRACTS_DIR = Path(__file__).resolve().parents[1] / "contracts"
-FILE_ORDER = ("crm_deals", "billing_invoices", "bank_settlements", "revops_policy")
+FILE_ORDER = ("crm_deals", "billing_invoices", "bank_settlements", "revops_policy", "fx_rates")
+
+# Resource limits, checked before parsing (denial-of-service guard).
+MAX_FILE_BYTES = 50 * 1024 * 1024
+MAX_DATA_ROWS = 250_000
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _INT_RE = re.compile(r"^-?\d+$")
@@ -33,6 +38,7 @@ POLICY_UNITS = {
     "dunning_critical_attempts": ("attempts", True),
     "dunning_critical_days_past_due": ("days", True),
     "amount_tolerance": ("currency_amount", False),
+    "fx_tolerance_pct": ("percent", False),
 }
 
 
@@ -67,6 +73,7 @@ class Dataset:
     invoices: Table
     settlements: Table
     policy: Table
+    fx: Table
 
     @property
     def deals_by_id(self) -> dict[str, dict]:
@@ -102,6 +109,8 @@ def _parse_cell(raw: str, spec: dict) -> tuple[Any, str | None]:
     if raw == "":
         return (None, None) if not spec.get("required") else (None, "a non-empty value")
     if t == "string":
+        if spec.get("formula_safe") and raw.startswith(FORMULA_PREFIXES):
+            return None, "text not starting with =, +, -, @, tab or carriage return (formula injection)"
         if "max_length" in spec and len(raw) > spec["max_length"]:
             return None, f"at most {spec['max_length']} characters"
         if "pattern" in spec and not re.fullmatch(spec["pattern"], raw):
@@ -166,10 +175,25 @@ def _inv_r2(r: dict) -> tuple[str, str] | None:
     return None
 
 
+def _stl_r1(r: dict) -> tuple[str, str] | None:
+    if (r.get("instructed_currency") is None) != (r.get("instructed_amount") is None):
+        return "instructed_amount", "instructed_currency and instructed_amount both present or both empty (STL-R1)"
+    return None
+
+
+def _stl_r2(r: dict) -> tuple[str, str] | None:
+    if (r.get("instructed_currency") is not None and r["instructed_currency"] == r.get("currency")
+            and r.get("instructed_amount") is not None and r["instructed_amount"] != r.get("settled_amount")):
+        return "instructed_amount", "instructed_amount = settled_amount when instructed_currency = currency (STL-R2)"
+    return None
+
+
 ROW_RULES: dict[str, Callable[[dict], tuple[str, str] | None] | None] = {
     "DEAL-R1": _deal_r1,
     "INV-R1": _inv_r1,
     "INV-R2": _inv_r2,
+    "STL-R1": _stl_r1,
+    "STL-R2": _stl_r2,
     "POL-R1": None,  # table-level, see _policy_checks
 }
 
@@ -178,11 +202,18 @@ ROW_RULES: dict[str, Callable[[dict], tuple[str, str] | None] | None] = {
 # file validation
 # ---------------------------------------------------------------------------------------------
 def _read_text(path: Path, fname: str, out: list[Anomaly]) -> str | None:
+    if path.is_symlink():
+        out.append(Anomaly(fname, None, None, None, "a regular file, not a symbolic link"))
+        return None
     if not path.is_file():
         out.append(Anomaly(fname, None, None, None, "the file to be present"))
         return None
+    size = path.stat().st_size
+    if size > MAX_FILE_BYTES:
+        out.append(Anomaly(fname, None, None, str(size), f"a file of at most {MAX_FILE_BYTES} bytes"))
+        return None
     with path.open("rb") as f:  # read-only, binary: decoding is checked explicitly below
-        raw = f.read()
+        raw = f.read(MAX_FILE_BYTES + 1)
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
@@ -218,8 +249,11 @@ def validate_table(name: str, data_dir: Path, contract: dict) -> tuple[Table, li
 
     pk_seen: dict[tuple, int] = {}
     rules = [ROW_RULES[r["id"]] for r in contract.get("row_rules", []) if ROW_RULES[r["id"]]]
-    for raw_row in reader:
+    for n, raw_row in enumerate(reader, 1):
         line = reader.line_num
+        if n > MAX_DATA_ROWS:
+            out.append(Anomaly(fname, line, None, None, f"at most {MAX_DATA_ROWS} data rows"))
+            break
         if len(raw_row) != len(header):
             out.append(Anomaly(fname, line, None, None, f"{len(header)} fields, found {len(raw_row)}"))
             continue
@@ -287,7 +321,23 @@ def _foreign_keys(tables: dict[str, Table], contracts: dict[str, dict]) -> list[
     return out
 
 
-def load_dataset(data_dir: Path | str, contracts_dir: Path = CONTRACTS_DIR) -> tuple[Dataset | None, list[Anomaly]]:
+def _fx_coverage(tables: dict[str, Table], as_of: date) -> list[Anomaly]:
+    """FX-R1 and FX-R2: every rate the run needs must exist. Fail closed otherwise."""
+    have = {(r["rate_date"], r["quote_currency"]) for r in tables["fx_rates"].rows}
+    used = {r["currency"] for r in tables["crm_deals"].rows} | {r["currency"] for r in tables["billing_invoices"].rows} \
+        | {r["currency"] for r in tables["bank_settlements"].rows} \
+        | {r["instructed_currency"] for r in tables["bank_settlements"].rows if r["instructed_currency"]}
+    needed: set[tuple[date, str, str]] = {(as_of, c, "FX-R1") for c in used if c != "EUR"}
+    for r in tables["bank_settlements"].rows:
+        if r["status"] == "settled" and r["instructed_currency"] and r["instructed_currency"] != r["currency"]:
+            needed |= {(r["settlement_date"], c, "FX-R2") for c in (r["currency"], r["instructed_currency"])
+                       if c != "EUR"}
+    return [Anomaly("fx_rates.csv", None, "rate_date", day.isoformat(), f"a EUR/{ccy} rate on {day} ({rule})")
+            for day, ccy, rule in sorted(needed) if (day, ccy) not in have]
+
+
+def load_dataset(data_dir: Path | str, as_of: date | None = None,
+                 contracts_dir: Path = CONTRACTS_DIR) -> tuple[Dataset | None, list[Anomaly]]:
     data_dir = Path(data_dir)
     contracts = {n: load_contract(n, contracts_dir) for n in FILE_ORDER}
     tables: dict[str, Table] = {}
@@ -300,12 +350,14 @@ def load_dataset(data_dir: Path | str, contracts_dir: Path = CONTRACTS_DIR) -> t
     anomalies += _policy_checks(tables["revops_policy"], contracts["revops_policy"]) \
         if contracts["revops_policy"]["file"] not in file_errors or tables["revops_policy"].rows else []
     anomalies += _foreign_keys(tables, contracts)
+    if as_of is not None and not anomalies:
+        anomalies += _fx_coverage(tables, as_of)
     anomalies.sort(key=lambda a: (FILE_ORDER.index(_name_of(a.file, contracts)), a.row or 0, a.column or "",
                                   a.expected))
     if anomalies:
         return None, anomalies
     return Dataset(tables["crm_deals"], tables["billing_invoices"], tables["bank_settlements"],
-                   tables["revops_policy"]), []
+                   tables["revops_policy"], tables["fx_rates"]), []
 
 
 def _name_of(fname: str, contracts: dict[str, dict]) -> str:

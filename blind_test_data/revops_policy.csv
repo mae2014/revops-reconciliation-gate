@@ -1,0 +1,7 @@
+policy_key,value,unit,owner,description
+max_discount_pct_without_approval,12,percent,VP Sales,blind policy
+max_days_close_to_invoice,5,days,Billing Lead,blind policy
+dunning_critical_attempts,3,attempts,Billing Lead,blind policy
+dunning_critical_days_past_due,10,days,Billing Lead,blind policy
+amount_tolerance,0.01,currency_amount,Finance Controller,blind policy
+fx_tolerance_pct,1.50,percent,Treasury,blind policy
