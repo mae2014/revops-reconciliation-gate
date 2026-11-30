@@ -1,0 +1,225 @@
+"""Each rule in isolation, on minimal datasets, with its boundaries."""
+
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+
+from .conftest import findings, make_dataset
+
+R1, R2, R3, R4, R5 = ("R1_UNBILLED_WON", "R2_CONTRACT_INVOICE_MISMATCH", "R3_UNAUTHORIZED_DISCOUNT",
+                      "R4_FAILED_PAYMENT_DUNNING", "R5_INVOICE_CASH_GAP")
+
+
+# ---------------------------------------------------------------------------------------------- R1
+@pytest.mark.parametrize("close, expected", [("2026-11-27", 0), ("2026-11-26", 1)])
+def test_r1_boundary_on_max_days(tmp_path, close, expected):
+    folder = make_dataset(tmp_path, deals=[{"close_date": close}])
+    assert len(findings(folder, R1)) == expected
+
+
+def test_r1_amount_is_first_period_and_severity_high(tmp_path):
+    folder = make_dataset(tmp_path, deals=[
+        {"deal_id": "D-0001", "close_date": "2026-10-01", "billing_cycle": "annual", "contracted_mrr": "2950.00"},
+        {"deal_id": "D-0002", "close_date": "2026-10-01", "contracted_mrr": "1680.50"},
+    ])
+    got = {f["entity_id"]: f for f in findings(folder, R1)}
+    assert got["D-0001"]["amount_at_risk"] == "35400.00" and got["D-0002"]["amount_at_risk"] == "1680.50"
+    assert {f["severity"] for f in got.values()} == {"High"}
+    assert got["D-0001"]["evidence"]["compared"]["days_since_close"] == 60
+
+
+def test_r1_void_invoice_does_not_count_as_billed(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{"close_date": "2026-10-01"}], invoices=[{"status": "void"}])
+    assert len(findings(folder, R1)) == 1
+
+
+def test_r1_ignores_deals_not_won(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{"deal_id": "D-0001", "stage": "closed_lost", "close_date": "2026-01-01"},
+                                           {"deal_id": "D-0002", "stage": "negotiation", "close_date": "2026-01-01"}])
+    assert findings(folder, R1) == []
+
+
+def test_r1_threshold_comes_from_policy(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{"close_date": "2026-11-20"}],
+                          policy={"max_days_close_to_invoice": "15"})
+    assert findings(folder, R1) == []
+
+
+# ---------------------------------------------------------------------------------------------- R2
+@pytest.mark.parametrize("billed, severity", [
+    ("1000.01", None), ("999.99", None), ("1000.02", "Low"), ("900.01", "Low"),
+    ("900.00", "Medium"), ("1999.99", "Medium"), ("2000.00", "High"), ("0.00", "High"),
+])
+def test_r2_tolerance_and_severity_bands(tmp_path, billed, severity):
+    folder = make_dataset(tmp_path, deals=[{}], invoices=[{"billed_amount": billed}])
+    got = findings(folder, R2)
+    assert [f["severity"] for f in got] == ([severity] if severity else [])
+
+
+def test_r2_amount_is_absolute_difference_and_direction(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{"contracted_mrr": "450.00", "currency": "GBP"}],
+                          invoices=[{"billed_amount": "495.00", "currency": "GBP", "tax_amount": "99.00"}],
+                          settlements=[{"settled_amount": "594.00", "currency": "GBP"}])
+    (f,) = findings(folder, R2)
+    assert f["amount_at_risk"] == "45.00" and f["evidence"]["compared"]["issue"] == "overbilled"
+
+
+def test_r2_annual_contract_expects_twelve_months(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{"billing_cycle": "annual", "contracted_mrr": "333.33"}],
+                          invoices=[{"billed_amount": "3999.96"}])
+    assert findings(folder, R2) == []
+
+
+def test_r2_currency_mismatch_is_high_for_full_expected_amount(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{"currency": "USD", "contracted_mrr": "3200.00"}],
+                          invoices=[{"currency": "EUR", "billed_amount": "3200.00"}], settlements=[])
+    (f,) = findings(folder, R2)
+    assert (f["severity"], f["amount_at_risk"], f["currency"]) == ("High", "3200.00", "USD")
+
+
+def test_r2_void_invoices_are_ignored(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{}], invoices=[
+        {"invoice_id": "INV-00001", "billed_amount": "700.00", "status": "void"},
+        {"invoice_id": "INV-00002", "billed_amount": "1000.00"}], settlements=[])
+    assert findings(folder, R2) == []
+
+
+# ---------------------------------------------------------------------------------------------- R3
+@pytest.mark.parametrize("disc, status, severity", [
+    ("15.00", "not_required", None), ("15.01", "not_required", "Medium"), ("20.00", "pending", "Medium"),
+    ("25.00", "rejected", "High"), ("40.00", "approved", None),
+])
+def test_r3_cap_and_approval(tmp_path, disc, status, severity):
+    folder = make_dataset(tmp_path, deals=[{"discount_pct": disc, "approval_status": status}],
+                          invoices=[{}])
+    assert [f["severity"] for f in findings(folder, R3)] == ([severity] if severity else [])
+
+
+def test_r3_amount_is_annual_excess_on_list_price(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{"contracted_mrr": "1600.00", "discount_pct": "18.00"}],
+                          invoices=[{"billed_amount": "1600.00"}])
+    (f,) = findings(folder, R3)
+    # list = 1600 / 0.82 = 1951.2195... ; 12 x list x 3 % = 702.439...
+    assert f["amount_at_risk"] == "702.44"
+
+
+def test_r3_ignores_lost_deals(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{"stage": "closed_lost", "discount_pct": "30.00",
+                                            "approval_status": "pending"}])
+    assert findings(folder, R3) == []
+
+
+def test_r3_full_discount_does_not_divide_by_zero(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{"discount_pct": "100.00", "approval_status": "pending"}],
+                          invoices=[{}])
+    (f,) = findings(folder, R3)
+    assert f["amount_at_risk"] == "0.00"
+    assert f["evidence"]["compared"]["derived_list_mrr"].startswith("undefined")
+
+
+# ---------------------------------------------------------------------------------------------- R4
+@pytest.mark.parametrize("status, attempts, due, severity", [
+    ("failed", "2", "2026-11-29", "High"),      # attempts reach the critical count
+    ("failed", "1", "2026-11-24", "Medium"),    # 6 days past due
+    ("past_due", "0", "2026-11-23", "High"),    # exactly 7 days past due
+    ("past_due", "0", "2026-12-15", "Medium"),  # not yet due (days past due floored at 0)
+    ("open", "0", "2026-11-01", None),          # overdue but not failed/past_due: not this rule
+    ("paid", "1", "2026-11-01", None),
+])
+def test_r4_queue_and_severity(tmp_path, status, attempts, due, severity):
+    reason = "card_declined" if status == "failed" else ""
+    folder = make_dataset(tmp_path, deals=[{}], invoices=[{"status": status, "attempt_count": attempts,
+                                                           "issue_date": "2026-10-01", "due_date": due,
+                                                           "last_failure_reason": reason}])
+    assert [f["severity"] for f in findings(folder, R4)] == ([severity] if severity else [])
+
+
+def test_r4_amount_includes_tax_and_action_follows_reason(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{}], invoices=[{"status": "failed", "attempt_count": "1",
+                                                           "last_failure_reason": "expired_card"}])
+    (f,) = findings(folder, R4)
+    assert f["amount_at_risk"] == "1200.00"
+    assert "update-payment-method" in f["recommended_action"]
+    assert f["ticket"] == {"queue": "billing_support", "failure_reason": "expired_card", "mrr_impact": "1000.00"}
+
+
+# ---------------------------------------------------------------------------------------------- R5
+def paid(**kw):
+    return {"status": "paid", "attempt_count": "1", **kw}
+
+
+def test_r5_exact_match_passes(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{}], invoices=[paid()], settlements=[{}])
+    assert findings(folder, R5) == []
+
+
+def test_r5_split_settlements_adding_up_pass(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{}], invoices=[paid()], settlements=[
+        {"settlement_id": "STL-00001", "settled_amount": "700.00"},
+        {"settlement_id": "STL-00002", "settled_amount": "500.00"}])
+    assert findings(folder, R5) == []
+
+
+@pytest.mark.parametrize("settlements, severity, amount, situation", [
+    ([], "High", "1200.00", "no_cash"),
+    ([{"settled_amount": "1080.00"}], "Medium", "120.00", "partial"),
+    ([{"status": "pending"}], "Low", "1200.00", "pending_only"),
+    ([{"status": "reversed"}], "High", "1200.00", "no_cash"),
+    ([{"settled_amount": "1300.00"}], "Medium", "100.00", "overpaid"),
+    ([{"settled_amount": "1199.99"}], None, None, None),  # inside the 0.01 tolerance
+])
+def test_r5_gap_situations(tmp_path, settlements, severity, amount, situation):
+    folder = make_dataset(tmp_path, deals=[{}], invoices=[paid()], settlements=settlements)
+    got = findings(folder, R5)
+    if severity is None:
+        assert got == []
+    else:
+        (f,) = got
+        assert (f["severity"], f["amount_at_risk"], f["evidence"]["compared"]["situation"]) == \
+               (severity, amount, situation)
+
+
+def test_r5_only_sums_settlements_in_invoice_currency(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{}], invoices=[paid()],
+                          settlements=[{"currency": "USD", "settled_amount": "1200.00"}])
+    (f,) = findings(folder, R5)
+    assert f["severity"] == "High" and f["amount_at_risk"] == "1200.00"
+    assert f["evidence"]["compared"]["ignored_other_currency_movements"] == 1
+
+
+def test_r5_ignores_invoices_not_marked_paid(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{}], invoices=[{"status": "open"}], settlements=[])
+    assert findings(folder, R5) == []
+
+
+# ---------------------------------------------------------------------------------------- ordering
+def test_findings_sorted_by_severity_amount_rule_entity(tmp_path):
+    folder = make_dataset(tmp_path, deals=[
+        {"deal_id": "D-0001", "close_date": "2026-10-01", "contracted_mrr": "500.00"},   # R1 High 500
+        {"deal_id": "D-0002", "close_date": "2026-10-01", "contracted_mrr": "900.00"},   # R1 High 900
+        {"deal_id": "D-0003", "discount_pct": "20.00", "approval_status": "pending"},     # R3 Medium
+        {"deal_id": "D-0004"},
+    ], invoices=[
+        {"invoice_id": "INV-00003", "deal_id": "D-0003"},
+        {"invoice_id": "INV-00004", "deal_id": "D-0004", "billed_amount": "1050.00"},    # R2 Low 50
+        {"invoice_id": "INV-00005", "deal_id": "D-0004", "billed_amount": "1050.00",
+         "billing_period_start": "2026-10-01"},                                          # R2 Low 50
+    ], settlements=[])
+    order = [(f["severity"], f["amount_at_risk"], f["rule_id"], f["entity_id"]) for f in findings(folder)]
+    assert order == [
+        ("High", "900.00", R1, "D-0002"), ("High", "500.00", R1, "D-0001"),
+        ("Medium", "750.00", R3, "D-0003"),  # list 1250 x 12 x 5 %
+        ("Low", "50.00", R2, "INV-00004"), ("Low", "50.00", R2, "INV-00005"),
+    ]
+
+
+def test_finding_carries_every_required_field(tmp_path):
+    folder = make_dataset(tmp_path, deals=[{"close_date": "2026-10-01"}])
+    (f,) = findings(folder)
+    for key in ("rule_id", "entity_type", "entity_id", "deal_id", "account_name", "owner", "severity",
+                "amount_at_risk", "currency", "evidence", "recommended_action"):
+        assert key in f
+    assert f["evidence"]["sources"] == [{"file": "crm_deals.csv", "key": "D-0001", "line": 2}]
+    assert date.fromisoformat(f["evidence"]["compared"]["close_date"]) == date(2026, 10, 1)

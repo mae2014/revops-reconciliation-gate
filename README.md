@@ -4,8 +4,20 @@ Deterministic controls between what was **sold** (CRM), what was **billed** (bil
 and what was **collected** (bank). Every number comes from a rule applied to input rows; no
 model generates or estimates a figure.
 
-> Status: step 1 of 4 — structure, data contracts and synthetic sample. Engine, tests and UI
-> are not implemented yet.
+> Status: step 3 of 4 — engine and test suite done (87 tests passing). UI not implemented yet.
+>
+> **`amount_at_risk` is an exposure to verify, not a confirmed accounting loss.**
+
+## Run
+
+```
+python -m engine.cli --data sample_data --as-of 2026-11-30 --out output/run.json
+python -m pytest
+```
+
+Python 3.11+, standard library only for the engine (`pytest` for tests). Exit codes: `0` report
+written, `1` inputs blocked by schema validation (the report lists every anomaly and no rule
+runs), `2` usage error.
 
 ## Repository layout
 
@@ -26,15 +38,17 @@ revops-reconciliation-gate/
 │   └── manifest.json                # as-of date, counts, decoys, known gaps
 ├── tools/
 │   └── generate_sample_data.py      # deterministic generator (byte-identical on re-run)
-├── engine/                          # step 3 — planned modules:
+├── engine/                          # step 3 — done
 │   ├── schema.py                    #   load CSVs, validate against contracts, block on error
 │   ├── policy.py                    #   typed thresholds from revops_policy.csv
 │   ├── rules/                       #   r1_unbilled_won … r5_invoice_cash_gap
-│   ├── kpis.py                      #   contracted / billed ARR, collected cash, leakage, NCR
-│   ├── report.py                    #   run.json output contract consumed by the UI
-│   └── cli.py                       #   python -m engine.cli --data sample_data --as-of 2026-11-30
-├── tests/                           # step 3 — unit + integration, incl. ground-truth test
-│   └── fixtures/                    #   malformed files: missing column, bad enum, dup key…
+│   ├── kpis.py                      #   per-currency ARR, cash, leakage, net collection rate
+│   ├── report.py                    #   deterministic run.json (no timestamp, no absolute path)
+│   └── cli.py                       #   python -m engine.cli --data … --as-of … --out …
+├── tests/                           # step 3 — done
+│   ├── test_schema.py               #   one test per anomaly class, blocking behaviour, CLI exit codes
+│   ├── test_rules.py                #   each rule in isolation with its boundaries
+│   └── test_integration.py          #   ground truth 18/18, decoys, determinism, KPIs, output contract
 └── ui/                              # step 4 — static, bilingual EN/FR, ?sample mode
 ```
 
