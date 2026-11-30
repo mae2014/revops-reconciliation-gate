@@ -1,0 +1,30 @@
+{
+  "contract": "revops_policy",
+  "version": "1.0.0",
+  "file": "revops_policy.csv",
+  "description": "Governance thresholds, one parameter per row. Changing a threshold never requires a code change.",
+  "primary_key": ["policy_key"],
+  "columns": [
+    {"name": "policy_key", "type": "enum", "required": true, "values": [
+      "max_discount_pct_without_approval",
+      "max_days_close_to_invoice",
+      "dunning_critical_attempts",
+      "dunning_critical_days_past_due",
+      "amount_tolerance"
+    ]},
+    {"name": "value", "type": "decimal", "required": true, "min": 0},
+    {"name": "unit", "type": "enum", "required": true, "values": ["percent", "days", "attempts", "currency_amount"]},
+    {"name": "owner", "type": "string", "required": true, "description": "Who is accountable for this threshold."},
+    {"name": "description", "type": "string", "required": true}
+  ],
+  "required_keys": [
+    "max_discount_pct_without_approval",
+    "max_days_close_to_invoice",
+    "dunning_critical_attempts",
+    "dunning_critical_days_past_due",
+    "amount_tolerance"
+  ],
+  "row_rules": [
+    {"id": "POL-R1", "rule": "every required_key appears exactly once"}
+  ]
+}

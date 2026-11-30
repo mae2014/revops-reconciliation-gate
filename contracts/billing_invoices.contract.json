@@ -1,0 +1,28 @@
+{
+  "contract": "billing_invoices",
+  "version": "1.0.0",
+  "file": "billing_invoices.csv",
+  "description": "One row per invoice issued by the billing system (Stripe, Chargebee, ERP export).",
+  "primary_key": ["invoice_id"],
+  "foreign_keys": [
+    {"column": "deal_id", "references": "crm_deals.deal_id", "on_missing": "schema_error"}
+  ],
+  "columns": [
+    {"name": "invoice_id", "type": "string", "required": true, "pattern": "^INV-[0-9]{5}$"},
+    {"name": "deal_id", "type": "string", "required": true, "pattern": "^D-[0-9]{4}$"},
+    {"name": "account_name", "type": "string", "required": true, "description": "As stored in billing. May legitimately differ in spelling from the CRM; the join key is deal_id, never the name."},
+    {"name": "billing_period_start", "type": "date", "required": true, "format": "YYYY-MM-DD", "description": "First day of the service period invoiced. Added to the brief: needed to tell a recurring invoice from a duplicate."},
+    {"name": "issue_date", "type": "date", "required": true, "format": "YYYY-MM-DD"},
+    {"name": "due_date", "type": "date", "required": true, "format": "YYYY-MM-DD"},
+    {"name": "currency", "type": "enum", "required": true, "values": ["EUR", "USD", "GBP"], "description": "Added to the brief: invoice currency must match the deal currency."},
+    {"name": "billed_amount", "type": "decimal", "required": true, "scale": 2, "min": 0, "description": "Amount excluding tax."},
+    {"name": "tax_amount", "type": "decimal", "required": true, "scale": 2, "min": 0},
+    {"name": "status", "type": "enum", "required": true, "values": ["paid", "open", "past_due", "failed", "void"]},
+    {"name": "attempt_count", "type": "integer", "required": true, "min": 0, "description": "Number of automatic collection attempts made."},
+    {"name": "last_failure_reason", "type": "enum", "required": false, "values": ["card_declined", "insufficient_funds", "expired_card"], "description": "Empty unless a collection attempt failed."}
+  ],
+  "row_rules": [
+    {"id": "INV-R1", "rule": "due_date >= issue_date"},
+    {"id": "INV-R2", "rule": "last_failure_reason is required when status = failed"}
+  ]
+}

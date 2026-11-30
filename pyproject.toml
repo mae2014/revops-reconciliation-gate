@@ -1,0 +1,12 @@
+[project]
+name = "revops-reconciliation-gate"
+version = "0.1.0.dev0"
+description = "Deterministic CRM -> Billing -> Cash reconciliation and revenue-leakage controls."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,6 @@
+policy_key,value,unit,owner,description
+max_discount_pct_without_approval,15,percent,VP Sales,Highest discount a deal may carry without an approved exception
+max_days_close_to_invoice,3,days,Billing Lead,Maximum days between close_date and the first invoice
+dunning_critical_attempts,2,attempts,Billing Lead,Failed collection attempts from which a dunning ticket becomes critical
+dunning_critical_days_past_due,7,days,Billing Lead,Days past due from which a dunning ticket becomes critical
+amount_tolerance,0.01,currency_amount,Finance Controller,Absolute difference tolerated when comparing two amounts in the same currency

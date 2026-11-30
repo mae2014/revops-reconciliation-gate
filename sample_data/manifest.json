@@ -1,0 +1,35 @@
+{
+  "dataset": "sample_data",
+  "description": "Synthetic B2B SaaS company. All names and figures are fictitious.",
+  "as_of_date": "2026-11-30",
+  "generator": "tools/generate_sample_data.py (deterministic, no randomness)",
+  "counts": {
+    "deals": 59,
+    "invoices": 84,
+    "settlements": 51,
+    "expected_findings": 18
+  },
+  "expected_findings_by_rule": {
+    "R1_UNBILLED_WON": 3,
+    "R2_CONTRACT_INVOICE_MISMATCH": 4,
+    "R3_UNAUTHORIZED_DISCOUNT": 3,
+    "R4_FAILED_PAYMENT_DUNNING": 4,
+    "R5_INVOICE_CASH_GAP": 4
+  },
+  "decoys": {
+    "D-1034": "closed 2 days ago, no invoice yet: within the 3-day limit",
+    "D-1035": "closed_lost: no billing obligation",
+    "D-1036": "still in negotiation",
+    "D-1037": "closed exactly 3 days ago: boundary, not late",
+    "D-1041": "annual price with cents (333.33 x 12 = 3,999.96) billed exactly",
+    "D-1042": "wrong invoice voided, then reissued at the right amount",
+    "D-1046": "22% discount with an approved exception",
+    "D-1047": "15% discount, exactly at the cap",
+    "D-1048": "30% discount pending, but the deal was lost",
+    "D-1053": "invoice open, not yet due",
+    "D-1057": "paid with two bank transfers that add up exactly"
+  },
+  "known_gaps": {
+    "unapplied_cash": "one EUR bank transfer with no invoice_id; no rule covers it in v1"
+  }
+}

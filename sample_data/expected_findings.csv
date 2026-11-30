@@ -1,0 +1,19 @@
+rule_id,entity_type,entity_id,expected_severity,amount_at_risk,currency,scenario
+R1_UNBILLED_WON,deal,D-1031,High,1680.00,GBP,"closed_won 20 days ago, no invoice"
+R1_UNBILLED_WON,deal,D-1032,High,35400.00,EUR,"closed_won 41 days ago, no invoice"
+R1_UNBILLED_WON,deal,D-1033,High,2240.00,USD,"closed_won 10 days ago, no invoice"
+R2_CONTRACT_INVOICE_MISMATCH,invoice,INV-10057,Medium,200.00,EUR,"billed at the old price book rate (1,000 vs 1,200)"
+R2_CONTRACT_INVOICE_MISMATCH,invoice,INV-10058,High,9900.00,USD,"annual contract billed one month only (900 vs 10,800)"
+R2_CONTRACT_INVOICE_MISMATCH,invoice,INV-10059,Low,45.00,GBP,overbilled by 10% (495 vs 450)
+R2_CONTRACT_INVOICE_MISMATCH,invoice,INV-10084,High,3200.00,USD,invoiced in EUR on a USD contract
+R3_UNAUTHORIZED_DISCOUNT,deal,D-1043,Medium,1200.00,GBP,"20.00% discount, approval pending, cap 15%"
+R3_UNAUTHORIZED_DISCOUNT,deal,D-1044,High,2560.00,EUR,"25.00% discount, approval rejected, cap 15%"
+R3_UNAUTHORIZED_DISCOUNT,deal,D-1045,Medium,702.44,USD,"18.00% discount, approval not_required, cap 15%"
+R4_FAILED_PAYMENT_DUNNING,invoice,INV-10074,High,9360.00,USD,3 failed card attempts
+R4_FAILED_PAYMENT_DUNNING,invoice,INV-10075,High,9216.00,GBP,12 days past due
+R4_FAILED_PAYMENT_DUNNING,invoice,INV-10076,Medium,12672.00,EUR,"expired card, 3 days past due, 1 attempt"
+R4_FAILED_PAYMENT_DUNNING,invoice,INV-10077,Medium,1520.00,USD,"bank transfer not received, 4 days past due"
+R5_INVOICE_CASH_GAP,invoice,INV-10079,High,19440.00,EUR,"marked paid, no settlement at the bank"
+R5_INVOICE_CASH_GAP,invoice,INV-10080,Medium,200.00,USD,"marked paid, only 1,800 of 2,000 received"
+R5_INVOICE_CASH_GAP,invoice,INV-10081,High,15840.00,GBP,"card payment reversed (chargeback), invoice still paid"
+R5_INVOICE_CASH_GAP,invoice,INV-10083,Low,1250.00,USD,"marked paid, ACH debit still pending"

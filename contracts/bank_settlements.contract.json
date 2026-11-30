@@ -1,0 +1,20 @@
+{
+  "contract": "bank_settlements",
+  "version": "1.0.0",
+  "file": "bank_settlements.csv",
+  "description": "One row per cash movement received by the bank or payment processor. Several settlements may pay one invoice.",
+  "primary_key": ["settlement_id"],
+  "foreign_keys": [
+    {"column": "invoice_id", "references": "billing_invoices.invoice_id", "nullable": true, "on_missing": "schema_error"}
+  ],
+  "columns": [
+    {"name": "settlement_id", "type": "string", "required": true, "pattern": "^STL-[0-9]{5}$"},
+    {"name": "invoice_id", "type": "string", "required": false, "pattern": "^INV-[0-9]{5}$", "description": "Empty when the bank reference could not be tied to an invoice (unapplied cash)."},
+    {"name": "settlement_date", "type": "date", "required": true, "format": "YYYY-MM-DD"},
+    {"name": "settled_amount", "type": "decimal", "required": true, "scale": 2, "min": 0, "description": "Gross amount received, tax included, in currency."},
+    {"name": "currency", "type": "enum", "required": true, "values": ["EUR", "USD", "GBP"]},
+    {"name": "payment_method", "type": "enum", "required": true, "values": ["card", "sepa_debit", "ach_debit", "bank_transfer"]},
+    {"name": "status", "type": "enum", "required": true, "values": ["settled", "pending", "reversed"]}
+  ],
+  "row_rules": []
+}
