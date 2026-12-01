@@ -63,6 +63,9 @@ Last reviewed: 2026-12-02, version on `main`.
 | T19 | Tampering | Hand-edited dataset or label | Committed datasets must equal generator output byte for byte | `test_generators.py::test_generator_reproduces_committed_dataset_byte_for_byte` | Low |
 | T20 | Spoofing / tampering | Compromised GitHub or Vercel account changes code or the demo | Account two-factor authentication; least-privilege app access (Claude app limited to this repository); CI gates on `main` | Operational — see section 4 | Medium until branch protection and deployment checks are on |
 | T21 | Tampering | Malicious or updated third-party Action in CI | Every Action pinned to a full commit SHA (resolved from the source repository) with its version; read-only default permissions; no `pull_request_target`; checkout without persisted credentials; no `${{ }}` expression inside shell scripts; Dependabot updates | `test_workflows.py::test_every_action_is_pinned_to_a_full_commit_sha`, `test_workflows.py::test_no_untrusted_expression_inside_shell_scripts`, `test_workflows.py::test_default_permissions_are_read_only` | Low |
+| T22 | Information disclosure | Personal data, the salt or local paths leak through logs shipped to a collector | Allow-listed log fields; anomalies logged by location without value; OS errors and crashes logged by class only | `test_operations.py::test_logs_never_contain_personal_data_salt_or_absolute_paths`, `test_operations.py::test_blocked_run_logs_where_the_anomaly_is_but_not_its_value`, `test_operations.py::test_unexpected_error_logs_its_class_only`, `test_operations.py::test_event_log_refuses_fields_outside_the_allow_list` | Low |
+| T23 | Tampering | Demo files altered after merge, or the live site serving something other than `main` | Daily integrity check: checksum, seal, regeneration, live content and headers; failure opens an issue | `test_operations.py::test_integrity_detects_an_edited_report`, `test_operations.py::test_integrity_detects_a_tampered_deployed_file`, `test_operations.py::test_integrity_detects_missing_security_headers` | Low once `DEMO_URL` is set at deployment |
+| T24 | Elevation of privilege | The integrity check is abused to reach other hosts or write files (SSRF, redirect) | HTTPS origins only, no credentials or query in the URL, redirects refused, body capped, read-only; the alert job alone can write issues and runs no third-party code | `test_operations.py::test_integrity_only_accepts_plain_https_origins`, `test_operations.py::test_integrity_refuses_redirects_and_reports_unreachable_demo`, `test_operations.py::test_integrity_check_never_writes_files`, `test_operations.py::test_only_the_alert_job_can_write_and_only_on_failure` | Low |
 
 ## 4. Operational controls (outside the code)
 
@@ -71,9 +74,10 @@ Last reviewed: 2026-12-02, version on `main`.
 | Two-factor authentication on GitHub and Vercel | Author | To confirm |
 | Claude GitHub app limited to this repository | Author | Done |
 | GitHub private vulnerability reporting enabled | Author | To enable at publication |
-| Branch protection on `main` (CI required, no force-push) | Author | To enable once CI is green |
+| Branch protection on `main` (CI required, no force-push) | Author | At publication: GitHub Free offers it on public repositories only (CI is green; pull requests used meanwhile) |
 | Secret scanning and push protection | Author | To enable at publication |
 | Vercel production deploys from `main` only; preview deployments protected | Author | At deployment |
+| Repository variable `DEMO_URL` set so the daily check covers the live site | Author | At deployment |
 
 ## 5. Out of scope for v1
 

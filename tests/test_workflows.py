@@ -25,7 +25,7 @@ def _steps(wf: dict[Any, Any]) -> list[dict[str, Any]]:
 
 
 def test_there_are_workflows() -> None:
-    assert {p.name for p in WORKFLOWS} == {"ci.yml", "codeql.yml", "scorecard.yml", "release.yml"}
+    assert {p.name for p in WORKFLOWS} == {"ci.yml", "codeql.yml", "scorecard.yml", "release.yml", "integrity.yml"}
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)

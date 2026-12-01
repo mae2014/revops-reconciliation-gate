@@ -7,33 +7,19 @@ Lets the Content-Security-Policy and other HTTP headers be tested before any dep
 
 from __future__ import annotations
 
-import json
-import re
 import sys
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-UI = Path(__file__).resolve().parents[1] / "ui"
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:  # run as a script: make the engine package importable
+    sys.path.insert(0, str(ROOT))
 
+from ops.headers import UI_DIR as UI  # noqa: E402
+from ops.headers import headers_for, load_rules  # noqa: E402
 
-def load_rules(config: Path = UI / "vercel.json") -> list[tuple[re.Pattern[str], list[tuple[str, str]]]]:
-    """Translate vercel.json header rules (path-to-regexp style used here) into Python regexes."""
-    rules = json.loads(config.read_text(encoding="utf-8"))["headers"]
-    out = []
-    for rule in rules:
-        pattern = "^" + rule["source"].replace("\\\\", "\\") + "$"
-        out.append((re.compile(pattern), [(h["key"], h["value"]) for h in rule["headers"]]))
-    return out
-
-
-def headers_for(path: str, rules: list[tuple[re.Pattern[str], list[tuple[str, str]]]]) -> dict[str, str]:
-    """Later matching rules override earlier ones for the same header, as on Vercel."""
-    out: dict[str, str] = {}
-    for pattern, headers in rules:
-        if pattern.match(path):
-            out.update(dict(headers))
-    return out
+__all__ = ["UI", "Handler", "headers_for", "load_rules", "main"]
 
 
 class Handler(SimpleHTTPRequestHandler):

@@ -7,7 +7,7 @@ revenue operations, billing support and finance operations reviews.
 > **`amount_at_risk` is an exposure to verify, not a confirmed accounting loss.** No finding is
 > an accusation against a person, a customer or a team. See [ETHICS.md](ETHICS.md).
 
-**Status: hardening in progress (see CHANGELOG).** 216 tests passing. Blind benchmark: 29 of 29 leaks found,
+**Status: hardening in progress (see CHANGELOG).** 260 tests passing. Blind benchmark: 29 of 29 leaks found,
 0 false positive, amounts exact to the cent, scored once without changing any rule.
 
 ## What it checks
@@ -70,8 +70,18 @@ python -m pytest -v
 ```
 
 Exit codes: `0` report written, `1` inputs blocked by validation, `2` usage error or unsafe
-path. Paths must stay inside the working directory: `..`, symbolic links and absolute paths
+path, `3` internal or configuration error. Every failure carries a stable code
+([docs/error-codes.md](docs/error-codes.md)) and a response in the [runbook](docs/runbook.md).
+Paths must stay inside the working directory: `..`, symbolic links and absolute paths
 elsewhere are refused.
+
+`--log-format json` writes one JSON event per line on stderr for a log collector: run context,
+counts and hashes, never an account name, an input value, the salt or an absolute path.
+
+**Integrity of the demo.** `make integrity` checks that the demo report matches its checksum and
+its seal, and that a fresh run on the committed data reproduces every demo file byte for byte.
+`make integrity BASE_URL=https://<demo>` also checks the deployed files and security headers.
+It runs daily in GitHub Actions and opens an issue when it fails.
 
 **Web viewer.** The viewer reads same-origin files only, so serve the folder over HTTP. `make serve`
 applies the exact security headers of the hosted demo (`ui/vercel.json`):
@@ -142,11 +152,14 @@ threats, each control tied to the test that proves it): [docs/threat-model.md](d
 
 ```
 contracts/        5 CSV contracts + README (semantics, rules, thresholds)
-engine/           schema, fx, policy, rules/ (R1–R8), kpis, report, audit, paths, cli, benchmark
+engine/           schema, fx, policy, rules/ (R1–R8), kpis, report, audit, paths, cli, benchmark,
+                  errors (code catalogue), events (structured logs); never uses the network
+ops/              integrity check of the demo (repository and deployed site), header rules
+docs/             threat model, runbook, error codes
 sample_data/      development set + expected_findings.csv + manifest.json
 blind_test_data/  blind validation set (independent generator)
 tools/            generate_sample_data.py, generate_blind_test.py
-tests/            216 tests: schema, rules, invariants, generators, integration, security, headers, UI
+tests/            260 tests: schema, rules, invariants, generators, integration, security, headers, UI
 ui/               static viewer + demo run and benchmark files
 ETHICS.md         use limits, data protection, known limits
 ```

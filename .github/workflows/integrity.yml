@@ -1,0 +1,67 @@
+name: Demo integrity
+
+# Daily proof that the published demo is still exactly what the engine produces:
+# checksum, seal and drift of ui/ files, and, once the demo is deployed and the repository
+# variable DEMO_URL is set (Settings > Secrets and variables > Actions > Variables),
+# byte-for-byte content and security headers of the live site.
+# A failed scheduled run is emailed by GitHub; docs/runbook.md says what to do for each code.
+on:
+  schedule:
+    - cron: "23 4 * * *" # 04:23 UTC every day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integrity
+  cancel-in-progress: false
+
+jobs:
+  integrity:
+    name: demo integrity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      # No dependency to install: the engine and the check use the standard library only.
+      - name: Integrity check
+        env:
+          DEMO_URL: ${{ vars.DEMO_URL }}
+        run: |
+          if [ -n "$DEMO_URL" ]; then
+            python -m ops.integrity --base-url "$DEMO_URL"
+          else
+            echo "DEMO_URL is not set: checking the repository copy only"
+            python -m ops.integrity
+          fi
+
+  # A failed check opens (or comments on) one issue, so the alert reaches the repository owner
+  # even if GitHub's email for scheduled runs goes elsewhere. Only this job may write issues.
+  alert:
+    name: open an issue on failure
+    needs: integrity
+    if: failure()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the integrity issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          title="Demo integrity check failed"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "Failed again: $run_url"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+              --body "The daily integrity check failed: $run_url. Find the RRG-E4xx code in the log and follow docs/runbook.md."
+          fi

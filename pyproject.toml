@@ -21,7 +21,7 @@ Repository = "https://github.com/mae2014/revops-reconciliation-gate"
 
 [project.optional-dependencies]
 # Development tooling only. Exact versions are pinned in requirements-dev.txt (step 4).
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "coverage[toml]>=7.5"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "coverage[toml]>=7.5", "pyyaml>=6"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -48,7 +48,7 @@ ignore = [
 "tests/*.py" = ["S101", "PLR2004", "S105", "S106", "S108", "S311"]  # asserts, fixture literals, seeded shuffles
 
 [tool.ruff.lint.isort]
-known-first-party = ["engine"]
+known-first-party = ["engine", "ops"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -58,11 +58,11 @@ line-ending = "lf"
 python_version = "3.11"
 strict = true
 warn_unreachable = true
-files = ["engine"]
+files = ["engine", "ops"]
 
 [tool.coverage.run]
 branch = true
-source = ["engine"]
+source = ["engine", "ops"]
 
 [tool.coverage.report]
 fail_under = 95
