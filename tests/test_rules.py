@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 
 import pytest
+
+from engine.rules.common import jsonable
 
 from .conftest import findings, make_dataset
 
@@ -483,3 +486,8 @@ def test_r8_decoys(tmp_path, second):
         settlements=[],
     )
     assert findings(folder, R8) == []
+
+
+def test_evidence_serialization_never_emits_floats_or_objects() -> None:
+    out = jsonable({"a": [Decimal("1.10"), (date(2026, 1, 2), None)], "b": True, "c": 3, "d": "x"})
+    assert out == {"a": ["1.10", ["2026-01-02", None]], "b": True, "c": 3, "d": "x"}

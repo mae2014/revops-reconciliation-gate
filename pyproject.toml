@@ -59,3 +59,13 @@ python_version = "3.11"
 strict = true
 warn_unreachable = true
 files = ["engine"]
+
+[tool.coverage.run]
+branch = true
+source = ["engine"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+skip_covered = true
+exclude_also = ['if __name__ == "__main__":']

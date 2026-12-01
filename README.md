@@ -7,7 +7,7 @@ revenue operations, billing support and finance operations reviews.
 > **`amount_at_risk` is an exposure to verify, not a confirmed accounting loss.** No finding is
 > an accusation against a person, a customer or a team. See [ETHICS.md](ETHICS.md).
 
-**Status: hardening in progress (see CHANGELOG).** 177 tests passing. Blind benchmark: 29 of 29 leaks found,
+**Status: hardening in progress (see CHANGELOG).** 215 tests passing. Blind benchmark: 29 of 29 leaks found,
 0 false positive, amounts exact to the cent, scored once without changing any rule.
 
 ## What it checks
@@ -146,7 +146,7 @@ engine/           schema, fx, policy, rules/ (R1–R8), kpis, report, audit, pat
 sample_data/      development set + expected_findings.csv + manifest.json
 blind_test_data/  blind validation set (independent generator)
 tools/            generate_sample_data.py, generate_blind_test.py
-tests/            177 tests: schema, rules, invariants, generators, integration, security, headers, UI
+tests/            215 tests: schema, rules, invariants, generators, integration, security, headers, UI
 ui/               static viewer + demo run and benchmark files
 ETHICS.md         use limits, data protection, known limits
 ```
