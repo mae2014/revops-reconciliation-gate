@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- CI: `pyyaml` was imported by `tests/test_workflows.py` but missing from `requirements-dev.txt`;
+  the first GitHub run failed at test collection. Pinned it, and added a test that fails whenever
+  a third-party import is not pinned (and that the engine stays stdlib-only).
+
 ### Added
 - `LICENSE` (PolyForm Noncommercial 1.0.0, verbatim) and `NOTICE`.
 - `Makefile` with one target per verification gate and `make verify`.
