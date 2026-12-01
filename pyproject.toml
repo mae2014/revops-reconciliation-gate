@@ -1,12 +1,28 @@
 [project]
 name = "revops-reconciliation-gate"
 version = "0.1.0.dev0"
-description = "Deterministic CRM -> Billing -> Cash reconciliation and revenue-leakage controls."
+description = "Deterministic contract-to-cash control engine: CRM vs billing vs bank, with evidence for every amount at risk."
+readme = "README.md"
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Marie Védrine Mpah Lolo" }]
 requires-python = ">=3.11"
-dependencies = []
+dependencies = []  # the engine uses the Python standard library only
+classifiers = [
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Office/Business :: Financial :: Accounting",
+]
+
+[project.urls]
+Repository = "https://github.com/mae2014/revops-reconciliation-gate"
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+# Development tooling only. Exact versions are pinned in requirements-dev.txt (step 4).
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "coverage[toml]>=7.5"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-p no:cacheprovider"

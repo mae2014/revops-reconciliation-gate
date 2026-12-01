@@ -1,6 +1,32 @@
+# Python
 __pycache__/
-*.pyc
-.pytest_cache/
+*.py[cod]
+*.egg-info/
+build/
+dist/
 .venv/
+venv/
+
+# Tool caches and reports
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Engine output (reports are regenerated, never committed except ui/ demo files)
 output/
+
+# Secrets: never commit salts, keys or environment files
+.env
+.env.*
+*.salt
+salt.txt
+secrets/
+
+# OS / editors
 .DS_Store
+.idea/
+.vscode/

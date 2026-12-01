@@ -147,6 +147,12 @@ ui/               static viewer + demo run and benchmark files
 ETHICS.md         use limits, data protection, known limits
 ```
 
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE): free to read, run, study and reuse for any
+noncommercial purpose. Commercial use requires the author's written permission.
+Required notice: see [NOTICE](NOTICE).
+
 ## Authorship
 
 Specifications, architecture, data contracts, control design, security model and governance

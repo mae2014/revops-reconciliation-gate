@@ -1,0 +1,41 @@
+# One command per check. `make verify` runs every gate a reviewer needs, in order.
+PYTHON ?= python3
+AS_OF  ?= 2026-11-30
+
+.PHONY: help test benchmark determinism ui-sync ui-check verify clean
+
+help:
+	@echo "make test          run the full pytest suite"
+	@echo "make benchmark     score the engine on sample_data and on blind_test_data (fails below criteria)"
+	@echo "make determinism   run the engine twice and require byte-identical reports"
+	@echo "make ui-sync       regenerate the demo files served by ui/"
+	@echo "make ui-check      fail if ui/ demo files are not in sync with the engine"
+	@echo "make verify        all of the above checks, in order"
+
+test:
+	$(PYTHON) -m pytest -q
+
+benchmark:
+	$(PYTHON) -m engine.benchmark --data sample_data
+	$(PYTHON) -m engine.benchmark --data blind_test_data
+
+determinism:
+	@mkdir -p output
+	$(PYTHON) -m engine.cli --data sample_data --as-of $(AS_OF) --out output/determinism_a.json >/dev/null
+	$(PYTHON) -m engine.cli --data sample_data --as-of $(AS_OF) --out output/determinism_b.json >/dev/null
+	@cmp output/determinism_a.json output/determinism_b.json && echo "determinism: byte-identical reports"
+
+ui-sync:
+	$(PYTHON) -m engine.cli --data sample_data --as-of $(AS_OF) --out ui/sample_run.json
+	$(PYTHON) -m engine.benchmark --data sample_data --out ui/benchmark_sample.json >/dev/null
+	$(PYTHON) -m engine.benchmark --data blind_test_data --out ui/benchmark_blind.json >/dev/null
+
+ui-check:
+	$(PYTHON) -m pytest -q tests/test_ui.py
+
+verify: test benchmark determinism ui-check
+	@echo "verify: all gates passed"
+
+clean:
+	rm -rf output .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +
