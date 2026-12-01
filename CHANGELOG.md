@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added (step 5, operations)
+- Error-code catalogue (`engine/errors.py`, `docs/error-codes.md`): every failure carries a stable
+  `RRG-E…` code; new exit code `3` for internal or configuration errors. Argument errors no longer
+  exit from inside argparse; they are logged with `RRG-E001`.
+- Structured logs: `--log-format json` (one event per line, allow-listed fields only). Validation
+  anomalies are logged by location, never by value; OS errors by class, never by path.
+- `ops/integrity.py` and `make integrity`: checksum, seal and drift of the demo files, and with
+  `--base-url` the deployed files and security headers. Network use is confined to this module.
+- `.github/workflows/integrity.yml`: daily check; a failure opens or updates one issue.
+- `docs/runbook.md`: response per error code, rollback, incidents, recovery objectives and drills.
+
+### Changed
+- Validation anomalies printed on the terminal no longer repeat the offending value (it may be
+  personal data); the value stays in the report.
+
 ### Fixed
 - CI: `pyyaml` was imported by `tests/test_workflows.py` but missing from `requirements-dev.txt`;
   the first GitHub run failed at test collection. Pinned it, and added a test that fails whenever

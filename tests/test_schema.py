@@ -251,10 +251,10 @@ def test_cli_exit_code_when_blocked(in_tmp, capsys):
     assert (in_tmp / "o" / "run.json").exists()
 
 
-def test_cli_rejects_bad_as_of(tmp_path):
-    with pytest.raises(SystemExit) as exc:
-        main(["--data", str(tmp_path), "--as-of", "30-11-2026", "--out", str(tmp_path / "r.json")])
-    assert exc.value.code == 2
+def test_cli_rejects_bad_as_of(tmp_path, capsys):
+    # argparse errors no longer exit the interpreter: they are logged with a code, exit code 2.
+    assert main(["--data", str(tmp_path), "--as-of", "30-11-2026", "--out", str(tmp_path / "r.json")]) == 2
+    assert "expected YYYY-MM-DD [RRG-E001]" in capsys.readouterr().err
 
 
 def test_mini_dataset_helper_is_valid(tmp_path):
