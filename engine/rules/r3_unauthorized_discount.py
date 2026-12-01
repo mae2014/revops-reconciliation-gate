@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from .common import Context, Finding, source
 
@@ -22,7 +22,7 @@ def evaluate(ctx: Context) -> list[Finding]:
         if disc < HUNDRED:
             list_mrr = d["contracted_mrr"] / (1 - disc / HUNDRED)
             amount = 12 * list_mrr * (disc - cap) / HUNDRED
-            list_text: object = list_mrr.quantize(Decimal("0.01"))
+            list_text: object = list_mrr.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         else:  # list price cannot be derived from a 100 % discount
             amount, list_text = Decimal(0), "undefined (100% discount)"
         out.append(

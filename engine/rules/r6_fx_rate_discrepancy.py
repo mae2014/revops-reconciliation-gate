@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from .common import Context, Finding, source
 
@@ -50,9 +50,9 @@ def evaluate(ctx: Context) -> list[Finding]:
                     "settlement_date": day,
                     "instructed": f"{s['instructed_amount']} {ic}",
                     "credited": f"{s['settled_amount']} {s['currency']}",
-                    "implicit_rate": implicit.quantize(Decimal("0.000001")),
-                    "reference_rate": reference.quantize(Decimal("0.000001")),
-                    "deviation_pct": deviation_pct.quantize(Decimal("0.0001")),
+                    "implicit_rate": implicit.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP),
+                    "reference_rate": reference.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP),
+                    "deviation_pct": deviation_pct.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP),
                     "fx_tolerance_pct": tol_pct,
                     "direction": "below_reference" if deviation_pct < 0 else "above_reference",
                 },

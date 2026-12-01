@@ -2,7 +2,7 @@
 PYTHON ?= python3
 AS_OF  ?= 2026-11-30
 
-.PHONY: help lint typecheck test benchmark determinism ui-sync ui-check integrity error-codes serve verify clean
+.PHONY: help lint typecheck test benchmark determinism ui-sync ui-check integrity error-codes readme serve verify clean
 
 help:
 	@echo "make lint          ruff lint and format check (no changes made)"
@@ -14,6 +14,7 @@ help:
 	@echo "make ui-check      fail if ui/ demo files are not in sync with the engine"
 	@echo "make integrity     checksum, seal and drift of the demo files (add BASE_URL=https://... for the live site)"
 	@echo "make error-codes   regenerate docs/error-codes.md from engine/errors.py"
+	@echo "make readme        regenerate the figures in README.md from the data they describe"
 	@echo "make serve         serve ui/ locally with the exact HTTP headers of ui/vercel.json"
 	@echo "make verify        all of the above checks, in order"
 
@@ -50,6 +51,9 @@ integrity:
 
 error-codes:
 	$(PYTHON) -m engine.errors > docs/error-codes.md
+
+readme:
+	$(PYTHON) tools/readme_figures.py
 
 serve:
 	$(PYTHON) tools/serve_ui.py 8000
