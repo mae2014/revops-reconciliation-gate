@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed (step 7, independent review)
+- A valid dataset in one currency no longer crashes: rates are required, and used, only for the
+  currencies the data contains (was `RRG-E900` on an EUR-only file).
+- `--redact-pii` now also pseudonymizes the cell values listed in a blocked report.
+- The `.sha256` file next to a report gets the same path checks as the report (a symbolic link
+  there could write outside the working directory); outputs inside the data folder, `contracts/`
+  or `engine/` are refused (`RRG-E016`).
+- Reports and checksums are written as bytes with LF endings, and `.gitattributes` pins LF, so
+  reports are byte-identical on Windows and macOS; CI now proves it on both.
+- Numbers and dates accept ASCII digits only, with no trailing newline and no negative zero.
+- An R8 duplicate copy is no longer also reported by R2, as `contracts/README.md` specified.
+- Consolidated at-risk totals are now the sum of the findings' own EUR amounts, so the register
+  adds up to the headline to the cent (demo: leakage 96,626.68 EUR instead of 96,626.70).
+- Policy values are written in fixed-point notation.
+- The release job that can write no longer installs development tools.
+
+### Changed
+- "Tamper-evident" claim corrected: the seal is an unkeyed hash that catches accidents; the proof
+  of authenticity is a rerun on the hashed inputs (threat T4 residual risk raised to Medium).
+
 ### Added (step 6, documentation)
 - `docs/architecture.md`: context, components, the 13 engineering dimensions with the decision,
   evidence and stage of each, and 11 decision records (ADR-001 to ADR-011). Tests check that every

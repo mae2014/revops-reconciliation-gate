@@ -83,3 +83,23 @@ jobs:
           cmp out/run-3.11.json out/run-3.12.json
           cmp out/run-3.12.json out/run-3.13.json
           echo "identical report bytes on Python 3.11, 3.12 and 3.13"
+
+  portability:
+    name: same bytes on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      # Regenerates the demo report and both benchmarks and compares them byte for byte with the
+      # files committed from Linux: proves line endings, paths and hashing are platform-neutral.
+      - name: Integrity check (checksum, seal, byte-identical regeneration)
+        run: python -m ops.integrity

@@ -30,4 +30,9 @@ class Policy:
         )
 
     def to_dict(self) -> dict[str, str]:
-        return {k: str(getattr(self, k)) for k in self.__dataclass_fields__}
+        return {k: _plain(getattr(self, k)) for k in self.__dataclass_fields__}
+
+
+def _plain(value: object) -> str:
+    """Fixed-point text for decimals: str(Decimal("1E-7")) would print scientific notation."""
+    return format(value, "f") if isinstance(value, Decimal) else str(value)

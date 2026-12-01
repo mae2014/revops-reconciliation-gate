@@ -35,9 +35,10 @@ MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_DATA_ROWS = 250_000
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
-_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_INT_RE = re.compile(r"^-?\d+$")
-_DEC_RE = re.compile(r"^-?\d+(\.\d+)?$")
+_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_INT_RE = re.compile(r"-?[0-9]+")
+_DEC_RE = re.compile(r"-?[0-9]+(\.[0-9]+)?")
+# ASCII digits only and fullmatch: "\d" would accept other scripts' digits and "$" a trailing newline.
 
 # Units each policy key must carry, and whether its value must be a whole number.
 POLICY_UNITS = {
@@ -141,7 +142,7 @@ def _parse_enum(raw: str, spec: Spec) -> Parsed:
 
 
 def _parse_date(raw: str, spec: Spec) -> Parsed:
-    if not _DATE_RE.match(raw):
+    if not _DATE_RE.fullmatch(raw):
         return None, "a date in YYYY-MM-DD format"
     try:
         return date.fromisoformat(raw), None
@@ -149,8 +150,12 @@ def _parse_date(raw: str, spec: Spec) -> Parsed:
         return None, "a valid calendar date in YYYY-MM-DD format"
 
 
+def _negative_zero(raw: str) -> bool:
+    return raw.startswith("-") and not raw.strip("-0.")
+
+
 def _parse_integer(raw: str, spec: Spec) -> Parsed:
-    if not _INT_RE.match(raw):
+    if not _INT_RE.fullmatch(raw) or _negative_zero(raw):
         return None, "a whole number"
     value = int(raw)
     return _bounded(Decimal(value), spec, value)
@@ -159,7 +164,7 @@ def _parse_integer(raw: str, spec: Spec) -> Parsed:
 def _parse_decimal(raw: str, spec: Spec) -> Parsed:
     # The regex admits only digits with an optional dot part, so Decimal() cannot fail below
     # and never sees exponents, NaN or Infinity.
-    if not _DEC_RE.match(raw):
+    if not _DEC_RE.fullmatch(raw) or _negative_zero(raw):
         return None, "a decimal number with a dot separator"
     decimals = len(raw.split(".")[1]) if "." in raw else 0
     if "scale" in spec and decimals > spec["scale"]:

@@ -72,12 +72,16 @@ def _reject_constant(token: str) -> NoReturn:
     raise ValueError(f"non-standard JSON constant {token!r}")
 
 
-def write_report(doc: dict[str, Any], out: Path) -> str:
-    """Write run.json and a sha256sum-compatible sidecar; return the file digest."""
-    text = dumps(doc)
-    out.write_text(text, encoding="utf-8")
-    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    out.with_name(out.name + ".sha256").write_text(f"{digest}  {out.name}\n", encoding="utf-8")
+def write_report(doc: dict[str, Any], out: Path, sidecar: Path | None = None) -> str:
+    """Write run.json and a sha256sum-compatible sidecar; return the file digest.
+
+    Bytes are written as is (LF line endings on every OS), so the digest always matches the file.
+    """
+    data = dumps(doc).encode("utf-8")
+    out.write_bytes(data)
+    digest = hashlib.sha256(data).hexdigest()
+    sidecar = sidecar or out.with_name(out.name + ".sha256")
+    sidecar.write_bytes(f"{digest}  {out.name}\n".encode())
     return digest
 
 
@@ -95,13 +99,23 @@ def redact(doc: dict[str, Any], salt: bytes) -> dict[str, Any]:
     for f in doc.get("findings", []):
         for kind in REDACTED_FIELDS:
             f[kind] = pseudonym(f.get(kind), salt, kind)
+    # A blocked run shows each offending cell. Any cell can hold a name (a value typed in the
+    # wrong column), so every value is pseudonymized; file, row and column still locate it.
+    for a in doc.get("data_checks", {}).get("anomalies", []):
+        if a.get("value") is not None:
+            a["value"] = _redacted_value(a["value"], salt)
     doc["privacy"] = {
         "pii_redaction": True,
-        "fields": sorted(REDACTED_FIELDS),
+        "fields": sorted([*REDACTED_FIELDS, "data_checks.anomalies[].value"]),
         "method": "SHA-256(salt, field, value) truncated to 12 hex; the salt is never written to any output",
         "salt_fingerprint": hashlib.sha256(b"revops-salt-fingerprint\x1f" + salt).hexdigest()[:12],
     }
     return doc
+
+
+def _redacted_value(value: str, salt: bytes) -> str:
+    digest = hashlib.sha256(salt + b"\x1fanomaly\x1f" + value.encode("utf-8")).hexdigest()
+    return f"REDACTED-{digest[:12]}"
 
 
 # ---- safe CSV export ----------------------------------------------------------------------------

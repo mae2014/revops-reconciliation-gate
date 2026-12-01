@@ -17,14 +17,15 @@ import sys
 import time
 import traceback
 from datetime import date
+from pathlib import Path
 from typing import NoReturn
 
-from .audit import MIN_SALT_BYTES, export_csv, write_report
+from .audit import ENGINE_DIR, MIN_SALT_BYTES, export_csv, write_report
 from .errors import EXIT_BLOCKED, EXIT_INTERNAL, EXIT_OK, EXIT_USAGE
 from .events import FORMATS, EventLog
 from .paths import UnsafePathError, safe_path
 from .report import build
-from .schema import ContractError
+from .schema import CONTRACTS_DIR, ContractError
 
 SALT_ENV = "REVOPS_PII_SALT"
 DEBUG_ENV = "REVOPS_DEBUG"
@@ -68,6 +69,19 @@ def _salt(args: argparse.Namespace) -> bytes:
             "RRG-E002",
         )
     return salt
+
+
+def _refuse_overwriting_inputs(data: Path, outputs: list[Path]) -> None:
+    """Outputs may never land in the input folder or in the engine's own contracts and code."""
+    protected = (data, CONTRACTS_DIR, ENGINE_DIR)
+    for path in outputs:
+        for folder in protected:
+            if path == folder or folder in path.parents:
+                raise UsageError(
+                    "an output path points inside the input data folder, contracts/ or engine/; "
+                    "write reports to a separate folder such as output/",
+                    "RRG-E016",
+                )
 
 
 def _parser() -> _Parser:
@@ -130,12 +144,15 @@ def _run(argv: list[str], log: EventLog, started: float) -> int:
     args = _parser().parse_args(argv)
     data = safe_path(args.data, kind="--data", must_exist=True)
     out = safe_path(args.out, kind="--out", suffix=".json")
+    # The checksum file is written too: it gets the same checks (no symlink, inside the cwd).
+    sidecar = safe_path(args.out + ".sha256", kind="--out checksum", suffix=".sha256")
     csv_out = safe_path(args.export_csv, kind="--export-csv", suffix=".csv") if args.export_csv else None
+    _refuse_overwriting_inputs(data, [p for p in (out, sidecar, csv_out) if p is not None])
     salt = _salt(args) if args.redact_pii else None
 
     doc = build(data, args.as_of, pii_salt=salt)
     out.parent.mkdir(parents=True, exist_ok=True)
-    digest = write_report(doc, out)
+    digest = write_report(doc, out, sidecar)
     if csv_out:
         csv_out.parent.mkdir(parents=True, exist_ok=True)
         export_csv(doc, csv_out)

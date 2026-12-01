@@ -15,12 +15,12 @@ revenue operations, billing support and finance operations reviews.
 
 <!-- figures:facts -->
 - Blind benchmark: **29 of 29** planted leaks found, **0** false positive, **29 of 29** amounts exact to the cent, **0 of 13** decoys fired.
-- Demo run (2026-11-30): **24** findings, **96,626.70 EUR** of revenue leakage to verify.
-- **24** threats modelled, each tied to the test that proves its control; **17** stable error codes, each with a runbook response.
+- Demo run (2026-11-30): **24** findings, **96,626.68 EUR** of revenue leakage to verify.
+- **24** threats modelled, each tied to the test that proves its control; **18** stable error codes, each with a runbook response.
 <!-- /figures:facts -->
 
 Every figure in this README is generated from the files it describes and checked by a test
-(`tools/readme_figures.py`). CI runs 265 tests on every pull request, on three Python versions.
+(`tools/readme_figures.py`). CI runs 287 tests on every pull request, on three Python versions.
 
 ## Review it in five minutes
 
@@ -29,8 +29,8 @@ Every figure in this README is generated from the files it describes and checked
    git clone https://github.com/mae2014/revops-reconciliation-gate && cd revops-reconciliation-gate
    python -m engine.cli --data sample_data --as-of 2026-11-30 --out output/run.json
    ```
-2. **See it.** Run `make serve`, then open http://127.0.0.1:8000/?sample. The viewer applies the same
-   security headers as the hosted demo.
+2. **See it.** Run `make serve`, then open http://127.0.0.1:8000/?sample. The local server applies the
+   security headers declared for the hosted demo in `ui/vercel.json`.
 3. **Check one finding.** Each finding states what was compared and points to the exact CSV line
    (example below).
 4. **Check the score.** Run `python -m engine.benchmark --data blind_test_data`, which scores the engine on a dataset
@@ -125,9 +125,11 @@ flowchart LR
 - **Fail closed.** One anomaly in the input files blocks the run. The report lists every anomaly by file, row and
   column, and no partial result is produced.
 - **Exact and reproducible.** All money is `decimal.Decimal`, never `float`. The same inputs, date and code give a
-  byte-identical `run.json`, verified on Python 3.11, 3.12 and 3.13 in CI.
-- **Tamper-evident.** The report records the SHA-256 of every input, contract and engine source file. Its
-  body is sealed, and a `.sha256` file covers the file as written.
+  byte-identical `run.json`, verified in CI on Python 3.11, 3.12 and 3.13 and on Windows and macOS.
+- **Verifiable by rerun.** The report records the SHA-256 of every input, contract and engine source file.
+  Its body is sealed and a `.sha256` file covers the file as written, which catches accidental
+  corruption. The seal is not a signature: the proof that a report is genuine is to rerun the
+  engine on the hashed inputs and compare the bytes.
 - **No dependency, no network.** The engine uses the standard library only and never opens a
   connection.
 
@@ -169,8 +171,8 @@ JSON logs never contain an input value, the salt or an absolute path.
 | Billed ARR | 594,240.00 | 261,939.96 | 233,760.00 | 1,112,497.82 |
 | ARR not billed | 53,400.00 | 78,780.00 | 20,160.00 | 150,219.77 |
 | Net collection rate | 90.34 % | 80.31 % | 83.72 % | 87.31 % |
-| Revenue leakage to verify (R1, R2, R3, R5, R6) | 57,600.00 | 17,564.44 | 19,305.00 | 96,626.70 |
-| Collections at risk (R4) | 12,672.00 | 10,880.00 | 9,216.00 | 33,617.33 |
+| Revenue leakage to verify (R1, R2, R3, R5, R6) | 57,600.00 | 17,564.44 | 19,305.00 | 96,626.68 |
+| Collections at risk (R4) | 12,672.00 | 10,880.00 | 9,216.00 | 33,617.34 |
 | Unapplied cash (R7) | 1,476.00 | 85.00 | 0.00 | 1,554.85 |
 | Duplicate billing exposure (R8) | 1,536.00 | 0.00 | 0.00 | 1,536.00 |
 
@@ -211,7 +213,7 @@ that the specification does not describe.
 - **Inputs:** spreadsheet formulas rejected, sizes capped at 50 MB and 250,000 rows per file, paths
   confined to the working directory.
 - **Supply chain:** every GitHub Action is pinned to a full commit SHA, workflows have read-only permissions,
-  development tools are pinned, and Dependabot keeps them up to date.
+  development tools are pinned by exact version (not yet hash-locked), and Dependabot keeps them up to date.
 - **Operations:** a daily integrity check of the demo opens an issue on failure. See the [runbook](docs/runbook.md),
   which covers rollback and incidents.
 - **Vulnerabilities:** report them privately, as described in [SECURITY.md](SECURITY.md).

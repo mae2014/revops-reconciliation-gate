@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from .common import Context, Finding, expected_amount, source
+from .r8_duplicate_invoice import duplicate_copy_ids
 
 OWNER = "Billing Lead"
 RULE_ID = "R2_CONTRACT_INVOICE_MISMATCH"
@@ -14,9 +15,10 @@ HIGH_FROM, MEDIUM_FROM = Decimal("1000"), Decimal("100")
 def evaluate(ctx: Context) -> list[Finding]:
     ds, policy = ctx.ds, ctx.policy
     deals = ds.deals_by_id
+    copies = duplicate_copy_ids(ds.invoices.rows)  # reported by R8, not twice
     out = []
     for inv in ds.invoices.rows:
-        if inv["status"] == "void":
+        if inv["status"] == "void" or inv["invoice_id"] in copies:
             continue
         d = deals[inv["deal_id"]]
         expected = expected_amount(d)

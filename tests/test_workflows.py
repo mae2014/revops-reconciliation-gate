@@ -80,3 +80,11 @@ def test_dev_tools_are_pinned_exactly() -> None:
     ]
     assert lines
     assert all(re.fullmatch(r"[a-z0-9-]+==\d+(\.\d+)*", ln) for ln in lines), lines
+
+
+def test_release_job_with_write_access_installs_nothing() -> None:
+    wf = _load(ROOT / ".github" / "workflows" / "release.yml")
+    release = wf["jobs"]["release"]
+    assert release["needs"] == "verify"
+    assert "permissions" not in wf["jobs"]["verify"]
+    assert not any("pip install" in step.get("run", "") for step in release["steps"])

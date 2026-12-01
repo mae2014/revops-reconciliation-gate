@@ -95,8 +95,8 @@
       "billed_due_to_date": "565108.41",
       "collected_on_due_to_date": "493398.23",
       "collection_gap_to_date": "71710.18",
-      "revenue_leakage_at_risk": "96626.70",
-      "collections_at_risk": "33617.33",
+      "revenue_leakage_at_risk": "96626.68",
+      "collections_at_risk": "33617.34",
       "unapplied_cash_amount": "1554.85",
       "billing_integrity_at_risk": "1536.00",
       "net_collection_rate_pct": "87.31",
@@ -117,7 +117,7 @@
     "collections_at_risk": "Sum of amount_at_risk for R4 (failed or past-due invoices).",
     "unapplied_cash_amount": "Sum of amount_at_risk for R7 (settled cash with no invoice).",
     "billing_integrity_at_risk": "Sum of amount_at_risk for R8 (duplicate invoices: customer over-billing risk).",
-    "consolidated_eur": "Each currency converted at the fx_rates closing rate on as_of_date, then summed."
+    "consolidated_eur": "Each currency converted at the fx_rates closing rate on as_of_date, then summed. At-risk totals are the sum of the findings' own EUR amounts, so they match the register to the cent."
   },
   "summary": {
     "findings": 24,
@@ -1061,8 +1061,8 @@
       "fx_rates.contract.json": "33aacaa47cb00b794b8a763fe5c5b616adfbb0da90aa50a8bb2892096ea79e6b",
       "revops_policy.contract.json": "8d92df0860e5ec905bff31e50cd07da452a3ffdefa89df443c7f138954113c41"
     },
-    "engine_source": "92e345530d93778ede808c08e9b52924349054a0d613d765a57681b58c41f9a9",
-    "report_body_sha256": "13622196220023b2838d0031571eafc541abe934d10c7d0ff0d4e407d16db997",
+    "engine_source": "f0f9cf5a5814e03600071ba2c2dc526ec83df18beaecec510ad66f6817a8ea9f",
+    "report_body_sha256": "615e5804cb7f63475c630be619e547d689e03d6ad11817cb80636a51da79c576",
     "note": "report_body_sha256 covers this document with that field blank; run.json.sha256 covers the file as written."
   }
 }
