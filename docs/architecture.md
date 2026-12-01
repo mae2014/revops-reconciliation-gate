@@ -1,0 +1,193 @@
+# Architecture
+
+This page explains how the RevOps Reconciliation Gate is built, why, and what is deliberately left
+out. It is written for a reviewer who wants to judge the engineering in a few minutes and then check
+any claim in the code. Every control named here is tied to a test, a workflow or a document.
+
+## 1. Context
+
+A revenue team holds three versions of the same money:
+
+- what was **signed**, in the CRM;
+- what was **billed**, in the billing system;
+- what was **collected**, at the bank.
+
+Leaks hide in the gaps between them: an invoice never sent, a discount nobody approved, cash that
+never arrived, or arrived in the wrong currency. The engine reads one export of each, plus a
+policy file and FX rates. It reports every difference with its amount, owner and evidence.
+
+The system has no users, no accounts and no stored state. It has two moving parts:
+
+| Part | What it is | Runs on |
+| --- | --- | --- |
+| Engine (`engine/`) | Python command-line tool: CSV files in, sealed JSON report out | The reviewer's machine or CI |
+| Demo (`ui/`) | Static viewer of a sealed report built from synthetic data | A CDN (Vercel), from version 1.0.0 |
+
+`ops/` holds the integrity check that watches the demo; `tools/` holds the data generators and
+local helpers.
+
+## 2. Components and data flow
+
+```mermaid
+flowchart LR
+  CSV[(5 CSV exports)] --> S[schema.py<br/>contracts, limits]
+  S -- anomaly --> B[blocked report<br/>RRG-E100]
+  S -- valid --> R[rules R1–R8]
+  R --> K[kpis.py]
+  R --> P[report.py]
+  K --> P
+  P --> A[audit.py<br/>hashes, seal, PII]
+  A --> J[(run.json + .sha256)]
+  J --> UI[ui/ viewer]
+  J --> I[ops/integrity.py<br/>daily]
+```
+
+| Module | Responsibility | Never does |
+| --- | --- | --- |
+| `schema.py` | Applies the `contracts/` to each file: types, required values, keys, formula prefixes, size and row limits, FX coverage | Repair or guess a value |
+| `rules/r1–r8` | One control each, on typed rows, with thresholds from `revops_policy.csv` | Read a file, or use `float` |
+| `kpis.py` | ARR, billing and collection figures per currency, then consolidated in EUR at the closing rate | Mix currencies before conversion |
+| `report.py` | Assembles and sorts the findings, adds the banner and limits | Add a timestamp |
+| `audit.py` | Computes SHA-256 hashes, seals the report, pseudonymizes PII, exports a formula-safe CSV | Write the salt |
+| `cli.py`, `events.py`, `errors.py` | Arguments, exit codes, structured logs, error catalogue | Log an input value or an absolute path |
+| `benchmark.py` | Scores a run against labelled answers, after the run | Influence the run |
+| `ops/integrity.py` | Checks that the demo matches the engine and the live site matches the repository | Write a file, follow a redirect |
+
+## 3. The 13 dimensions
+
+The project's working rule: every build session covers these 13 dimensions, at current good practice,
+and says at which stage each one is handled. A dimension that does not apply to a local tool with a
+static demo is marked as such, with the reason and the point at which it would start to apply.
+
+| # | Dimension | Decision for v1 | Evidence | Stage |
+| --- | --- | --- | --- | --- |
+| 1 | Front-end | Static viewer: no framework, no build step, no external request. Values are rendered with `textContent` only. The report stays in memory with a *Clear session* button. EN/FR, five views, mobile layout | `ui/`, `tests/test_ui.py` | Step 4 (security), redesign later |
+| 2 | API and back-end logic | No network API. The engine is a command-line program with a stable contract: arguments, exit codes `0`–`3`, `RRG-E…` codes and a versioned JSON report | `engine/cli.py`, `docs/error-codes.md` | Steps 3 and 5 |
+| 3 | Database and storage | None. Inputs are read-only CSV, the output is a file and Git is the system of record. Data contracts play the role of a schema | `contracts/`, ADR-003 | Step 2 |
+| 4 | Authentication and permissions | No accounts in v1 (ADR-005). On the code side: least-privilege GitHub app limited to this repository, read-only workflow tokens, one job allowed to write issues, two-factor authentication on the accounts | `test_workflows.py`, threat model §4 | Step 4; 2FA to confirm |
+| 5 | Hosting and deployment | Static files on Vercel with the root directory `ui/`, headers declared in `ui/vercel.json` and tested locally with the same parser | `ui/vercel.json`, `ops/headers.py` | Step 8 |
+| 6 | Cloud and compute | No server and no function: the CDN serves files and the reviewer's machine runs the engine. Nothing to size or to bill | ADR-005 | Not applicable in v1 |
+| 7 | CI/CD and version control | Pull requests only. CI runs lint, `mypy --strict`, tests on Python 3.11–3.13, 95 % branch coverage, cross-version determinism, CodeQL and Scorecard. Actions are pinned by SHA, and releases carry an SBOM and provenance | `.github/workflows/`, `tests/test_workflows.py` | Step 4; branch protection at step 8 |
+| 8 | Security and RLS | STRIDE threat model with 24 threats, each tied to a test. Fail-closed validation, path confinement, formula-injection defence, strict CSP, sealed reports and pseudonymization. Row-level security does not apply: there is no shared database and no tenant | `docs/threat-model.md` | Steps 2–5 |
+| 9 | Rate limiting | Nothing to limit: there is no endpoint, and the CDN absorbs traffic to static files. The engine bounds its own inputs (50 MB, 250,000 rows) and the integrity check bounds its reads (5 MB, 15 s) | `schema.py`, `ops/integrity.py` | Applies to a future API |
+| 10 | Caching and CDN | `no-cache` on HTML, JSON and checksum files, so a report is never stale. One hour with revalidation on JS, CSS and SVG. HSTS for two years | `tests/test_security_headers.py` | Step 4 |
+| 11 | Load balancing and scaling | Handled by the CDN for the demo. The engine is single-process and linear in rows: the 64-deal sample runs in milliseconds, and the input limits cap the worst case | `make determinism` | Not applicable in v1 |
+| 12 | Error tracking and logs | 17 stable error codes, each with a runbook response. JSON logs use an allow-list of fields with no input value, salt or absolute path | `engine/events.py`, `tests/test_operations.py` | Step 5 |
+| 13 | Availability and recovery | Git is the only source of truth: RPO zero, and every demo file can be regenerated byte for byte. The daily integrity check opens an issue on failure. The target RTO of 15 minutes is to be measured by the rollback drill | `docs/runbook.md`, `.github/workflows/integrity.yml` | Step 5; drill at step 8 |
+
+## 4. Decision records
+
+Each record states the decision, why it was taken, and what it costs.
+
+### ADR-001: Standard library only for the engine
+
+- **Status:** accepted.
+- **Decision:** the engine and `ops/` import only the Python standard library. Development tools are pinned
+  in `requirements-dev.txt`.
+- **Why:** a control tool is easier to audit when its whole code is in the repository. It installs anywhere
+  without a supply-chain risk, and it runs on a reviewer's laptop in one command.
+- **Cost:** no dataframe library and no ready-made validation framework. Parsing and checks are written by
+  hand, so they need more tests.
+- **Enforced by:** `test_repository.py::test_every_third_party_import_is_pinned_in_dev_requirements`.
+
+### ADR-002: `Decimal` for every amount, rate and percentage
+
+- **Status:** accepted.
+- **Decision:** money is `decimal.Decimal` from parsing to output, written to JSON as strings with explicit
+  rounding (`ROUND_HALF_UP`).
+- **Why:** binary floating point cannot represent most cents exactly, and an error of one cent breaks
+  reconciliation.
+- **Cost:** more verbose arithmetic.
+- **Enforced by:** `test_integration.py::test_engine_source_never_uses_float_and_only_benchmark_reads_labels`
+  and `allow_nan=False` on output.
+
+### ADR-003: Fail closed on any input anomaly
+
+- **Status:** accepted.
+- **Decision:** one anomaly blocks the whole run. The report then lists every anomaly and contains no finding.
+- **Why:** a partial report on bad data is worse than none, because it looks complete. Listing every
+  anomaly at once lets the data owner fix the export in one pass.
+- **Cost:** a single bad row stops everything. This is intended, and the anomaly list makes the fix fast.
+
+### ADR-004: Determinism and sealing instead of timestamps and signatures
+
+- **Status:** accepted.
+- **Decision:** the report has no timestamp and no randomness, and output is sorted. The engine records
+  the SHA-256 of every input, contract and source file, seals the report body, and writes a `.sha256` file.
+- **Why:** anyone can rerun the engine and get the same bytes, which proves the result without trusting
+  the author.
+- **Cost:** the seal proves integrity, not identity. Signing release artifacts is planned. Signing
+  each report is out of scope for v1.
+
+### ADR-005: A static demo with no back end
+
+- **Status:** accepted.
+- **Decision:** the public demo is static files showing a report built from synthetic data. A visitor can
+  load their own `run.json`, which stays in browser memory.
+- **Why:** with no server, accounts or database, there is nothing to breach, scale or patch. No real data
+  ever leaves the user's machine.
+- **Cost:** no collaboration or history. A hosted multi-user version would need authentication,
+  tenant isolation (row-level security), an API with rate limits and audit logs. That is a different
+  product, to be designed from its own threat model.
+
+### ADR-006: Thresholds in data, not in code
+
+- **Status:** accepted.
+- **Decision:** every threshold lives in `revops_policy.csv`, with its unit and its owner, and is validated
+  like any other input.
+- **Why:** a finance team changes a policy without a code release, and the policy in force is part of
+  the evidence.
+- **Proven by:** the blind benchmark, which runs other thresholds without any code change.
+
+### ADR-007: Owners are functions, not people
+
+- **Status:** accepted.
+- **Decision:** each finding is assigned to a role, such as Billing Lead or Treasury. The account executive
+  is reported separately and can be pseudonymized.
+- **Why:** a finding is an exposure to verify, not an accusation. Routing to functions avoids naming and
+  blaming individuals. See `ETHICS.md`.
+
+### ADR-008: Network access confined to `ops/`
+
+- **Status:** accepted.
+- **Decision:** the engine never opens a connection. Only `ops/integrity.py` makes HTTP requests: HTTPS
+  only, read-only, no redirects, capped responses.
+- **Why:** a tool that handles financial exports should be safe to run on a machine that holds them.
+- **Enforced by:** `test_security_and_ethics.py::test_engine_makes_no_network_import` and
+  `test_operations.py::test_network_access_is_confined_to_the_integrity_check`.
+
+### ADR-009: Every change through a pull request with green CI
+
+- **Status:** accepted.
+- **Decision:** a single writer, Claude, under the author's direction, works on branches and merges only
+  after CI passes. Other reviewers, human or AI, read without writing.
+- **Why:** one clear author of record, and every change verified before it reaches `main`.
+- **Cost:** while the repository is private, GitHub Free cannot enforce this rule. Branch protection is
+  switched on at publication.
+
+### ADR-010: The benchmark is honest about its own limit
+
+- **Status:** accepted.
+- **Decision:** a blind set comes from a separate generator, written from the specification with other
+  dates and thresholds, and scored once. The README states that the same project wrote the rules and both
+  generators.
+- **Why:** a perfect score on self-made data proves conformance to the specification, not real-world
+  coverage. Saying so is part of the result.
+
+### ADR-011: PolyForm Noncommercial license
+
+- **Status:** accepted.
+- **Decision:** the source is public and free for any noncommercial use. Commercial use needs the author's
+  written permission.
+- **Why:** the repository is a portfolio piece. Reading, running and studying it should be easy, and its
+  commercial value stays with the author.
+
+## 5. Known limits and next steps
+
+- **Real data:** all data is synthetic. A first pilot on a real export will expose formats and edge
+  cases the contracts do not yet describe.
+- **Dependencies:** development tools are pinned, but their own dependencies are not yet locked with hashes.
+  A hash-locked file is the next supply-chain step.
+- **Measured objectives:** the recovery time and the live-site checks are proven locally only until the
+  first deployment and rollback drill (step 8).
+- **Hosted version:** see ADR-005 for what it would require.

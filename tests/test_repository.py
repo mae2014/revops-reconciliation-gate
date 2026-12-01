@@ -117,3 +117,76 @@ def test_every_third_party_import_is_pinned_in_dev_requirements() -> None:
             elif isinstance(node, ast.Import):
                 engine_imports.update(alias.name.split(".")[0] for alias in node.names)
     assert engine_imports <= set(sys.stdlib_module_names) | {"engine", "ops"}
+
+
+def _readme_tool():  # type: ignore[no-untyped-def]
+    import importlib.util  # noqa: PLC0415
+
+    spec = importlib.util.spec_from_file_location("readme_figures", ROOT / "tools" / "readme_figures.py")
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_readme_figures_are_generated_from_the_data() -> None:
+    tool = _readme_tool()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert tool.render(readme) == readme, "run: python tools/readme_figures.py"
+    # The check really compares numbers: a single changed digit is caught.
+    tampered = readme.replace("1,262,717.59", "1,262,717.60", 1)
+    assert tampered != readme
+    assert tool.render(tampered) != tampered
+
+
+def test_readme_local_links_resolve() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    targets = re.findall(r"\]\((?!https?://)([^)#]+)\)", readme)
+    assert targets, "expected local links"
+    for target in targets:
+        assert (ROOT / target).exists(), target
+
+
+DIMENSIONS = (
+    "Front-end",
+    "API and back-end logic",
+    "Database and storage",
+    "Authentication and permissions",
+    "Hosting and deployment",
+    "Cloud and compute",
+    "CI/CD and version control",
+    "Security and RLS",
+    "Rate limiting",
+    "Caching and CDN",
+    "Load balancing and scaling",
+    "Error tracking and logs",
+    "Availability and recovery",
+)
+
+
+def test_architecture_covers_the_13_dimensions_with_a_stage_each() -> None:
+    text = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
+    rows = re.findall(r"^\| (\d+) \| ([^|]+) \|([^|]+)\|([^|]+)\|([^|]+)\|$", text, re.M)
+    assert [(int(n), name.strip()) for n, name, *_ in rows] == list(enumerate(DIMENSIONS, start=1))
+    for _, name, decision, evidence, stage in rows:
+        assert decision.strip(), name
+        assert evidence.strip(), name
+        assert stage.strip(), name
+
+
+def test_architecture_claims_match_the_repository() -> None:
+    import engine.errors  # noqa: PLC0415
+
+    text = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
+    threats = len(re.findall(r"^\| T\d+ \|", (ROOT / "docs" / "threat-model.md").read_text(encoding="utf-8"), re.M))
+    assert f"{threats} threats" in text
+    assert f"{len(engine.errors.CATALOGUE)} stable error codes" in text
+    for file, func in set(re.findall(r"`(test_\w+\.py)::(test_\w+)`", text)):
+        source = (ROOT / "tests" / file).read_text(encoding="utf-8")
+        assert re.search(rf"^def {func}\(", source, re.M), f"{file}::{func}"
+    for path in re.findall(r"`((?:engine|ops|ui|contracts|docs|tests|tools)/[\w./-]*)`", text):
+        assert (ROOT / path.rstrip("/")).exists(), path
+    adrs = re.findall(r"^### (ADR-\d{3}): ", text, re.M)
+    assert adrs == [f"ADR-{i:03d}" for i in range(1, len(adrs) + 1)]
+    assert len(re.findall(r"^- \*\*Status:\*\* accepted\.$", text, re.M)) == len(adrs)

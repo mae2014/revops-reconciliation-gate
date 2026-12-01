@@ -182,3 +182,11 @@ def test_amounts_are_two_decimal_strings():
     for f in build(SAMPLE, AS_OF)["findings"]:
         assert Decimal(f["amount_at_risk"]).as_tuple().exponent == -2
         assert Decimal(f["amount_at_risk_reporting_eur"]).as_tuple().exponent == -2
+
+
+def test_every_rounding_in_the_engine_is_explicit() -> None:
+    """ADR-002: no quantize() may fall back on the context's default rounding mode."""
+    for path in (ROOT / "engine").rglob("*.py"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if ".quantize(" in line:
+                assert "rounding=ROUND_HALF_UP" in line, f"{path.name}: {line.strip()}"
