@@ -62,7 +62,7 @@ Last reviewed: 2026-12-02, version on `main`.
 | T18 | Tampering | Benchmark labels leak into the engine (self-graded results) | Only `engine/benchmark.py` reads labels | `test_integration.py::test_engine_source_never_uses_float_and_only_benchmark_reads_labels` | Medium: rules and datasets come from the same project (see `ETHICS.md`) |
 | T19 | Tampering | Hand-edited dataset or label | Committed datasets must equal generator output byte for byte | `test_generators.py::test_generator_reproduces_committed_dataset_byte_for_byte` | Low |
 | T20 | Spoofing / tampering | Compromised GitHub or Vercel account changes code or the demo | Account two-factor authentication; least-privilege app access (Claude app limited to this repository); CI gates on `main` | Operational — see section 4 | Medium until branch protection and deployment checks are on |
-| T21 | Tampering | Malicious or updated third-party Action in CI | Actions pinned by commit SHA; `permissions: contents: read` by default | Added with the CI workflow (next step) | Medium until then |
+| T21 | Tampering | Malicious or updated third-party Action in CI | Every Action pinned to a full commit SHA (resolved from the source repository) with its version; read-only default permissions; no `pull_request_target`; checkout without persisted credentials; no `${{ }}` expression inside shell scripts; Dependabot updates | `test_workflows.py::test_every_action_is_pinned_to_a_full_commit_sha`, `test_workflows.py::test_no_untrusted_expression_inside_shell_scripts`, `test_workflows.py::test_default_permissions_are_read_only` | Low |
 
 ## 4. Operational controls (outside the code)
 
@@ -71,7 +71,7 @@ Last reviewed: 2026-12-02, version on `main`.
 | Two-factor authentication on GitHub and Vercel | Author | To confirm |
 | Claude GitHub app limited to this repository | Author | Done |
 | GitHub private vulnerability reporting enabled | Author | To enable at publication |
-| Branch protection on `main` (CI required, no force-push) | Author | With the CI step |
+| Branch protection on `main` (CI required, no force-push) | Author | To enable once CI is green |
 | Secret scanning and push protection | Author | To enable at publication |
 | Vercel production deploys from `main` only; preview deployments protected | Author | At deployment |
 

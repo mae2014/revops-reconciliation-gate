@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- CI: `pyyaml` was imported by `tests/test_workflows.py` but missing from `requirements-dev.txt`;
+  the first GitHub run failed at test collection. Pinned it, and added a test that fails whenever
+  a third-party import is not pinned (and that the engine stays stdlib-only).
+
 ### Added
 - `LICENSE` (PolyForm Noncommercial 1.0.0, verbatim) and `NOTICE`.
 - `Makefile` with one target per verification gate and `make verify`.
@@ -24,6 +29,17 @@ All notable changes to this project are documented here. The format follows
   `tests/test_security_headers.py`.
 - `tools/serve_ui.py` and `make serve`: local server applying the exact hosted headers; used to
   verify in Chrome that injected scripts, cross-origin requests and framing are blocked.
+
+- CI (`.github/workflows/ci.yml`): `make verify` on Python 3.11, 3.12 and 3.13; branch coverage
+  gate (>= 95 %); byte-identical reports across the three interpreters.
+- CodeQL (security-extended; Python, JavaScript, Actions), OpenSSF Scorecard and a release workflow
+  (verify, source archive, checksums, SPDX SBOM, Sigstore-signed build provenance). Code scanning,
+  Scorecard and attestations activate when the repository is public.
+- Every Action pinned to a full commit SHA resolved from its source repository; Dependabot for
+  Actions and development tools; `requirements-dev.txt` with exact versions.
+- `tests/test_workflows.py` (pinning, permissions, triggers, timeouts, credentials, script
+  injection), `tests/test_benchmark.py` and tests for remaining failure paths: engine statement
+  coverage 94.3 % -> 99.6 %.
 
 ### Changed
 - `.gitignore` now excludes tool caches, build output and secret files (salts, `.env`).

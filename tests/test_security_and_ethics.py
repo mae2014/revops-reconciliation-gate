@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from engine import schema
-from engine.audit import dumps, export_csv, neutralize, pseudonym, verify
+from engine.audit import dumps, export_csv, neutralize, pseudonym, redact, verify
 from engine.cli import main
 from engine.report import build
 from engine.schema import ContractError, load_contract, load_dataset
@@ -276,3 +276,29 @@ def test_engine_makes_no_network_import():
         for mod in ("socket", "urllib", "http.client", "requests", "ftplib", "smtplib", "subprocess"):
             assert f"import {mod}" not in text, (p, mod)
             assert f"from {mod}" not in text, (p, mod)
+
+
+def test_redact_refuses_a_short_salt_even_when_called_directly() -> None:
+    with pytest.raises(ValueError, match="at least 16 bytes"):
+        redact({"findings": []}, b"short")
+
+
+def test_cli_export_writes_a_formula_safe_register(in_tmp: Path) -> None:
+    assert (
+        main(
+            [
+                "--data",
+                "sample_data",
+                "--as-of",
+                "2026-11-30",
+                "--out",
+                "out/run.json",
+                "--export-csv",
+                "out/findings.csv",
+            ]
+        )
+        == 0
+    )
+    rows = list(csv.DictReader((in_tmp / "out" / "findings.csv").open(encoding="utf-8")))
+    assert len(rows) == 24
+    assert rows[0]["severity"] == "High"

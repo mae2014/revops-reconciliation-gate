@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import re
 import subprocess
@@ -81,3 +82,38 @@ def test_readme_states_the_real_number_of_tests() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     stated = {int(n) for n in re.findall(r"(\d+) tests", readme)}
     assert stated == {collected}, f"README states {sorted(stated)}, pytest collects {collected}"
+
+
+# Import name -> distribution name, for packages where the two differ.
+_DIST_NAME = {"yaml": "pyyaml"}
+
+
+def test_every_third_party_import_is_pinned_in_dev_requirements() -> None:
+    """CI installs only requirements-dev.txt: an unpinned import breaks it."""
+    pinned = {
+        line.split("==")[0].strip().lower()
+        for line in (ROOT / "requirements-dev.txt").read_text(encoding="utf-8").splitlines()
+        if "==" in line and not line.lstrip().startswith("#")
+    }
+    local = {"engine", "tools", "tests"}
+    imported: set[str] = set()
+    for folder in ("engine", "tools", "tests"):
+        for path in (ROOT / folder).rglob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    imported.update(alias.name.split(".")[0] for alias in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    imported.add(node.module.split(".")[0])
+    third_party = {name for name in imported if name not in sys.stdlib_module_names and name not in local}
+    missing = {_DIST_NAME.get(name, name) for name in third_party} - pinned
+    assert not missing, f"imported but not pinned in requirements-dev.txt: {sorted(missing)}"
+    # The engine itself must stay dependency-free.
+    engine_imports: set[str] = set()
+    for path in (ROOT / "engine").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                engine_imports.add(node.module.split(".")[0])
+            elif isinstance(node, ast.Import):
+                engine_imports.update(alias.name.split(".")[0] for alias in node.names)
+    assert engine_imports <= set(sys.stdlib_module_names) | {"engine"}

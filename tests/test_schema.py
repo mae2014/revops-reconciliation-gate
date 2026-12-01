@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date
 
 import pytest
 
 from engine.cli import main
-from engine.schema import load_dataset
+from engine.schema import ContractError, _parse_cell, load_contract, load_dataset
 
-from .conftest import AS_OF, edit_csv, make_dataset, run
+from .conftest import AS_OF, ROOT, edit_csv, make_dataset, run
 
 
 def anomalies(folder):
@@ -318,3 +319,32 @@ def test_fx_r2_missing_settlement_date_rate_blocks_the_run(sample_copy):
     )
     doc = run(sample_copy)
     one(doc["data_checks"]["anomalies"], value="2026-11-17", expected="a EUR/USD rate on 2026-11-17 (FX-R2)")
+
+
+# ------------------------------------------------------------------------------ remaining failure paths
+def test_value_above_maximum(sample_copy):
+    edit_csv(sample_copy / "crm_deals.csv", lambda h, rows: rows[0].update(discount_pct="100.01"))
+    one(anomalies(sample_copy), column="discount_pct", value="100.01", expected="a value <= 100")
+
+
+def test_text_longer_than_contract(sample_copy):
+    edit_csv(sample_copy / "crm_deals.csv", lambda h, rows: rows[0].update(account_name="A" * 121))
+    one(anomalies(sample_copy), column="account_name", expected="at most 120 characters")
+
+
+def test_empty_file_has_no_header(sample_copy):
+    (sample_copy / "fx_rates.csv").write_text("", encoding="utf-8")
+    one(anomalies(sample_copy), file="fx_rates.csv", row=1, expected="a header row")
+
+
+def test_contract_with_unimplemented_row_rule_is_a_programming_error(tmp_path):
+    contract = json.loads((ROOT / "contracts" / "crm_deals.contract.json").read_text(encoding="utf-8"))
+    contract["row_rules"].append({"id": "DEAL-R99", "rule": "not implemented"})
+    (tmp_path / "crm_deals.contract.json").write_text(json.dumps(contract), encoding="utf-8")
+    with pytest.raises(ContractError, match="unimplemented row rules"):
+        load_contract("crm_deals", tmp_path)
+
+
+def test_unknown_column_type_is_a_programming_error():
+    with pytest.raises(ContractError, match="unknown column type"):
+        _parse_cell("x", {"name": "c", "type": "uuid", "required": True})
