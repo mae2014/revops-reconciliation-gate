@@ -1,0 +1,86 @@
+# Threat model
+
+Method: STRIDE per component (Spoofing, Tampering, Repudiation, Information disclosure, Denial of
+service, Elevation of privilege). Every control names the automated test that proves it; a test in
+`tests/test_repository.py` fails if any referenced test disappears.
+
+Last reviewed: 2026-12-02, version on `main`.
+
+## 1. System and trust boundaries
+
+```
+ Operator's machine (trusted)                         Public internet (untrusted)
+ ┌──────────────────────────────────────────────┐     ┌──────────────────────────────┐
+ │ 5 CSV inputs ──► engine (stdlib Python) ──►  │     │  Browser ──► Vercel CDN       │
+ │   [B1]            run.json + .sha256 [B2]    │     │   [B4]       static ui/ only  │
+ │                   findings.csv export [B3]   │     └──────────────▲───────────────┘
+ └──────────────────────────────────────────────┘                    │ deploys [B5]
+          ▲ code                                      GitHub (main, CI) ─┘
+          └──────────────── git clone ─────────────── [B6] supply chain
+```
+
+| Boundary | Crossing | Why it matters |
+| --- | --- | --- |
+| B1 | Untrusted files enter the engine | CSV exports may be malformed or crafted |
+| B2 | A report leaves the engine | Reports are shared and must be provably unaltered |
+| B3 | A CSV export is opened in a spreadsheet | Spreadsheets execute formulas |
+| B4 | Anyone loads the public demo | Hostile pages, framing, injected content |
+| B5 | GitHub content is deployed to Vercel | A compromised account changes what visitors see |
+| B6 | Third-party code enters the project | Actions, tools and their updates |
+
+## 2. Assets
+
+| Asset | Why it is valuable |
+| --- | --- |
+| Input data | On real data: customer names, contract terms, payments (personal and commercial data) |
+| Report integrity | Findings drive decisions about money; an altered report misleads |
+| PII salt | Whoever holds it can test guesses against pseudonyms |
+| Public demo | Its integrity is the author's professional reputation |
+| Source and release artifacts | Everything else is built from them |
+
+## 3. Threats, controls and evidence
+
+| ID | STRIDE | Threat | Control | Evidence (test) | Residual risk |
+| --- | --- | --- | --- | --- | --- |
+| T1 | Tampering | Malformed or crafted CSV changes results silently | Strict contracts; unknown columns, bad types, scales, keys and rules rejected; fail-closed | `test_schema.py::test_every_anomaly_is_reported_not_only_the_first`, `test_schema.py::test_blocked_run_executes_no_rule` | Low |
+| T2 | Tampering | Float rounding or `NaN` corrupts amounts | `Decimal` only; `1e3`, `NaN`, `Infinity` rejected on read and impossible on write | `test_schema.py::test_invalid_decimal`, `test_security_and_ethics.py::test_report_cannot_contain_nan` | Low |
+| T3 | Tampering | Formula injection reaches a spreadsheet (`=CMD\|…`) | Formula-leading text rejected at input; neutralized again on CSV export | `test_security_and_ethics.py::test_formula_injection_rejected_at_input`, `test_security_and_ethics.py::test_export_neutralizes_formulas_even_if_they_reach_the_report` | Low |
+| T4 | Tampering | Report edited after it was produced | SHA-256 of inputs, contracts and engine source; sealed report body; `.sha256` sidecar | `test_security_and_ethics.py::test_sha256_fingerprints_and_sealed_report`, `test_security_and_ethics.py::test_tampering_breaks_the_seal` | Low: a seal proves integrity, not authorship (no signature in v1) |
+| T5 | Repudiation | Nobody can tell which data and code produced a report | Input, contract and engine hashes in every report; byte-identical reruns | `test_integration.py::test_run_is_byte_identical_across_runs` | Low |
+| T6 | Information disclosure | Names leak in a shared report | `--redact-pii` with a run-time salt of at least 16 bytes, never written out | `test_security_and_ethics.py::test_redact_pii_removes_names_and_is_deterministic_per_salt`, `test_security_and_ethics.py::test_redact_pii_requires_a_strong_salt` | Medium on real data: a weak or leaked salt allows dictionary guesses |
+| T7 | Information disclosure | Absolute paths or environment details leak in errors | Base file names only; CLI echoes arguments as typed | `test_security_and_ethics.py::test_errors_never_expose_absolute_paths` | Low |
+| T8 | Information disclosure | Engine sends data over the network | No network module imported; demo CSP `connect-src 'self'` | `test_security_and_ethics.py::test_engine_makes_no_network_import`, `test_ui.py::test_content_security_policy_is_strict` | Low |
+| T9 | Elevation of privilege | Path traversal writes or reads outside the project | Paths confined to the working directory; `..` and symlinks refused | `test_security_and_ethics.py::test_cli_refuses_unsafe_paths`, `test_security_and_ethics.py::test_cli_refuses_symlinked_data_folder` | Low |
+| T10 | Elevation of privilege | Symlinked input reads an arbitrary file | Symbolic links in place of inputs rejected | `test_security_and_ethics.py::test_symlinked_input_file_is_rejected` | Low |
+| T11 | Denial of service | Huge or endless files exhaust memory | 50 MB and 250,000 rows per file, checked before parsing | `test_security_and_ethics.py::test_oversized_file_is_rejected_before_parsing`, `test_security_and_ethics.py::test_too_many_rows_is_rejected` | Low |
+| T12 | Tampering | Input files modified by the run | Read-only opens; data folder unchanged after a run | `test_security_and_ethics.py::test_inputs_opened_read_only_and_data_folder_untouched` | Low |
+| T13 | Information disclosure / tampering | XSS in the viewer through report content | Values rendered with `textContent` and DOM APIs only; no HTML sinks; CSP `script-src 'self'` | `test_ui.py::test_no_html_injection_sinks_or_persistent_storage`, `test_security_headers.py::test_header_csp_is_strict_and_forbids_framing` | Low |
+| T14 | Spoofing / tampering | Demo framed by a hostile page (clickjacking) | `frame-ancestors 'none'`, `X-Frame-Options: DENY` | `test_security_headers.py::test_header_csp_is_strict_and_forbids_framing` | Low |
+| T15 | Information disclosure | Report loaded in the viewer persists on a shared computer | Memory only; no `localStorage`; Clear session button | `test_ui.py::test_no_html_injection_sinks_or_persistent_storage` | Low |
+| T16 | Spoofing | Downgrade to HTTP or MIME sniffing on the demo | HSTS two years; `nosniff` | `test_security_headers.py::test_every_response_carries_the_security_headers`, `test_security_headers.py::test_hsts_lasts_at_least_one_year` | Low |
+| T17 | Tampering | Stale or substituted demo data served from cache | `no-cache` on HTML, JSON and checksum files | `test_security_headers.py::test_cache_rules_never_serve_stale_reports` | Low |
+| T18 | Tampering | Benchmark labels leak into the engine (self-graded results) | Only `engine/benchmark.py` reads labels | `test_integration.py::test_engine_source_never_uses_float_and_only_benchmark_reads_labels` | Medium: rules and datasets come from the same project (see `ETHICS.md`) |
+| T19 | Tampering | Hand-edited dataset or label | Committed datasets must equal generator output byte for byte | `test_generators.py::test_generator_reproduces_committed_dataset_byte_for_byte` | Low |
+| T20 | Spoofing / tampering | Compromised GitHub or Vercel account changes code or the demo | Account two-factor authentication; least-privilege app access (Claude app limited to this repository); CI gates on `main` | Operational — see section 4 | Medium until branch protection and deployment checks are on |
+| T21 | Tampering | Malicious or updated third-party Action in CI | Actions pinned by commit SHA; `permissions: contents: read` by default | Added with the CI workflow (next step) | Medium until then |
+
+## 4. Operational controls (outside the code)
+
+| Control | Owner | Status |
+| --- | --- | --- |
+| Two-factor authentication on GitHub and Vercel | Author | To confirm |
+| Claude GitHub app limited to this repository | Author | Done |
+| GitHub private vulnerability reporting enabled | Author | To enable at publication |
+| Branch protection on `main` (CI required, no force-push) | Author | With the CI step |
+| Secret scanning and push protection | Author | To enable at publication |
+| Vercel production deploys from `main` only; preview deployments protected | Author | At deployment |
+
+## 5. Out of scope for v1
+
+- **Authentication and multi-tenant isolation (row-level security):** v1 is a local tool and a
+  public static demo with synthetic data; there are no user accounts to protect. They become
+  mandatory with a hosted multi-user version (see the architecture decisions).
+- **Digital signatures on reports:** the seal proves integrity, not identity. Signing (for example
+  Sigstore) is planned for release artifacts, not for individual reports.
+- **Rate limiting:** the demo serves static files from a CDN; abusive traffic is the host's
+  concern. Rate limits apply to the future hosted API.

@@ -7,7 +7,7 @@ revenue operations, billing support and finance operations reviews.
 > **`amount_at_risk` is an exposure to verify, not a confirmed accounting loss.** No finding is
 > an accusation against a person, a customer or a team. See [ETHICS.md](ETHICS.md).
 
-**Status: 4 of 4 — complete.** 152 tests passing. Blind benchmark: 29 of 29 leaks found,
+**Status: hardening in progress (see CHANGELOG).** 177 tests passing. Blind benchmark: 29 of 29 leaks found,
 0 false positive, amounts exact to the cent, scored once without changing any rule.
 
 ## What it checks
@@ -73,10 +73,11 @@ Exit codes: `0` report written, `1` inputs blocked by validation, `2` usage erro
 path. Paths must stay inside the working directory: `..`, symbolic links and absolute paths
 elsewhere are refused.
 
-**Web viewer.** The viewer reads same-origin files only, so serve the folder over HTTP:
+**Web viewer.** The viewer reads same-origin files only, so serve the folder over HTTP. `make serve`
+applies the exact security headers of the hosted demo (`ui/vercel.json`):
 
 ```bash
-python -m http.server 8000 --directory ui    # then open http://localhost:8000/?sample
+make serve                                   # then open http://127.0.0.1:8000/?sample
 ```
 
 It opens the demo by default (badge *Demo · Synthetic data*), can load any local `run.json` into
@@ -134,6 +135,9 @@ coverage of real-world leakage patterns the specification does not describe.
 | Data exfiltration from the viewer | CSP `default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'` | `test_ui.py`, browser check |
 | Persistence of loaded reports | Memory only, no `localStorage`; *Clear session* purges | `test_ui.py` |
 
+Security policy and private reporting: [SECURITY.md](SECURITY.md). Threat model (STRIDE, 21
+threats, each control tied to the test that proves it): [docs/threat-model.md](docs/threat-model.md).
+
 ## Repository layout
 
 ```
@@ -142,7 +146,7 @@ engine/           schema, fx, policy, rules/ (R1–R8), kpis, report, audit, pat
 sample_data/      development set + expected_findings.csv + manifest.json
 blind_test_data/  blind validation set (independent generator)
 tools/            generate_sample_data.py, generate_blind_test.py
-tests/            152 tests: schema, rules, integration, security and ethics, UI
+tests/            177 tests: schema, rules, invariants, generators, integration, security, headers, UI
 ui/               static viewer + demo run and benchmark files
 ETHICS.md         use limits, data protection, known limits
 ```

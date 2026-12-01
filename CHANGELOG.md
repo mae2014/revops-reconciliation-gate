@@ -16,6 +16,15 @@ All notable changes to this project are documented here. The format follows
   monotonicity, positivity and conservation of totals.
 - `tests/test_generators.py`: committed datasets must equal generator output byte for byte.
 
+- `SECURITY.md`: private vulnerability reporting, response targets, scope, safe harbour.
+- `docs/threat-model.md`: STRIDE threat model, 21 threats, each control tied to an existing test
+  (enforced by `tests/test_repository.py`).
+- `ui/vercel.json`: HTTP security headers for the hosted demo (CSP with `frame-ancestors 'none'`,
+  HSTS, nosniff, referrer and permissions policies, cross-origin isolation, cache rules) and
+  `tests/test_security_headers.py`.
+- `tools/serve_ui.py` and `make serve`: local server applying the exact hosted headers; used to
+  verify in Chrome that injected scripts, cross-origin requests and framing are blocked.
+
 ### Changed
 - `.gitignore` now excludes tool caches, build output and secret files (salts, `.env`).
 - Schema validation split into one parser per column type and a row checker (no behaviour change).

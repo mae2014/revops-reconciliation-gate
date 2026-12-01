@@ -2,7 +2,7 @@
 PYTHON ?= python3
 AS_OF  ?= 2026-11-30
 
-.PHONY: help lint typecheck test benchmark determinism ui-sync ui-check verify clean
+.PHONY: help lint typecheck test benchmark determinism ui-sync ui-check serve verify clean
 
 help:
 	@echo "make lint          ruff lint and format check (no changes made)"
@@ -12,6 +12,7 @@ help:
 	@echo "make determinism   run the engine twice and require byte-identical reports"
 	@echo "make ui-sync       regenerate the demo files served by ui/"
 	@echo "make ui-check      fail if ui/ demo files are not in sync with the engine"
+	@echo "make serve         serve ui/ locally with the exact HTTP headers of ui/vercel.json"
 	@echo "make verify        all of the above checks, in order"
 
 lint:
@@ -41,6 +42,9 @@ ui-sync:
 
 ui-check:
 	$(PYTHON) -m pytest -q tests/test_ui.py
+
+serve:
+	$(PYTHON) tools/serve_ui.py 8000
 
 verify: lint typecheck test benchmark determinism ui-check
 	@echo "verify: all gates passed"

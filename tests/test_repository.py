@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import re
+import subprocess
+import sys
 
 from .conftest import ROOT
 
@@ -24,6 +27,9 @@ def test_reviewer_files_exist():
     for name in (
         "README.md",
         "ETHICS.md",
+        "SECURITY.md",
+        "docs/threat-model.md",
+        "ui/vercel.json",
         "CHANGELOG.md",
         "LICENSE",
         "NOTICE",
@@ -39,3 +45,39 @@ def test_gitignore_blocks_secrets():
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     for pattern in (".env", "salt.txt", "*.salt", "secrets/"):
         assert pattern in ignored, pattern
+
+
+def test_threat_model_only_cites_tests_that_exist() -> None:
+    """Every control in the threat model must point to a real test, so the document cannot rot."""
+    text = (ROOT / "docs" / "threat-model.md").read_text(encoding="utf-8")
+    refs = set(re.findall(r"`(test_\w+\.py)::(test_\w+)`", text))
+    assert len(refs) >= 20
+    missing = []
+    for file, func in sorted(refs):
+        source = (ROOT / "tests" / file).read_text(encoding="utf-8")
+        if not re.search(rf"^def {func}\(", source, re.M):
+            missing.append(f"{file}::{func}")
+    assert missing == []
+
+
+def test_security_policy_links_resolve() -> None:
+    text = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+    for target in re.findall(r"\]\(([^)#:]+)\)", text):
+        assert (ROOT / target).exists(), target
+
+
+def test_readme_states_the_real_number_of_tests() -> None:
+    """The README's test count is checked against what pytest actually collects."""
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    match = re.search(r"^(\d+) tests? collected", result.stdout, re.M)
+    assert match is not None, result.stdout[-300:]
+    collected = int(match.group(1))
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    stated = {int(n) for n in re.findall(r"(\d+) tests", readme)}
+    assert stated == {collected}, f"README states {sorted(stated)}, pytest collects {collected}"
