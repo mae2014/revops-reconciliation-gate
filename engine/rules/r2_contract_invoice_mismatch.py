@@ -12,7 +12,7 @@ HIGH_FROM, MEDIUM_FROM = Decimal("1000"), Decimal("100")
 
 
 def evaluate(ctx: Context) -> list[Finding]:
-    ds, policy, as_of = ctx.ds, ctx.policy, ctx.as_of
+    ds, policy = ctx.ds, ctx.policy
     deals = ds.deals_by_id
     out = []
     for inv in ds.invoices.rows:
@@ -29,16 +29,35 @@ def evaluate(ctx: Context) -> list[Finding]:
                 continue
             severity = "High" if diff >= HIGH_FROM else "Medium" if diff >= MEDIUM_FROM else "Low"
             amount, issue = diff, ("underbilled" if billed < expected else "overbilled")
-        out.append(Finding(
-            RULE_ID, OWNER, "invoice", inv["invoice_id"], d, severity, amount, d["currency"],
-            compared={"issue": issue, "billed_amount": billed, "invoice_currency": inv["currency"],
-                      "expected_amount": expected, "contract_currency": d["currency"],
-                      "contracted_mrr": d["contracted_mrr"], "billing_cycle": d["billing_cycle"],
-                      "amount_tolerance": policy.amount_tolerance},
-            sources=[source("billing_invoices.csv", inv["invoice_id"], inv),
-                     source("crm_deals.csv", d["deal_id"], d)],
-            recommended_action=("Reissue the invoice in the contract currency and void the wrong one."
-                                if issue == "currency" else
-                                "Credit and reissue the invoice at the contract amount; fix the price in billing."),
-        ))
+        out.append(
+            Finding(
+                RULE_ID,
+                OWNER,
+                "invoice",
+                inv["invoice_id"],
+                d,
+                severity,
+                amount,
+                d["currency"],
+                compared={
+                    "issue": issue,
+                    "billed_amount": billed,
+                    "invoice_currency": inv["currency"],
+                    "expected_amount": expected,
+                    "contract_currency": d["currency"],
+                    "contracted_mrr": d["contracted_mrr"],
+                    "billing_cycle": d["billing_cycle"],
+                    "amount_tolerance": policy.amount_tolerance,
+                },
+                sources=[
+                    source("billing_invoices.csv", inv["invoice_id"], inv),
+                    source("crm_deals.csv", d["deal_id"], d),
+                ],
+                recommended_action=(
+                    "Reissue the invoice in the contract currency and void the wrong one."
+                    if issue == "currency"
+                    else "Credit and reissue the invoice at the contract amount; fix the price in billing."
+                ),
+            )
+        )
     return out

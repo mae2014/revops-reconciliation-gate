@@ -12,7 +12,7 @@ HUNDRED = Decimal(100)
 
 
 def evaluate(ctx: Context) -> list[Finding]:
-    ds, policy, as_of = ctx.ds, ctx.policy, ctx.as_of
+    ds, policy = ctx.ds, ctx.policy
     cap = policy.max_discount_pct_without_approval
     out = []
     for d in ds.deals.rows:
@@ -25,16 +25,31 @@ def evaluate(ctx: Context) -> list[Finding]:
             list_text: object = list_mrr.quantize(Decimal("0.01"))
         else:  # list price cannot be derived from a 100 % discount
             amount, list_text = Decimal(0), "undefined (100% discount)"
-        out.append(Finding(
-            RULE_ID, OWNER, "deal", d["deal_id"], d, "High" if d["approval_status"] == "rejected" else "Medium",
-            amount, d["currency"],
-            compared={"discount_pct": disc, "cap_pct": cap, "excess_pct": disc - cap,
-                      "approval_status": d["approval_status"], "contracted_mrr": d["contracted_mrr"],
-                      "derived_list_mrr": list_text},
-            sources=[source("crm_deals.csv", d["deal_id"], d)],
-            recommended_action=("Discount was rejected but the deal was signed: escalate to the VP Sales "
-                                "and decide whether to amend the contract."
-                                if d["approval_status"] == "rejected" else
-                                "Obtain and record a VP approval, or amend the contract to the cap."),
-        ))
+        out.append(
+            Finding(
+                RULE_ID,
+                OWNER,
+                "deal",
+                d["deal_id"],
+                d,
+                "High" if d["approval_status"] == "rejected" else "Medium",
+                amount,
+                d["currency"],
+                compared={
+                    "discount_pct": disc,
+                    "cap_pct": cap,
+                    "excess_pct": disc - cap,
+                    "approval_status": d["approval_status"],
+                    "contracted_mrr": d["contracted_mrr"],
+                    "derived_list_mrr": list_text,
+                },
+                sources=[source("crm_deals.csv", d["deal_id"], d)],
+                recommended_action=(
+                    "Discount was rejected but the deal was signed: escalate to the VP Sales "
+                    "and decide whether to amend the contract."
+                    if d["approval_status"] == "rejected"
+                    else "Obtain and record a VP approval, or amend the contract to the cap."
+                ),
+            )
+        )
     return out

@@ -2,15 +2,24 @@
 PYTHON ?= python3
 AS_OF  ?= 2026-11-30
 
-.PHONY: help test benchmark determinism ui-sync ui-check verify clean
+.PHONY: help lint typecheck test benchmark determinism ui-sync ui-check verify clean
 
 help:
+	@echo "make lint          ruff lint and format check (no changes made)"
+	@echo "make typecheck     mypy --strict on the engine"
 	@echo "make test          run the full pytest suite"
 	@echo "make benchmark     score the engine on sample_data and on blind_test_data (fails below criteria)"
 	@echo "make determinism   run the engine twice and require byte-identical reports"
 	@echo "make ui-sync       regenerate the demo files served by ui/"
 	@echo "make ui-check      fail if ui/ demo files are not in sync with the engine"
 	@echo "make verify        all of the above checks, in order"
+
+lint:
+	ruff check .
+	ruff format --check .
+
+typecheck:
+	mypy
 
 test:
 	$(PYTHON) -m pytest -q
@@ -33,7 +42,7 @@ ui-sync:
 ui-check:
 	$(PYTHON) -m pytest -q tests/test_ui.py
 
-verify: test benchmark determinism ui-check
+verify: lint typecheck test benchmark determinism ui-check
 	@echo "verify: all gates passed"
 
 clean:

@@ -13,10 +13,9 @@ import argparse
 import os
 import sys
 from datetime import date
-from pathlib import Path
 
 from .audit import MIN_SALT_BYTES, export_csv, write_report
-from .paths import UnsafePath, safe_path
+from .paths import UnsafePathError, safe_path
 from .report import build
 
 EXIT_OK, EXIT_BLOCKED, EXIT_USAGE = 0, 1, 2
@@ -30,7 +29,11 @@ def _iso_date(text: str) -> date:
         raise argparse.ArgumentTypeError("expected YYYY-MM-DD") from exc
 
 
-def _salt(args) -> bytes:
+class UsageError(ValueError):
+    """A command-line argument is invalid (exit code 2)."""
+
+
+def _salt(args: argparse.Namespace) -> bytes:
     if args.pii_salt_file:
         p = safe_path(args.pii_salt_file, kind="--pii-salt-file", must_exist=True)
         with p.open("rb") as f:
@@ -38,8 +41,9 @@ def _salt(args) -> bytes:
     else:
         salt = os.environ.get(SALT_ENV, "").encode("utf-8")
     if len(salt) < MIN_SALT_BYTES:
-        raise UnsafePath(f"--redact-pii needs a salt of at least {MIN_SALT_BYTES} bytes "
-                         f"(--pii-salt-file or ${SALT_ENV})")
+        raise UsageError(
+            f"--redact-pii needs a salt of at least {MIN_SALT_BYTES} bytes (--pii-salt-file or ${SALT_ENV})"
+        )
     return salt
 
 
@@ -58,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         out = safe_path(args.out, kind="--out", suffix=".json")
         csv_out = safe_path(args.export_csv, kind="--export-csv", suffix=".csv") if args.export_csv else None
         salt = _salt(args) if args.redact_pii else None
-    except UnsafePath as exc:
+    except (UnsafePathError, UsageError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_USAGE
 
@@ -71,15 +75,20 @@ def main(argv: list[str] | None = None) -> int:
     shown = args.out  # as typed: never print a resolved absolute path
     if doc["status"] == "blocked":
         n = len(doc["data_checks"]["anomalies"])
-        print(f"BLOCKED: {n} validation anomal{'y' if n == 1 else 'ies'}; no rule was run. See {shown}",
-              file=sys.stderr)
+        print(
+            f"BLOCKED: {n} validation anomal{'y' if n == 1 else 'ies'}; no rule was run. See {shown}", file=sys.stderr
+        )
         for a in doc["data_checks"]["anomalies"][:20]:
-            print(f"  {a['file']} row {a['row']} [{a['column']}] {a['value']!r}: expected {a['expected']}",
-                  file=sys.stderr)
+            print(
+                f"  {a['file']} row {a['row']} [{a['column']}] {a['value']!r}: expected {a['expected']}",
+                file=sys.stderr,
+            )
         return EXIT_BLOCKED
     s = doc["summary"]
-    print(f"{doc['data_checks']['label']} | findings: {s['findings']} (High {s['by_severity']['High']}, "
-          f"Medium {s['by_severity']['Medium']}, Low {s['by_severity']['Low']}) -> {shown} (sha256 {digest[:16]}…)")
+    print(
+        f"{doc['data_checks']['label']} | findings: {s['findings']} (High {s['by_severity']['High']}, "
+        f"Medium {s['by_severity']['Medium']}, Low {s['by_severity']['Low']}) -> {shown} (sha256 {digest[:16]}…)"
+    )
     return EXIT_OK
 
 

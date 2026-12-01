@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 from .common import Context, Finding, expected_amount, source
 
 OWNER = "Billing Lead"
@@ -19,14 +18,29 @@ def evaluate(ctx: Context) -> list[Finding]:
         days = (as_of - d["close_date"]).days
         if days <= policy.max_days_close_to_invoice:
             continue
-        out.append(Finding(
-            RULE_ID, OWNER, "deal", d["deal_id"], d, "High", expected_amount(d), d["currency"],
-            compared={"close_date": d["close_date"], "as_of_date": as_of, "days_since_close": days,
-                      "max_days_close_to_invoice": policy.max_days_close_to_invoice,
-                      "non_void_invoices": 0, "billing_cycle": d["billing_cycle"],
-                      "first_period_amount": expected_amount(d)},
-            sources=[source("crm_deals.csv", d["deal_id"], d)],
-            recommended_action=(f"Issue the first {d['billing_cycle']} invoice for {d['deal_id']} "
-                                "or record why billing is on hold."),
-        ))
+        out.append(
+            Finding(
+                RULE_ID,
+                OWNER,
+                "deal",
+                d["deal_id"],
+                d,
+                "High",
+                expected_amount(d),
+                d["currency"],
+                compared={
+                    "close_date": d["close_date"],
+                    "as_of_date": as_of,
+                    "days_since_close": days,
+                    "max_days_close_to_invoice": policy.max_days_close_to_invoice,
+                    "non_void_invoices": 0,
+                    "billing_cycle": d["billing_cycle"],
+                    "first_period_amount": expected_amount(d),
+                },
+                sources=[source("crm_deals.csv", d["deal_id"], d)],
+                recommended_action=(
+                    f"Issue the first {d['billing_cycle']} invoice for {d['deal_id']} or record why billing is on hold."
+                ),
+            )
+        )
     return out

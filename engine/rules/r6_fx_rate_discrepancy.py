@@ -21,7 +21,7 @@ def evaluate(ctx: Context) -> list[Finding]:
         if s["status"] != "settled" or not ic or ic == s["currency"] or not s["instructed_amount"]:
             continue
         day = s["settlement_date"]
-        reference = fx.cross(s["currency"], ic, day)            # credited units per instructed unit
+        reference = fx.cross(s["currency"], ic, day)  # credited units per instructed unit
         implicit = s["settled_amount"] / s["instructed_amount"]
         deviation_pct = (implicit - reference) / reference * HUNDRED
         if abs(deviation_pct) <= tol_pct:
@@ -36,19 +36,33 @@ def evaluate(ctx: Context) -> list[Finding]:
             row = fx.row(ccy, day)
             if row:
                 sources.append(source("fx_rates.csv", f"{day}/EUR/{ccy}", row))
-        out.append(Finding(
-            RULE_ID, OWNER, "settlement", s["settlement_id"], deal, ctx.eur_band(amount, ic), amount, ic,
-            compared={"settlement_date": day, "instructed": f"{s['instructed_amount']} {ic}",
-                      "credited": f"{s['settled_amount']} {s['currency']}",
-                      "implicit_rate": implicit.quantize(Decimal("0.000001")),
-                      "reference_rate": reference.quantize(Decimal("0.000001")),
-                      "deviation_pct": deviation_pct.quantize(Decimal("0.0001")),
-                      "fx_tolerance_pct": tol_pct,
-                      "direction": "below_reference" if deviation_pct < 0 else "above_reference"},
-            sources=sources,
-            recommended_action=("Ask the bank for the conversion details and claim the difference, "
-                                "or agree the rate source with the customer."
-                                if deviation_pct < 0 else
-                                "Confirm the conversion with the bank: the customer may have overpaid."),
-        ))
+        out.append(
+            Finding(
+                RULE_ID,
+                OWNER,
+                "settlement",
+                s["settlement_id"],
+                deal,
+                ctx.eur_band(amount, ic),
+                amount,
+                ic,
+                compared={
+                    "settlement_date": day,
+                    "instructed": f"{s['instructed_amount']} {ic}",
+                    "credited": f"{s['settled_amount']} {s['currency']}",
+                    "implicit_rate": implicit.quantize(Decimal("0.000001")),
+                    "reference_rate": reference.quantize(Decimal("0.000001")),
+                    "deviation_pct": deviation_pct.quantize(Decimal("0.0001")),
+                    "fx_tolerance_pct": tol_pct,
+                    "direction": "below_reference" if deviation_pct < 0 else "above_reference",
+                },
+                sources=sources,
+                recommended_action=(
+                    "Ask the bank for the conversion details and claim the difference, "
+                    "or agree the rate source with the customer."
+                    if deviation_pct < 0
+                    else "Confirm the conversion with the bank: the customer may have overpaid."
+                ),
+            )
+        )
     return out

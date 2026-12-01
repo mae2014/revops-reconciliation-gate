@@ -18,13 +18,33 @@ BLIND = ROOT / "blind_test_data"
 
 def _expected(folder: Path) -> set[tuple]:
     with (folder / "expected_findings.csv").open(encoding="utf-8") as f:
-        return {(r["rule_id"], r["entity_id"], r["expected_severity"], r["owner"], r["amount_at_risk"], r["currency"],
-                 r["amount_at_risk_reporting_eur"]) for r in csv.DictReader(f)}
+        return {
+            (
+                r["rule_id"],
+                r["entity_id"],
+                r["expected_severity"],
+                r["owner"],
+                r["amount_at_risk"],
+                r["currency"],
+                r["amount_at_risk_reporting_eur"],
+            )
+            for r in csv.DictReader(f)
+        }
 
 
 def _got(doc: dict) -> set[tuple]:
-    return {(f["rule_id"], f["entity_id"], f["severity"], f["owner"], f["amount_at_risk"], f["currency"],
-             f["amount_at_risk_reporting_eur"]) for f in doc["findings"]}
+    return {
+        (
+            f["rule_id"],
+            f["entity_id"],
+            f["severity"],
+            f["owner"],
+            f["amount_at_risk"],
+            f["currency"],
+            f["amount_at_risk_reporting_eur"],
+        )
+        for f in doc["findings"]
+    }
 
 
 def test_ground_truth_exact_match_on_sample():
@@ -49,8 +69,10 @@ def test_benchmark_sample_and_blind_pass():
         s = score(folder)
         assert s["passed"], s
         assert (s["recall"]["found"], s["recall"]["expected"]) == (n, n)
-        assert s["precision"]["false_positives"] == 0 and s["decoys"]["fired"] == []
-        assert s["amount_exact"]["matching"] == n and s["financial"]["abs_gap_eur"] == "0.00"
+        assert s["precision"]["false_positives"] == 0
+        assert s["decoys"]["fired"] == []
+        assert s["amount_exact"]["matching"] == n
+        assert s["financial"]["abs_gap_eur"] == "0.00"
 
 
 def test_blind_set_uses_other_thresholds_and_as_of():
@@ -58,7 +80,8 @@ def test_blind_set_uses_other_thresholds_and_as_of():
     assert manifest["as_of_date"] == "2026-12-31"
     with (BLIND / "revops_policy.csv").open(encoding="utf-8") as f:
         pol = {r["policy_key"]: r["value"] for r in csv.DictReader(f)}
-    assert pol["max_discount_pct_without_approval"] == "12" and pol["fx_tolerance_pct"] == "1.50"
+    assert pol["max_discount_pct_without_approval"] == "12"
+    assert pol["fx_tolerance_pct"] == "1.50"
 
 
 def test_run_is_byte_identical_across_runs(in_tmp):
@@ -77,9 +100,15 @@ def test_run_json_contract():
     assert set(doc["kpis"]["by_currency"]) == {"EUR", "USD", "GBP"}
     assert doc["kpis"]["reporting_currency"] == "EUR"
     assert doc["summary"]["by_rule"] == {
-        "R1_UNBILLED_WON": 3, "R2_CONTRACT_INVOICE_MISMATCH": 4, "R3_UNAUTHORIZED_DISCOUNT": 3,
-        "R4_FAILED_PAYMENT_DUNNING": 4, "R5_INVOICE_CASH_GAP": 4, "R6_FX_RATE_DISCREPANCY": 2,
-        "R7_UNAPPLIED_CASH": 2, "R8_DUPLICATE_INVOICE": 2}
+        "R1_UNBILLED_WON": 3,
+        "R2_CONTRACT_INVOICE_MISMATCH": 4,
+        "R3_UNAUTHORIZED_DISCOUNT": 3,
+        "R4_FAILED_PAYMENT_DUNNING": 4,
+        "R5_INVOICE_CASH_GAP": 4,
+        "R6_FX_RATE_DISCREPANCY": 2,
+        "R7_UNAPPLIED_CASH": 2,
+        "R8_DUPLICATE_INVOICE": 2,
+    }
     text = json.dumps(doc)
     json.loads(text, parse_float=lambda s: (_ for _ in ()).throw(AssertionError(f"float {s}")))
     assert str(ROOT) not in text
@@ -88,32 +117,55 @@ def test_run_json_contract():
 def test_findings_sorted_by_eur_amount_within_severity():
     f = build(SAMPLE, AS_OF)["findings"]
     order = {"High": 0, "Medium": 1, "Low": 2}
-    keys = [(order[x["severity"]], -Decimal(x["amount_at_risk_reporting_eur"]), x["rule_id"], x["entity_id"]) for x in f]
+    keys = [
+        (order[x["severity"]], -Decimal(x["amount_at_risk_reporting_eur"]), x["rule_id"], x["entity_id"]) for x in f
+    ]
     assert keys == sorted(keys)
 
 
 def test_kpis_on_a_hand_checked_dataset(tmp_path):
-    folder = make_dataset(tmp_path, deals=[
-        {"deal_id": "D-0001", "contracted_mrr": "1000.00"},
-        {"deal_id": "D-0002", "billing_cycle": "annual", "contracted_mrr": "500.00", "close_date": "2026-10-01"},
-        {"deal_id": "D-0003", "currency": "USD", "contracted_mrr": "250.00"},
-    ], invoices=[
-        {"invoice_id": "INV-00001", "deal_id": "D-0001", "status": "paid", "attempt_count": "1",
-         "issue_date": "2026-10-02", "due_date": "2026-11-01"},
-        {"invoice_id": "INV-00003", "deal_id": "D-0003", "currency": "USD", "billed_amount": "250.00",
-         "tax_amount": "0.00"},
-    ], settlements=[
-        {"settled_amount": "1200.00"},
-        {"settlement_id": "STL-00002", "invoice_id": "", "settled_amount": "300.00"},
-    ])
+    folder = make_dataset(
+        tmp_path,
+        deals=[
+            {"deal_id": "D-0001", "contracted_mrr": "1000.00"},
+            {"deal_id": "D-0002", "billing_cycle": "annual", "contracted_mrr": "500.00", "close_date": "2026-10-01"},
+            {"deal_id": "D-0003", "currency": "USD", "contracted_mrr": "250.00"},
+        ],
+        invoices=[
+            {
+                "invoice_id": "INV-00001",
+                "deal_id": "D-0001",
+                "status": "paid",
+                "attempt_count": "1",
+                "issue_date": "2026-10-02",
+                "due_date": "2026-11-01",
+            },
+            {
+                "invoice_id": "INV-00003",
+                "deal_id": "D-0003",
+                "currency": "USD",
+                "billed_amount": "250.00",
+                "tax_amount": "0.00",
+            },
+        ],
+        settlements=[
+            {"settled_amount": "1200.00"},
+            {"settlement_id": "STL-00002", "invoice_id": "", "settled_amount": "300.00"},
+        ],
+    )
     k = run(folder)["kpis"]
     eur, usd, cons = k["by_currency"]["EUR"], k["by_currency"]["USD"], k["consolidated_eur"]
-    assert eur["contracted_arr"] == "18000.00" and eur["billed_arr"] == "12000.00" and eur["arr_gap"] == "6000.00"
-    assert eur["collected_cash"] == "1200.00" and eur["net_collection_rate_pct"] == "100.00"
-    assert eur["revenue_leakage_at_risk"] == "6000.00"          # R1 on the unbilled annual deal
-    assert eur["unapplied_cash_amount"] == "300.00" and eur["unapplied_cash_count"] == 1
-    assert usd["contracted_arr"] == "3000.00" and usd["net_collection_rate_pct"] is None
-    assert cons["contracted_arr"] == "20400.00"                   # 18000 + 3000 / 1.25
+    assert eur["contracted_arr"] == "18000.00"
+    assert eur["billed_arr"] == "12000.00"
+    assert eur["arr_gap"] == "6000.00"
+    assert eur["collected_cash"] == "1200.00"
+    assert eur["net_collection_rate_pct"] == "100.00"
+    assert eur["revenue_leakage_at_risk"] == "6000.00"  # R1 on the unbilled annual deal
+    assert eur["unapplied_cash_amount"] == "300.00"
+    assert eur["unapplied_cash_count"] == 1
+    assert usd["contracted_arr"] == "3000.00"
+    assert usd["net_collection_rate_pct"] is None
+    assert cons["contracted_arr"] == "20400.00"  # 18000 + 3000 / 1.25
     assert k["fx_closing_rates"] == {"USD": "1.250000", "GBP": "0.800000"}
 
 
@@ -122,7 +174,8 @@ def test_engine_source_never_uses_float_and_only_benchmark_reads_labels():
         text = path.read_text(encoding="utf-8")
         assert "float(" not in text, path
         if path.name != "benchmark.py":
-            assert "expected_findings" not in text and "manifest.json" not in text, path
+            assert "expected_findings" not in text, path
+            assert "manifest.json" not in text, path
 
 
 def test_amounts_are_two_decimal_strings():

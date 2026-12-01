@@ -18,7 +18,7 @@ class Policy:
     fx_tolerance_pct: Decimal
 
     @classmethod
-    def from_dataset(cls, ds: Dataset) -> "Policy":
+    def from_dataset(cls, ds: Dataset) -> Policy:
         v = {r["policy_key"]: r["value"] for r in ds.policy.rows}
         return cls(
             max_discount_pct_without_approval=v["max_discount_pct_without_approval"],

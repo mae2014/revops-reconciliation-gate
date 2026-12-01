@@ -11,8 +11,19 @@ All notable changes to this project are documented here. The format follows
 - `Makefile` with one target per verification gate and `make verify`.
 - `CHANGELOG.md`, `.editorconfig`, complete `pyproject.toml` metadata.
 
+- `ruff` (lint, security and format rules) and `mypy --strict` gates, both at zero findings.
+- `tests/test_invariants.py`: row-order invariance, independence from unrelated deals, threshold
+  monotonicity, positivity and conservation of totals.
+- `tests/test_generators.py`: committed datasets must equal generator output byte for byte.
+
 ### Changed
 - `.gitignore` now excludes tool caches, build output and secret files (salts, `.env`).
+- Schema validation split into one parser per column type and a row checker (no behaviour change).
+- Generators split into one scenario function per rule; output unchanged byte for byte.
+- A too-short PII salt now raises a dedicated usage error instead of a path error (same exit code).
+
+### Removed
+- An identity conversion parameter in KPI presentation that had no effect.
 
 ## [0.3.0] - 2026-11-30
 

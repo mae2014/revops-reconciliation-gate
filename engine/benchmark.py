@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from .audit import dumps
-from .paths import UnsafePath, safe_path
+from .paths import UnsafePathError, safe_path
 from .report import build
 
 MIN_RECALL = Decimal("95")
@@ -40,8 +40,13 @@ def score(data_dir: Path, as_of: date | None = None) -> dict[str, Any]:
     as_of = as_of or date.fromisoformat(manifest["as_of_date"])
     doc = build(data_dir, as_of)  # label-blind run
     if doc["status"] != "ok":
-        return {"dataset": data_dir.name, "as_of_date": as_of.isoformat(), "status": "blocked",
-                "anomalies": doc["data_checks"]["anomalies"], "passed": False}
+        return {
+            "dataset": data_dir.name,
+            "as_of_date": as_of.isoformat(),
+            "status": "blocked",
+            "anomalies": doc["data_checks"]["anomalies"],
+            "passed": False,
+        }
 
     with (data_dir / "expected_findings.csv").open("r", encoding="utf-8", newline="") as f:
         expected = {(r["rule_id"], r["entity_id"]): r for r in csv.DictReader(f)}
@@ -51,8 +56,11 @@ def score(data_dir: Path, as_of: date | None = None) -> dict[str, Any]:
     fp = sorted(set(got) - set(expected))
 
     severity_ok = [k for k in tp if got[k]["severity"] == expected[k]["expected_severity"]]
-    amount_ok = [k for k in tp if (got[k]["amount_at_risk"], got[k]["currency"])
-                 == (expected[k]["amount_at_risk"], expected[k]["currency"])]
+    amount_ok = [
+        k
+        for k in tp
+        if (got[k]["amount_at_risk"], got[k]["currency"]) == (expected[k]["amount_at_risk"], expected[k]["currency"])
+    ]
     exp_eur = sum((Decimal(r["amount_at_risk_reporting_eur"]) for r in expected.values()), ZERO)
     got_eur = sum((Decimal(f["amount_at_risk_reporting_eur"]) for f in got.values()), ZERO)
 
@@ -76,17 +84,25 @@ def score(data_dir: Path, as_of: date | None = None) -> dict[str, Any]:
         "precision": {"true_positives": len(tp), "false_positives": len(fp), "pct": str(precision)},
         "severity_agreement": {"matching": len(severity_ok), "of": len(tp)},
         "amount_exact": {"matching": len(amount_ok), "of": len(tp)},
-        "financial": {"expected_total_eur": str(exp_eur), "detected_total_eur": str(got_eur),
-                      "abs_gap_eur": str(abs(exp_eur - got_eur))},
+        "financial": {
+            "expected_total_eur": str(exp_eur),
+            "detected_total_eur": str(got_eur),
+            "abs_gap_eur": str(abs(exp_eur - got_eur)),
+        },
         "decoys": {"count": len(decoys), "fired": fired},
         "per_rule": {k: per_rule[k] for k in sorted(per_rule)},
         "missed": [{"rule_id": r, "entity_id": e, "scenario": expected[(r, e)].get("scenario", "")} for r, e in fn],
         "false_positives": [{"rule_id": r, "entity_id": e} for r, e in fp],
         "mismatched_details": [
-            {"rule_id": r, "entity_id": e,
-             "severity": [expected[(r, e)]["expected_severity"], got[(r, e)]["severity"]],
-             "amount": [expected[(r, e)]["amount_at_risk"], got[(r, e)]["amount_at_risk"]]}
-            for r, e in tp if (r, e) not in set(severity_ok) & set(amount_ok)],
+            {
+                "rule_id": r,
+                "entity_id": e,
+                "severity": [expected[(r, e)]["expected_severity"], got[(r, e)]["severity"]],
+                "amount": [expected[(r, e)]["amount_at_risk"], got[(r, e)]["amount_at_risk"]],
+            }
+            for r, e in tp
+            if (r, e) not in set(severity_ok) & set(amount_ok)
+        ],
         "criteria": {"min_recall_pct": str(MIN_RECALL), "min_precision_pct": str(MIN_PRECISION)},
         "passed": recall >= MIN_RECALL and precision >= MIN_PRECISION and not fired,
     }
@@ -105,18 +121,22 @@ def render(s: dict[str, Any]) -> str:
         f"  EUR total   expected {s['financial']['expected_total_eur']} | detected "
         f"{s['financial']['detected_total_eur']} | gap {s['financial']['abs_gap_eur']}",
         f"  Decoys      {len(s['decoys']['fired'])} of {s['decoys']['count']} fired",
-        "  Per rule    " + ", ".join(f"{k[:2]} {v['found']}/{v['expected']}"
-                                     + (f" (+{v['false_positives']} FP)" if v["false_positives"] else "")
-                                     for k, v in s["per_rule"].items()),
+        "  Per rule    "
+        + ", ".join(
+            f"{k[:2]} {v['found']}/{v['expected']}" + (f" (+{v['false_positives']} FP)" if v["false_positives"] else "")
+            for k, v in s["per_rule"].items()
+        ),
     ]
-    for m in s["missed"]:
-        lines.append(f"  MISSED      {m['rule_id']} {m['entity_id']} — {m['scenario']}")
-    for m in s["false_positives"]:
-        lines.append(f"  FALSE POS.  {m['rule_id']} {m['entity_id']}")
-    for m in s["mismatched_details"]:
-        lines.append(f"  DETAIL      {m['rule_id']} {m['entity_id']} severity {m['severity']} amount {m['amount']}")
-    lines.append(f"  Result      {'PASS' if s['passed'] else 'FAIL'} (recall >= {s['criteria']['min_recall_pct']} %, "
-                 f"precision = {s['criteria']['min_precision_pct']} %, no decoy fired)")
+    lines.extend(f"  MISSED      {m['rule_id']} {m['entity_id']} — {m['scenario']}" for m in s["missed"])
+    lines.extend(f"  FALSE POS.  {m['rule_id']} {m['entity_id']}" for m in s["false_positives"])
+    lines.extend(
+        f"  DETAIL      {m['rule_id']} {m['entity_id']} severity {m['severity']} amount {m['amount']}"
+        for m in s["mismatched_details"]
+    )
+    lines.append(
+        f"  Result      {'PASS' if s['passed'] else 'FAIL'} (recall >= {s['criteria']['min_recall_pct']} %, "
+        f"precision = {s['criteria']['min_precision_pct']} %, no decoy fired)"
+    )
     return "\n".join(lines)
 
 
@@ -129,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         data = safe_path(args.data, kind="--data", must_exist=True)
         out = safe_path(args.out, kind="--out", suffix=".json") if args.out else None
-    except UnsafePath as exc:
+    except UnsafePathError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     s = score(data, args.as_of)

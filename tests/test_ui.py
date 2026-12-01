@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 from engine.audit import dumps
 from engine.benchmark import score
@@ -29,16 +28,30 @@ def test_content_security_policy_is_strict():
     assert directives["connect-src"] == ["'self'"]
     assert directives["script-src"] == ["'self'"]
     assert directives["style-src"] == ["'self'"]
-    assert directives["object-src"] == ["'none'"] and directives["base-uri"] == ["'none'"]
-    assert "<script>" not in html and " style=" not in html and "onclick" not in html
+    assert directives["object-src"] == ["'none'"]
+    assert directives["base-uri"] == ["'none'"]
+    assert "<script>" not in html
+    assert " style=" not in html
+    assert "onclick" not in html
 
 
 def test_no_html_injection_sinks_or_persistent_storage():
     js = _strip_js_comments((UI / "app.js").read_text(encoding="utf-8"))
-    for sink in (r"\.innerHTML", r"\.outerHTML", r"insertAdjacentHTML", r"document\.write", r"\beval\(",
-                 r"new Function", r"localStorage", r"sessionStorage", r"indexedDB", r"document\.cookie"):
+    for sink in (
+        r"\.innerHTML",
+        r"\.outerHTML",
+        r"insertAdjacentHTML",
+        r"document\.write",
+        r"\beval\(",
+        r"new Function",
+        r"localStorage",
+        r"sessionStorage",
+        r"indexedDB",
+        r"document\.cookie",
+    ):
         assert not re.search(sink, js), sink
-    assert "textContent" in js and "createTextNode" in js
+    assert "textContent" in js
+    assert "createTextNode" in js
 
 
 def test_no_third_party_resource():
@@ -50,15 +63,17 @@ def test_permanent_banner_and_bilingual_demo_badge():
     html = (UI / "index.html").read_text(encoding="utf-8")
     js = (UI / "app.js").read_text(encoding="utf-8")
     assert BANNER in html
-    assert '"Demo · Synthetic data"' in js and '"Démo · Données fictives"' in js
+    assert '"Demo · Synthetic data"' in js
+    assert '"Démo · Données fictives"' in js
     for view in ("overview", "exceptions", "queue", "benchmark", "audit"):
         assert f'data-view="{view}"' in html
 
 
 def test_demo_run_is_in_sync_with_the_engine():
     expected = dumps(build(SAMPLE, AS_OF))
-    assert (UI / "sample_run.json").read_text(encoding="utf-8") == expected, \
+    assert (UI / "sample_run.json").read_text(encoding="utf-8") == expected, (
         "regenerate: python -m engine.cli --data sample_data --as-of 2026-11-30 --out ui/sample_run.json"
+    )
 
 
 def test_demo_benchmarks_are_in_sync_with_the_engine():

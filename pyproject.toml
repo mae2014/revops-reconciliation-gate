@@ -26,3 +26,36 @@ dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "coverage[toml]>=7.5"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-p no:cacheprovider"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = ["output"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, bugbear, pyupgrade, simplify, comprehensions, ruff-specific,
+# bandit (security), naming, pytest style, returns, pie, print statements, datetime safety
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF", "S", "N", "PT", "RET", "PIE", "T20", "DTZ", "PERF", "PL"]
+ignore = [
+    "PLR2004",  # magic values: thresholds are domain constants named at their use site
+    "PLR0913",  # too many arguments: explicit keyword parameters are preferred to bags of options
+]
+
+[tool.ruff.lint.per-file-ignores]
+"engine/cli.py" = ["T201"]        # the CLI's job is to print
+"engine/benchmark.py" = ["T201"]
+"tools/*.py" = ["T201", "S311"]   # generators print progress; seeded random.Random is intended, not crypto
+"tests/*.py" = ["S101", "PLR2004", "S105", "S106", "S108", "S311"]  # asserts, fixture literals, seeded shuffles
+
+[tool.ruff.lint.isort]
+known-first-party = ["engine"]
+
+[tool.ruff.format]
+quote-style = "double"
+line-ending = "lf"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+files = ["engine"]

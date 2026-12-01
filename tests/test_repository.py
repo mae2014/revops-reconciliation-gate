@@ -21,8 +21,17 @@ def test_required_notice_names_the_author():
 
 
 def test_reviewer_files_exist():
-    for name in ("README.md", "ETHICS.md", "CHANGELOG.md", "LICENSE", "NOTICE", "Makefile", "pyproject.toml",
-                 ".editorconfig", ".gitignore"):
+    for name in (
+        "README.md",
+        "ETHICS.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "NOTICE",
+        "Makefile",
+        "pyproject.toml",
+        ".editorconfig",
+        ".gitignore",
+    ):
         assert (ROOT / name).is_file(), name
 
 

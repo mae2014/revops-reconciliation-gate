@@ -26,10 +26,14 @@ DEFAULT_METHOD = {"EUR": "sepa_debit", "GBP": "card", "USD": "ach_debit"}
 FX_START = date(2026, 8, 1)
 SEVERITY_BANDS = ((Decimal("1000"), "High"), (Decimal("100"), "Medium"))
 OWNERS = {
-    "R1_UNBILLED_WON": "Billing Lead", "R2_CONTRACT_INVOICE_MISMATCH": "Billing Lead",
-    "R3_UNAUTHORIZED_DISCOUNT": "VP Sales", "R4_FAILED_PAYMENT_DUNNING": "Billing Support",
-    "R5_INVOICE_CASH_GAP": "AR / Billing Ops", "R6_FX_RATE_DISCREPANCY": "Treasury",
-    "R7_UNAPPLIED_CASH": "AR / Billing Ops", "R8_DUPLICATE_INVOICE": "Billing Lead",
+    "R1_UNBILLED_WON": "Billing Lead",
+    "R2_CONTRACT_INVOICE_MISMATCH": "Billing Lead",
+    "R3_UNAUTHORIZED_DISCOUNT": "VP Sales",
+    "R4_FAILED_PAYMENT_DUNNING": "Billing Support",
+    "R5_INVOICE_CASH_GAP": "AR / Billing Ops",
+    "R6_FX_RATE_DISCREPANCY": "Treasury",
+    "R7_UNAPPLIED_CASH": "AR / Billing Ops",
+    "R8_DUPLICATE_INVOICE": "Billing Lead",
 }
 
 
@@ -150,22 +154,43 @@ class Book:
         self._stl += 1
         return f"STL-{self._stl:05d}"
 
-    def expect(self, rule: str, entity_type: str, entity_id: str, severity: str,
-               amount: Decimal, currency: str, note: str) -> None:
-        self.expected.append({
-            "rule_id": rule, "entity_type": entity_type, "entity_id": entity_id,
-            "expected_severity": severity, "owner": OWNERS[rule], "amount_at_risk": f"{money(amount)}",
-            "currency": currency, "amount_at_risk_reporting_eur": f"{to_eur(money(amount), currency)}",
-            "scenario": note,
-        })
+    def expect(
+        self, rule: str, entity_type: str, entity_id: str, *, severity: str, amount: Decimal, currency: str, note: str
+    ) -> None:
+        self.expected.append(
+            {
+                "rule_id": rule,
+                "entity_type": entity_type,
+                "entity_id": entity_id,
+                "expected_severity": severity,
+                "owner": OWNERS[rule],
+                "amount_at_risk": f"{money(amount)}",
+                "currency": currency,
+                "amount_at_risk_reporting_eur": f"{to_eur(money(amount), currency)}",
+                "scenario": note,
+            }
+        )
 
     # -- builders ---------------------------------------------------------------------------
-    def settle(self, inv: Invoice, amount: Decimal | None = None, when: date | None = None,
-               status: str = "settled", method: str | None = None) -> None:
-        self.settlements.append(Settlement(
-            self.next_stl(), inv.invoice_id, when or min(inv.due_date - timedelta(days=2), AS_OF),
-            money(amount if amount is not None else inv.total), inv.currency,
-            method or DEFAULT_METHOD[inv.currency], status))
+    def settle(
+        self,
+        inv: Invoice,
+        amount: Decimal | None = None,
+        when: date | None = None,
+        status: str = "settled",
+        method: str | None = None,
+    ) -> None:
+        self.settlements.append(
+            Settlement(
+                self.next_stl(),
+                inv.invoice_id,
+                when or min(inv.due_date - timedelta(days=2), AS_OF),
+                money(amount if amount is not None else inv.total),
+                inv.currency,
+                method or DEFAULT_METHOD[inv.currency],
+                status,
+            )
+        )
 
     def bill_clean(self, deal: Deal) -> list[Invoice]:
         """Issue every invoice the contract calls for up to AS_OF, paid when due date has passed."""
@@ -190,11 +215,8 @@ def d(s: str) -> date:
     return date.fromisoformat(s)
 
 
-def build() -> Book:
-    b = Book()
-    D = Decimal
-
-    # ---- 1. Clean deals: invoiced on time, paid in full -----------------------------------
+def _clean_deals(b: Book) -> None:
+    """Clean deals: invoiced on time, paid in full."""
     clean = [
         ("D-1001", "Atlas Freight SAS", "2026-08-18", "growth", "monthly", "EUR", "1450.00"),
         ("D-1002", "Brightline Health Ltd", "2026-08-21", "enterprise", "annual", "GBP", "4200.00"),
@@ -229,211 +251,582 @@ def build() -> Book:
     ]
     owners = ["A. Kamau", "L. Diallo", "S. Okafor", "M. Laurent"]
     for i, (did, name, cd, tier, cyc, cur, mrr) in enumerate(clean):
-        b.bill_clean(Deal(did, name, d(cd), tier, cyc, cur, D(mrr), D("5") if i % 3 == 0 else D("0"),
-                          30 if cur != "USD" else 15, owner=owners[i % 4]))
+        b.bill_clean(
+            Deal(
+                did,
+                name,
+                d(cd),
+                tier,
+                cyc,
+                cur,
+                Decimal(mrr),
+                Decimal("5") if i % 3 == 0 else Decimal("0"),
+                30 if cur != "USD" else 15,
+                owner=owners[i % 4],
+            )
+        )
 
-    # ---- 2. R1 Unbilled won deals ----------------------------------------------------------
+
+def _r1_unbilled_won(b: Book) -> None:
+    """R1 Unbilled won deals."""
     for did, name, cd, cyc, cur, mrr in [
         ("D-1031", "Ember Studios Ltd", "2026-11-10", "monthly", "GBP", "1680.00"),
         ("D-1032", "Fjord Maritime AS", "2026-10-20", "annual", "EUR", "2950.00"),
         ("D-1033", "Gale Wind Power Inc", "2026-11-20", "monthly", "USD", "2240.00"),
     ]:
-        deal = Deal(did, name, d(cd), "growth" if cyc == "monthly" else "enterprise", cyc, cur, D(mrr),
-                    owner="L. Diallo")
+        deal = Deal(
+            did, name, d(cd), "growth" if cyc == "monthly" else "enterprise", cyc, cur, Decimal(mrr), owner="L. Diallo"
+        )
         b.deals.append(deal)
         late = (AS_OF - deal.close_date).days
-        b.expect("R1_UNBILLED_WON", "deal", did, "High", deal.expected_amount, cur,
-                 f"closed_won {late} days ago, no invoice")
+        b.expect(
+            "R1_UNBILLED_WON",
+            "deal",
+            did,
+            severity="High",
+            amount=deal.expected_amount,
+            currency=cur,
+            note=f"closed_won {late} days ago, no invoice",
+        )
     # decoys
-    b.deals.append(Deal("D-1034", "Helix Bio SAS", d("2026-11-28"), "growth", "monthly", "EUR", D("1300.00")))
-    b.deals.append(Deal("D-1035", "Indigo Travel Ltd", d("2026-10-02"), "growth", "monthly", "GBP",
-                        D("900.00"), stage="closed_lost"))
-    b.deals.append(Deal("D-1036", "Jade Mining Corp", d("2026-12-15"), "enterprise", "annual", "USD",
-                        D("5000.00"), stage="negotiation"))
-    b.deals.append(Deal("D-1037", "Koru Housing NZ", d("2026-11-27"), "starter", "monthly", "USD",
-                        D("300.00"), payment_terms_days=15))  # exactly 3 days: boundary, no finding
+    b.deals.append(Deal("D-1034", "Helix Bio SAS", d("2026-11-28"), "growth", "monthly", "EUR", Decimal("1300.00")))
+    b.deals.append(
+        Deal(
+            "D-1035",
+            "Indigo Travel Ltd",
+            d("2026-10-02"),
+            "growth",
+            "monthly",
+            "GBP",
+            Decimal("900.00"),
+            stage="closed_lost",
+        )
+    )
+    b.deals.append(
+        Deal(
+            "D-1036",
+            "Jade Mining Corp",
+            d("2026-12-15"),
+            "enterprise",
+            "annual",
+            "USD",
+            Decimal("5000.00"),
+            stage="negotiation",
+        )
+    )
+    b.deals.append(
+        Deal(
+            "D-1037",
+            "Koru Housing NZ",
+            d("2026-11-27"),
+            "starter",
+            "monthly",
+            "USD",
+            Decimal("300.00"),
+            payment_terms_days=15,
+        )
+    )  # exactly 3 days: boundary, no finding
 
-    # ---- 3. R2 Contract-to-invoice mismatch -----------------------------------------------
-    deal = Deal("D-1038", "Lagoon Water SA", d("2026-11-05"), "growth", "monthly", "EUR", D("1200.00"))
+
+def _r2_contract_mismatch(b: Book) -> None:
+    """R2 Contract-to-invoice mismatch."""
+    deal = Deal("D-1038", "Lagoon Water SA", d("2026-11-05"), "growth", "monthly", "EUR", Decimal("1200.00"))
     b.deals.append(deal)
-    inv = Invoice(b.next_inv(), deal, deal.close_date, d("2026-11-06"), D("1000.00"), "open", 0)
+    inv = Invoice(b.next_inv(), deal, deal.close_date, d("2026-11-06"), Decimal("1000.00"), "open", 0)
     b.invoices.append(inv)
-    b.expect("R2_CONTRACT_INVOICE_MISMATCH", "invoice", inv.invoice_id, "Medium", D("200.00"), "EUR",
-             "billed at the old price book rate (1,000 vs 1,200)")
+    b.expect(
+        "R2_CONTRACT_INVOICE_MISMATCH",
+        "invoice",
+        inv.invoice_id,
+        severity="Medium",
+        amount=Decimal("200.00"),
+        currency="EUR",
+        note="billed at the old price book rate (1,000 vs 1,200)",
+    )
 
-    deal = Deal("D-1039", "Mosaic Retail Inc", d("2026-10-12"), "enterprise", "annual", "USD",
-                D("900.00"), payment_terms_days=15)
+    deal = Deal(
+        "D-1039",
+        "Mosaic Retail Inc",
+        d("2026-10-12"),
+        "enterprise",
+        "annual",
+        "USD",
+        Decimal("900.00"),
+        payment_terms_days=15,
+    )
     b.deals.append(deal)
-    inv = Invoice(b.next_inv(), deal, deal.close_date, d("2026-10-13"), D("900.00"), "paid", 1)
+    inv = Invoice(b.next_inv(), deal, deal.close_date, d("2026-10-13"), Decimal("900.00"), "paid", 1)
     b.invoices.append(inv)
     b.settle(inv)
-    b.expect("R2_CONTRACT_INVOICE_MISMATCH", "invoice", inv.invoice_id, "High", D("9900.00"), "USD",
-             "annual contract billed one month only (900 vs 10,800)")
+    b.expect(
+        "R2_CONTRACT_INVOICE_MISMATCH",
+        "invoice",
+        inv.invoice_id,
+        severity="High",
+        amount=Decimal("9900.00"),
+        currency="USD",
+        note="annual contract billed one month only (900 vs 10,800)",
+    )
 
-    deal = Deal("D-1040", "Nimbus Cloud Ltd", d("2026-10-26"), "starter", "monthly", "GBP", D("450.00"))
+    deal = Deal("D-1040", "Nimbus Cloud Ltd", d("2026-10-26"), "starter", "monthly", "GBP", Decimal("450.00"))
     b.deals.append(deal)
     for period, status in [(d("2026-10-26"), "paid"), (d("2026-11-26"), "open")]:
-        amount = D("495.00") if status == "paid" else D("450.00")
-        inv = Invoice(b.next_inv(), deal, period, period + timedelta(days=1 if status == "paid" else 0),
-                      amount, status, 1 if status == "paid" else 0)
+        amount = Decimal("495.00") if status == "paid" else Decimal("450.00")
+        inv = Invoice(
+            b.next_inv(),
+            deal,
+            period,
+            period + timedelta(days=1 if status == "paid" else 0),
+            amount,
+            status,
+            1 if status == "paid" else 0,
+        )
         b.invoices.append(inv)
         if status == "paid":
             b.settle(inv, when=d("2026-11-25"))
-            b.expect("R2_CONTRACT_INVOICE_MISMATCH", "invoice", inv.invoice_id, "Low", D("45.00"), "GBP",
-                     "overbilled by 10% (495 vs 450)")
+            b.expect(
+                "R2_CONTRACT_INVOICE_MISMATCH",
+                "invoice",
+                inv.invoice_id,
+                severity="Low",
+                amount=Decimal("45.00"),
+                currency="GBP",
+                note="overbilled by 10% (495 vs 450)",
+            )
 
     # decoy: annual price with cents, billed exactly
-    b.bill_clean(Deal("D-1041", "Orbit Dental Inc", d("2026-09-30"), "starter", "annual", "USD",
-                      D("333.33"), payment_terms_days=15))
+    b.bill_clean(
+        Deal(
+            "D-1041",
+            "Orbit Dental Inc",
+            d("2026-09-30"),
+            "starter",
+            "annual",
+            "USD",
+            Decimal("333.33"),
+            payment_terms_days=15,
+        )
+    )
     # decoy: wrong invoice voided and reissued correctly
-    deal = Deal("D-1042", "Prism Optics GmbH", d("2026-11-16"), "growth", "monthly", "EUR", D("1500.00"))
+    deal = Deal("D-1042", "Prism Optics GmbH", d("2026-11-16"), "growth", "monthly", "EUR", Decimal("1500.00"))
     b.deals.append(deal)
-    b.invoices.append(Invoice(b.next_inv(), deal, deal.close_date, d("2026-11-17"), D("1050.00"), "void", 0))
-    b.invoices.append(Invoice(b.next_inv(), deal, deal.close_date, d("2026-11-18"), D("1500.00"), "open", 0))
+    b.invoices.append(Invoice(b.next_inv(), deal, deal.close_date, d("2026-11-17"), Decimal("1050.00"), "void", 0))
+    b.invoices.append(Invoice(b.next_inv(), deal, deal.close_date, d("2026-11-18"), Decimal("1500.00"), "open", 0))
 
-    # ---- 4. R3 Unauthorized discount -------------------------------------------------------
+
+def _r3_unauthorized_discount(b: Book) -> None:
+    """R3 Unauthorized discount."""
     for did, name, disc, status, sev in [
         ("D-1043", "Quill Publishing Ltd", "20.00", "pending", "Medium"),
         ("D-1044", "Raven Defence SA", "25.00", "rejected", "High"),
         ("D-1045", "Sable Coffee Inc", "18.00", "not_required", "Medium"),
     ]:
         cur = "GBP" if did == "D-1043" else ("EUR" if did == "D-1044" else "USD")
-        deal = Deal(did, name, d("2026-10-05"), "growth", "monthly", cur, D("1600.00"), D(disc),
-                    15 if cur == "USD" else 30, approval_status=status, owner="S. Okafor")
+        deal = Deal(
+            did,
+            name,
+            d("2026-10-05"),
+            "growth",
+            "monthly",
+            cur,
+            Decimal("1600.00"),
+            Decimal(disc),
+            15 if cur == "USD" else 30,
+            approval_status=status,
+            owner="S. Okafor",
+        )
         b.bill_clean(deal)
         list_mrr = deal.contracted_mrr / (1 - deal.discount_pct / 100)
         risk = 12 * list_mrr * (deal.discount_pct - POLICY["max_discount_pct_without_approval"]) / 100
-        b.expect("R3_UNAUTHORIZED_DISCOUNT", "deal", did, sev, risk, cur,
-                 f"{disc}% discount, approval {status}, cap 15%")
+        b.expect(
+            "R3_UNAUTHORIZED_DISCOUNT",
+            "deal",
+            did,
+            severity=sev,
+            amount=risk,
+            currency=cur,
+            note=f"{disc}% discount, approval {status}, cap 15%",
+        )
     # decoys
-    b.bill_clean(Deal("D-1046", "Tundra Outdoor AS", d("2026-10-07"), "growth", "monthly", "EUR",
-                      D("1400.00"), D("22.00"), approval_status="approved"))
-    b.bill_clean(Deal("D-1047", "Umber Ceramics SA", d("2026-10-08"), "starter", "monthly", "EUR",
-                      D("510.00"), D("15.00")))  # exactly at cap
-    b.deals.append(Deal("D-1048", "Vale Minerals Inc", d("2026-10-30"), "enterprise", "annual", "USD",
-                        D("4000.00"), D("30.00"), approval_status="pending", stage="closed_lost"))
+    b.bill_clean(
+        Deal(
+            "D-1046",
+            "Tundra Outdoor AS",
+            d("2026-10-07"),
+            "growth",
+            "monthly",
+            "EUR",
+            Decimal("1400.00"),
+            Decimal("22.00"),
+            approval_status="approved",
+        )
+    )
+    b.bill_clean(
+        Deal(
+            "D-1047",
+            "Umber Ceramics SA",
+            d("2026-10-08"),
+            "starter",
+            "monthly",
+            "EUR",
+            Decimal("510.00"),
+            Decimal("15.00"),
+        )
+    )  # exactly at cap
+    b.deals.append(
+        Deal(
+            "D-1048",
+            "Vale Minerals Inc",
+            d("2026-10-30"),
+            "enterprise",
+            "annual",
+            "USD",
+            Decimal("4000.00"),
+            Decimal("30.00"),
+            approval_status="pending",
+            stage="closed_lost",
+        )
+    )
 
-    # ---- 5. R4 Failed payment & dunning queue ----------------------------------------------
+
+def _r4_failed_payments(b: Book) -> None:
+    """R4 Failed payment & dunning queue."""
     dunning = [
         # deal_id, name, cur, mrr, close, status, attempts, reason, due, severity, note
-        ("D-1049", "Willow Spa Inc", "USD", "780.00", "2026-10-28", "failed", 3, "card_declined",
-         "2026-11-12", "High", "3 failed card attempts"),
-        ("D-1050", "Xylo Music Ltd", "GBP", "640.00", "2026-10-19", "past_due", 1, "insufficient_funds",
-         "2026-11-18", "High", "12 days past due"),
-        ("D-1051", "Yonder Travel SAS", "EUR", "880.00", "2026-10-27", "failed", 1, "expired_card",
-         "2026-11-27", "Medium", "expired card, 3 days past due, 1 attempt"),
-        ("D-1052", "Zinc Fabrication Inc", "USD", "1520.00", "2026-11-10", "past_due", 0, "",
-         "2026-11-26", "Medium", "bank transfer not received, 4 days past due"),
+        (
+            "D-1049",
+            "Willow Spa Inc",
+            "USD",
+            "780.00",
+            "2026-10-28",
+            "failed",
+            3,
+            "card_declined",
+            "2026-11-12",
+            "High",
+            "3 failed card attempts",
+        ),
+        (
+            "D-1050",
+            "Xylo Music Ltd",
+            "GBP",
+            "640.00",
+            "2026-10-19",
+            "past_due",
+            1,
+            "insufficient_funds",
+            "2026-11-18",
+            "High",
+            "12 days past due",
+        ),
+        (
+            "D-1051",
+            "Yonder Travel SAS",
+            "EUR",
+            "880.00",
+            "2026-10-27",
+            "failed",
+            1,
+            "expired_card",
+            "2026-11-27",
+            "Medium",
+            "expired card, 3 days past due, 1 attempt",
+        ),
+        (
+            "D-1052",
+            "Zinc Fabrication Inc",
+            "USD",
+            "1520.00",
+            "2026-11-10",
+            "past_due",
+            0,
+            "",
+            "2026-11-26",
+            "Medium",
+            "bank transfer not received, 4 days past due",
+        ),
     ]
     for did, name, cur, mrr, cd, status, attempts, reason, due, sev, note in dunning:
         cycle = "monthly" if d(cd).month == 11 else "annual"  # no missing recurring invoice
-        deal = Deal(did, name, d(cd), "growth", cycle, cur, D(mrr), owner="M. Laurent",
-                    payment_terms_days=(d(due) - (d(cd) + timedelta(days=1))).days)
+        deal = Deal(
+            did,
+            name,
+            d(cd),
+            "growth",
+            cycle,
+            cur,
+            Decimal(mrr),
+            owner="M. Laurent",
+            payment_terms_days=(d(due) - (d(cd) + timedelta(days=1))).days,
+        )
         b.deals.append(deal)
-        inv = Invoice(b.next_inv(), deal, deal.close_date, deal.close_date + timedelta(days=1),
-                      deal.expected_amount, status, attempts, reason)
+        inv = Invoice(
+            b.next_inv(),
+            deal,
+            deal.close_date,
+            deal.close_date + timedelta(days=1),
+            deal.expected_amount,
+            status,
+            attempts,
+            reason,
+        )
         b.invoices.append(inv)
-        b.expect("R4_FAILED_PAYMENT_DUNNING", "invoice", inv.invoice_id, sev, inv.total, cur, note)
+        b.expect(
+            "R4_FAILED_PAYMENT_DUNNING",
+            "invoice",
+            inv.invoice_id,
+            severity=sev,
+            amount=inv.total,
+            currency=cur,
+            note=note,
+        )
     # decoy: open, not yet due
-    b.bill_clean(Deal("D-1053", "Acorn Pets Ltd", d("2026-11-25"), "starter", "monthly", "GBP", D("260.00")))
+    b.bill_clean(Deal("D-1053", "Acorn Pets Ltd", d("2026-11-25"), "starter", "monthly", "GBP", Decimal("260.00")))
 
-    # ---- 6. R5 Invoice-to-cash reconciliation gap ------------------------------------------
+
+def _r5_cash_gaps(b: Book) -> None:
+    """R5 Invoice-to-cash reconciliation gap."""
+
     def paid_invoice(did: str, name: str, cur: str, mrr: str, cd: str) -> Invoice:
         cycle = "monthly" if d(cd).month == 11 else "annual"  # no missing recurring invoice
-        deal = Deal(did, name, d(cd), "growth", cycle, cur, D(mrr), owner="A. Kamau")
+        deal = Deal(did, name, d(cd), "growth", cycle, cur, Decimal(mrr), owner="A. Kamau")
         b.deals.append(deal)
-        inv = Invoice(b.next_inv(), deal, deal.close_date, deal.close_date + timedelta(days=1),
-                      deal.expected_amount, "paid", 1)
+        inv = Invoice(
+            b.next_inv(), deal, deal.close_date, deal.close_date + timedelta(days=1), deal.expected_amount, "paid", 1
+        )
         b.invoices.append(inv)
         return inv
 
     inv = paid_invoice("D-1054", "Basil Kitchens SAS", "EUR", "1350.00", "2026-10-14")
-    b.expect("R5_INVOICE_CASH_GAP", "invoice", inv.invoice_id, "High", inv.total, "EUR",
-             "marked paid, no settlement at the bank")
+    b.expect(
+        "R5_INVOICE_CASH_GAP",
+        "invoice",
+        inv.invoice_id,
+        severity="High",
+        amount=inv.total,
+        currency="EUR",
+        note="marked paid, no settlement at the bank",
+    )
 
     inv = paid_invoice("D-1055", "Coral Events Inc", "USD", "2000.00", "2026-11-02")
-    b.settle(inv, amount=D("1800.00"), when=d("2026-11-20"))
-    b.expect("R5_INVOICE_CASH_GAP", "invoice", inv.invoice_id, "Medium", D("200.00"), "USD",
-             "marked paid, only 1,800 of 2,000 received")
+    b.settle(inv, amount=Decimal("1800.00"), when=d("2026-11-20"))
+    b.expect(
+        "R5_INVOICE_CASH_GAP",
+        "invoice",
+        inv.invoice_id,
+        severity="Medium",
+        amount=Decimal("200.00"),
+        currency="USD",
+        note="marked paid, only 1,800 of 2,000 received",
+    )
 
     inv = paid_invoice("D-1056", "Dahlia Fashion Ltd", "GBP", "1100.00", "2026-10-09")
     b.settle(inv, when=d("2026-11-06"))
     b.settlements[-1].status = "reversed"
     b.settlements[-1].payment_method = "card"
-    b.expect("R5_INVOICE_CASH_GAP", "invoice", inv.invoice_id, "High", inv.total, "GBP",
-             "card payment reversed (chargeback), invoice still paid")
+    b.expect(
+        "R5_INVOICE_CASH_GAP",
+        "invoice",
+        inv.invoice_id,
+        severity="High",
+        amount=inv.total,
+        currency="GBP",
+        note="card payment reversed (chargeback), invoice still paid",
+    )
 
     # decoy: two partial settlements adding up exactly
     inv = paid_invoice("D-1057", "Elm Accounting SA", "EUR", "1000.00", "2026-11-03")
-    b.settle(inv, amount=D("700.00"), when=d("2026-11-10"), method="bank_transfer")
-    b.settle(inv, amount=inv.total - D("700.00"), when=d("2026-11-14"), method="bank_transfer")
+    b.settle(inv, amount=Decimal("700.00"), when=d("2026-11-10"), method="bank_transfer")
+    b.settle(inv, amount=inv.total - Decimal("700.00"), when=d("2026-11-14"), method="bank_transfer")
 
     inv = paid_invoice("D-1058", "Fern Logistics Inc", "USD", "1250.00", "2026-11-12")
     b.settle(inv, when=d("2026-11-29"), status="pending")
-    b.expect("R5_INVOICE_CASH_GAP", "invoice", inv.invoice_id, "Low", inv.total, "USD",
-             "marked paid, ACH debit still pending")
+    b.expect(
+        "R5_INVOICE_CASH_GAP",
+        "invoice",
+        inv.invoice_id,
+        severity="Low",
+        amount=inv.total,
+        currency="USD",
+        note="marked paid, ACH debit still pending",
+    )
 
-    # ---- 7. Edge: invoice currency differs from contract currency (R2) --------------------
-    deal = Deal("D-1059", "Garnet Mining Inc", d("2026-11-03"), "enterprise", "monthly", "USD",
-                D("3200.00"), payment_terms_days=30)
+
+def _r2_currency_edge(b: Book) -> None:
+    """Edge: invoice currency differs from contract currency (R2)."""
+    deal = Deal(
+        "D-1059",
+        "Garnet Mining Inc",
+        d("2026-11-03"),
+        "enterprise",
+        "monthly",
+        "USD",
+        Decimal("3200.00"),
+        payment_terms_days=30,
+    )
     b.deals.append(deal)
-    inv = Invoice(b.next_inv(), deal, deal.close_date, d("2026-11-04"), D("3200.00"), "open", 0,
-                  currency="EUR")
+    inv = Invoice(b.next_inv(), deal, deal.close_date, d("2026-11-04"), Decimal("3200.00"), "open", 0, currency="EUR")
     b.invoices.append(inv)
-    b.expect("R2_CONTRACT_INVOICE_MISMATCH", "invoice", inv.invoice_id, "High", D("3200.00"), "USD",
-             "invoiced in EUR on a USD contract")
+    b.expect(
+        "R2_CONTRACT_INVOICE_MISMATCH",
+        "invoice",
+        inv.invoice_id,
+        severity="High",
+        amount=Decimal("3200.00"),
+        currency="USD",
+        note="invoiced in EUR on a USD contract",
+    )
 
-    # ---- 8. R7 Unapplied cash ------------------------------------------------------------
+
+def _r7_unapplied_cash(b: Book) -> None:
+    """R7 Unapplied cash."""
     for cur, amount, when in [("EUR", "1476.00", "2026-11-23"), ("USD", "85.00", "2026-11-26")]:
-        stl = Settlement(b.next_stl(), "", d(when), D(amount), cur, "bank_transfer")
+        stl = Settlement(b.next_stl(), "", d(when), Decimal(amount), cur, "bank_transfer")
         b.settlements.append(stl)
-        b.expect("R7_UNAPPLIED_CASH", "settlement", stl.settlement_id, band(to_eur(D(amount), cur)), D(amount),
-                 cur, "cash received with no invoice reference")
+        b.expect(
+            "R7_UNAPPLIED_CASH",
+            "settlement",
+            stl.settlement_id,
+            severity=band(to_eur(Decimal(amount), cur)),
+            amount=Decimal(amount),
+            currency=cur,
+            note="cash received with no invoice reference",
+        )
     # decoy: unapplied but still pending, not cash yet
-    b.settlements.append(Settlement(b.next_stl(), "", d("2026-11-29"), D("300.00"), "GBP", "bank_transfer",
-                                    status="pending"))
-    b.decoys_extra["STL-%05d" % b._stl] = "unapplied movement still pending: not cash yet"
+    b.settlements.append(
+        Settlement(b.next_stl(), "", d("2026-11-29"), Decimal("300.00"), "GBP", "bank_transfer", status="pending")
+    )
+    b.decoys_extra[f"STL-{b._stl:05d}"] = "unapplied movement still pending: not cash yet"
 
-    # ---- 9. R6 FX rate discrepancy (invoice paid in another currency) --------------------
-    def cross_paid(did, name, cur, cycle, mrr, cd, terms, pay_day, deviation):
-        deal = Deal(did, name, d(cd), "growth", cycle, cur, D(mrr), payment_terms_days=terms, owner="S. Okafor")
+
+def _r6_fx_discrepancy(b: Book) -> None:
+    """R6 FX rate discrepancy (invoice paid in another currency)."""
+
+    def cross_paid(
+        *, did: str, name: str, cur: str, cycle: str, mrr: str, cd: str, terms: int, pay_day: str, deviation: Decimal
+    ) -> tuple[Invoice, Settlement, Decimal]:
+        deal = Deal(did, name, d(cd), "growth", cycle, cur, Decimal(mrr), payment_terms_days=terms, owner="S. Okafor")
         b.deals.append(deal)
-        inv = Invoice(b.next_inv(), deal, deal.close_date, deal.close_date + timedelta(days=1),
-                      deal.expected_amount, "paid", 1)
+        inv = Invoice(
+            b.next_inv(), deal, deal.close_date, deal.close_date + timedelta(days=1), deal.expected_amount, "paid", 1
+        )
         b.invoices.append(inv)
         when = d(pay_day)
         ref = fx_rate("EUR", when) / fx_rate(cur, when)  # EUR per 1 unit of invoice currency
         settled = money(inv.total * ref * (1 + deviation))
-        stl = Settlement(b.next_stl(), inv.invoice_id, when, settled, "EUR", "bank_transfer",
-                         instructed_currency=cur, instructed_amount=inv.total)
+        stl = Settlement(
+            b.next_stl(),
+            inv.invoice_id,
+            when,
+            settled,
+            "EUR",
+            "bank_transfer",
+            instructed_currency=cur,
+            instructed_amount=inv.total,
+        )
         b.settlements.append(stl)
         return inv, stl, ref
 
-    inv, stl, ref = cross_paid("D-1060", "Halo Analytics Inc", "USD", "monthly", "2400.00", "2026-11-03", 15,
-                               "2026-11-17", D("-0.030"))
+    inv, stl, ref = cross_paid(
+        did="D-1060",
+        name="Halo Analytics Inc",
+        cur="USD",
+        cycle="monthly",
+        mrr="2400.00",
+        cd="2026-11-03",
+        terms=15,
+        pay_day="2026-11-17",
+        deviation=Decimal("-0.030"),
+    )
     amt = abs(inv.total - stl.settled_amount / ref)
-    b.expect("R6_FX_RATE_DISCREPANCY", "settlement", stl.settlement_id, band(to_eur(money(amt), "USD")), amt,
-             "USD", "USD invoice paid in EUR at 3.0% below the reference rate")
-    inv, stl, ref = cross_paid("D-1061", "Iris Hospitality Ltd", "GBP", "annual", "1500.00", "2026-10-07", 30,
-                               "2026-11-05", D("-0.025"))
+    b.expect(
+        "R6_FX_RATE_DISCREPANCY",
+        "settlement",
+        stl.settlement_id,
+        severity=band(to_eur(money(amt), "USD")),
+        amount=amt,
+        currency="USD",
+        note="USD invoice paid in EUR at 3.0% below the reference rate",
+    )
+    inv, stl, ref = cross_paid(
+        did="D-1061",
+        name="Iris Hospitality Ltd",
+        cur="GBP",
+        cycle="annual",
+        mrr="1500.00",
+        cd="2026-10-07",
+        terms=30,
+        pay_day="2026-11-05",
+        deviation=Decimal("-0.025"),
+    )
     amt = abs(inv.total - stl.settled_amount / ref)
-    b.expect("R6_FX_RATE_DISCREPANCY", "settlement", stl.settlement_id, band(to_eur(money(amt), "GBP")), amt,
-             "GBP", "GBP annual invoice paid in EUR at 2.5% below the reference rate")
-    cross_paid("D-1062", "Jasper Coffee Inc", "USD", "monthly", "1500.00", "2026-11-02", 15, "2026-11-16",
-               D("-0.004"))  # decoy: inside tolerance, and fully covered for R5
+    b.expect(
+        "R6_FX_RATE_DISCREPANCY",
+        "settlement",
+        stl.settlement_id,
+        severity=band(to_eur(money(amt), "GBP")),
+        amount=amt,
+        currency="GBP",
+        note="GBP annual invoice paid in EUR at 2.5% below the reference rate",
+    )
+    cross_paid(
+        did="D-1062",
+        name="Jasper Coffee Inc",
+        cur="USD",
+        cycle="monthly",
+        mrr="1500.00",
+        cd="2026-11-02",
+        terms=15,
+        pay_day="2026-11-16",
+        deviation=Decimal("-0.004"),
+    )  # decoy: inside tolerance, and fully covered for R5
 
-    # ---- 10. R8 Duplicate invoices ---------------------------------------------------------
-    for did, name, mrr, cd in [("D-1063", "Kite Robotics GmbH", "960.00", "2026-11-09"),
-                               ("D-1064", "Lotus Yoga SAS", "320.00", "2026-11-14")]:
-        deal = Deal(did, name, d(cd), "growth", "monthly", "EUR", D(mrr), owner="M. Laurent")
+
+def _r8_duplicate_invoices(b: Book) -> None:
+    """R8 Duplicate invoices."""
+    for did, name, mrr, cd in [
+        ("D-1063", "Kite Robotics GmbH", "960.00", "2026-11-09"),
+        ("D-1064", "Lotus Yoga SAS", "320.00", "2026-11-14"),
+    ]:
+        deal = Deal(did, name, d(cd), "growth", "monthly", "EUR", Decimal(mrr), owner="M. Laurent")
         b.deals.append(deal)
-        first = Invoice(b.next_inv(), deal, deal.close_date, deal.close_date + timedelta(days=1),
-                        deal.expected_amount, "open", 0)
-        dup = Invoice(b.next_inv(), deal, deal.close_date, deal.close_date + timedelta(days=3),
-                      deal.expected_amount, "open", 0)
+        first = Invoice(
+            b.next_inv(), deal, deal.close_date, deal.close_date + timedelta(days=1), deal.expected_amount, "open", 0
+        )
+        dup = Invoice(
+            b.next_inv(), deal, deal.close_date, deal.close_date + timedelta(days=3), deal.expected_amount, "open", 0
+        )
         b.invoices += [first, dup]
-        b.expect("R8_DUPLICATE_INVOICE", "invoice", dup.invoice_id, band(to_eur(dup.total, "EUR")), dup.total,
-                 "EUR", "second invoice for the same period and amount, issued 2 days later")
+        b.expect(
+            "R8_DUPLICATE_INVOICE",
+            "invoice",
+            dup.invoice_id,
+            severity=band(to_eur(dup.total, "EUR")),
+            amount=dup.total,
+            currency="EUR",
+            note="second invoice for the same period and amount, issued 2 days later",
+        )
+
+
+# Scenario order matters: invoice and settlement ids are assigned in creation order.
+SCENARIOS = (
+    _clean_deals,
+    _r1_unbilled_won,
+    _r2_contract_mismatch,
+    _r3_unauthorized_discount,
+    _r4_failed_payments,
+    _r5_cash_gaps,
+    _r2_currency_edge,
+    _r7_unapplied_cash,
+    _r6_fx_discrepancy,
+    _r8_duplicate_invoices,
+)
+
+
+def build() -> Book:
+    b = Book()
+    for scenario in SCENARIOS:
+        scenario(b)
     return b
 
 
@@ -446,48 +839,171 @@ def write(book: Book, out: Path) -> None:
             w.writerow(header)
             w.writerows(rows)
 
-    dump("crm_deals.csv",
-         ["deal_id", "account_name", "stage", "close_date", "plan_tier", "billing_cycle", "currency",
-          "contracted_mrr", "discount_pct", "payment_terms_days", "approval_status", "owner"],
-         [[x.deal_id, x.account_name, x.stage, x.close_date, x.plan_tier, x.billing_cycle, x.currency,
-           money(x.contracted_mrr), money(x.discount_pct), x.payment_terms_days, x.approval_status, x.owner]
-          for x in sorted(book.deals, key=lambda x: x.deal_id)])
-    dump("billing_invoices.csv",
-         ["invoice_id", "deal_id", "account_name", "billing_period_start", "issue_date", "due_date",
-          "currency", "billed_amount", "tax_amount", "status", "attempt_count", "last_failure_reason"],
-         [[i.invoice_id, i.deal.deal_id, i.account_name, i.period_start, i.issue_date, i.due_date,
-           i.currency, money(i.billed_amount), i.tax_amount, i.status, i.attempt_count,
-           i.last_failure_reason] for i in book.invoices])
-    dump("bank_settlements.csv",
-         ["settlement_id", "invoice_id", "settlement_date", "settled_amount", "currency",
-          "payment_method", "status", "instructed_currency", "instructed_amount"],
-         [[s.settlement_id, s.invoice_id, s.settlement_date, money(s.settled_amount), s.currency,
-           s.payment_method, s.status, s.instructed_currency,
-           "" if s.instructed_amount is None else money(s.instructed_amount)] for s in book.settlements])
+    dump(
+        "crm_deals.csv",
+        [
+            "deal_id",
+            "account_name",
+            "stage",
+            "close_date",
+            "plan_tier",
+            "billing_cycle",
+            "currency",
+            "contracted_mrr",
+            "discount_pct",
+            "payment_terms_days",
+            "approval_status",
+            "owner",
+        ],
+        [
+            [
+                x.deal_id,
+                x.account_name,
+                x.stage,
+                x.close_date,
+                x.plan_tier,
+                x.billing_cycle,
+                x.currency,
+                money(x.contracted_mrr),
+                money(x.discount_pct),
+                x.payment_terms_days,
+                x.approval_status,
+                x.owner,
+            ]
+            for x in sorted(book.deals, key=lambda x: x.deal_id)
+        ],
+    )
+    dump(
+        "billing_invoices.csv",
+        [
+            "invoice_id",
+            "deal_id",
+            "account_name",
+            "billing_period_start",
+            "issue_date",
+            "due_date",
+            "currency",
+            "billed_amount",
+            "tax_amount",
+            "status",
+            "attempt_count",
+            "last_failure_reason",
+        ],
+        [
+            [
+                i.invoice_id,
+                i.deal.deal_id,
+                i.account_name,
+                i.period_start,
+                i.issue_date,
+                i.due_date,
+                i.currency,
+                money(i.billed_amount),
+                i.tax_amount,
+                i.status,
+                i.attempt_count,
+                i.last_failure_reason,
+            ]
+            for i in book.invoices
+        ],
+    )
+    dump(
+        "bank_settlements.csv",
+        [
+            "settlement_id",
+            "invoice_id",
+            "settlement_date",
+            "settled_amount",
+            "currency",
+            "payment_method",
+            "status",
+            "instructed_currency",
+            "instructed_amount",
+        ],
+        [
+            [
+                s.settlement_id,
+                s.invoice_id,
+                s.settlement_date,
+                money(s.settled_amount),
+                s.currency,
+                s.payment_method,
+                s.status,
+                s.instructed_currency,
+                "" if s.instructed_amount is None else money(s.instructed_amount),
+            ]
+            for s in book.settlements
+        ],
+    )
     rates, day = [], FX_START
     while day <= AS_OF:
         for ccy, source in (("USD", "SYNTHETIC_REF"), ("GBP", "SYNTHETIC_REF")):
             rates.append([day, "EUR", ccy, f"{fx_rate(ccy, day):.6f}", source])
         day += timedelta(days=1)
     dump("fx_rates.csv", ["rate_date", "base_currency", "quote_currency", "fx_rate", "source"], rates)
-    dump("revops_policy.csv",
-         ["policy_key", "value", "unit", "owner", "description"],
-         [["max_discount_pct_without_approval", "15", "percent", "VP Sales",
-           "Highest discount a deal may carry without an approved exception"],
-          ["max_days_close_to_invoice", "3", "days", "Billing Lead",
-           "Maximum days between close_date and the first invoice"],
-          ["dunning_critical_attempts", "2", "attempts", "Billing Lead",
-           "Failed collection attempts from which a dunning ticket becomes critical"],
-          ["dunning_critical_days_past_due", "7", "days", "Billing Lead",
-           "Days past due from which a dunning ticket becomes critical"],
-          ["amount_tolerance", "0.01", "currency_amount", "Finance Controller",
-           "Absolute difference tolerated when comparing two amounts in the same currency"],
-          ["fx_tolerance_pct", "1.00", "percent", "Treasury",
-           "Deviation tolerated between an implicit conversion rate and the reference rate"]])
-    dump("expected_findings.csv",
-         ["rule_id", "entity_type", "entity_id", "expected_severity", "owner", "amount_at_risk", "currency",
-          "amount_at_risk_reporting_eur", "scenario"],
-         [list(r.values()) for r in sorted(book.expected, key=lambda r: (r["rule_id"], r["entity_id"]))])
+    dump(
+        "revops_policy.csv",
+        ["policy_key", "value", "unit", "owner", "description"],
+        [
+            [
+                "max_discount_pct_without_approval",
+                "15",
+                "percent",
+                "VP Sales",
+                "Highest discount a deal may carry without an approved exception",
+            ],
+            [
+                "max_days_close_to_invoice",
+                "3",
+                "days",
+                "Billing Lead",
+                "Maximum days between close_date and the first invoice",
+            ],
+            [
+                "dunning_critical_attempts",
+                "2",
+                "attempts",
+                "Billing Lead",
+                "Failed collection attempts from which a dunning ticket becomes critical",
+            ],
+            [
+                "dunning_critical_days_past_due",
+                "7",
+                "days",
+                "Billing Lead",
+                "Days past due from which a dunning ticket becomes critical",
+            ],
+            [
+                "amount_tolerance",
+                "0.01",
+                "currency_amount",
+                "Finance Controller",
+                "Absolute difference tolerated when comparing two amounts in the same currency",
+            ],
+            [
+                "fx_tolerance_pct",
+                "1.00",
+                "percent",
+                "Treasury",
+                "Deviation tolerated between an implicit conversion rate and the reference rate",
+            ],
+        ],
+    )
+    dump(
+        "expected_findings.csv",
+        [
+            "rule_id",
+            "entity_type",
+            "entity_id",
+            "expected_severity",
+            "owner",
+            "amount_at_risk",
+            "currency",
+            "amount_at_risk_reporting_eur",
+            "scenario",
+        ],
+        [list(r.values()) for r in sorted(book.expected, key=lambda r: (r["rule_id"], r["entity_id"]))],
+    )
 
     manifest = {
         "dataset": "sample_data",
@@ -502,8 +1018,7 @@ def write(book: Book, out: Path) -> None:
             "expected_findings": len(book.expected),
         },
         "expected_findings_by_rule": {
-            r: sum(1 for e in book.expected if e["rule_id"] == r)
-            for r in sorted({e["rule_id"] for e in book.expected})
+            r: sum(1 for e in book.expected if e["rule_id"] == r) for r in sorted({e["rule_id"] for e in book.expected})
         },
         "decoys": {
             "D-1034": "closed 2 days ago, no invoice yet: within the 3-day limit",

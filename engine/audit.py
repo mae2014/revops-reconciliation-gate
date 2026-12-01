@@ -7,7 +7,7 @@ import csv
 import hashlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 from .schema import CONTRACTS_DIR, FILE_ORDER, FORMULA_PREFIXES, load_contract
 
@@ -62,11 +62,13 @@ def seal(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 def verify(text: str) -> bool:
-    doc = json.loads(text, parse_constant=_reject_constant)
-    return doc["audit_trail"]["report_body_sha256"] == _body_hash(doc)
+    """True when the report body matches its sealed SHA-256 (no field changed since sealing)."""
+    doc: dict[str, Any] = json.loads(text, parse_constant=_reject_constant)
+    sealed: str = doc["audit_trail"]["report_body_sha256"]
+    return sealed == _body_hash(doc)
 
 
-def _reject_constant(token: str):
+def _reject_constant(token: str) -> NoReturn:
     raise ValueError(f"non-standard JSON constant {token!r}")
 
 
@@ -103,9 +105,20 @@ def redact(doc: dict[str, Any], salt: bytes) -> dict[str, Any]:
 
 
 # ---- safe CSV export ----------------------------------------------------------------------------
-EXPORT_COLUMNS = ("severity", "rule_id", "owner", "entity_type", "entity_id", "deal_id", "account_name",
-                  "account_executive", "amount_at_risk", "currency", "amount_at_risk_reporting_eur",
-                  "recommended_action")
+EXPORT_COLUMNS = (
+    "severity",
+    "rule_id",
+    "owner",
+    "entity_type",
+    "entity_id",
+    "deal_id",
+    "account_name",
+    "account_executive",
+    "amount_at_risk",
+    "currency",
+    "amount_at_risk_reporting_eur",
+    "recommended_action",
+)
 TEXT_COLUMNS = {"owner", "entity_id", "deal_id", "account_name", "account_executive", "recommended_action"}
 
 

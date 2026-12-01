@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from .schema import Dataset
+from .schema import Dataset, Row
 
 REPORTING_CURRENCY = "EUR"
 ONE = Decimal(1)
@@ -19,7 +19,7 @@ class Fx:
         """Units of `ccy` for 1 EUR on `on`. Coverage was enforced by validation (FX-R1/R2)."""
         return ONE if ccy == REPORTING_CURRENCY else self._rows[(on, ccy)]["fx_rate"]
 
-    def row(self, ccy: str, on: date) -> dict | None:
+    def row(self, ccy: str, on: date) -> Row | None:
         return None if ccy == REPORTING_CURRENCY else self._rows[(on, ccy)]
 
     def cross(self, credited: str, instructed: str, on: date) -> Decimal:

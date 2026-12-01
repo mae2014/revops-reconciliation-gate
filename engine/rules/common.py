@@ -9,7 +9,7 @@ from typing import Any
 
 from ..fx import Fx
 from ..policy import Policy
-from ..schema import Dataset
+from ..schema import Dataset, Row
 
 CENT = Decimal("0.01")
 SEVERITY_ORDER = {"High": 0, "Medium": 1, "Low": 2}
@@ -20,12 +20,12 @@ def money(x: Decimal) -> Decimal:
     return x.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
-def expected_amount(deal: dict) -> Decimal:
+def expected_amount(deal: Row) -> Decimal:
     """Expected net invoice amount for one billing period of a deal (contract semantics)."""
     return money(deal["contracted_mrr"] * (12 if deal["billing_cycle"] == "annual" else 1))
 
 
-def source(file: str, key: str, row: dict) -> dict[str, Any]:
+def source(file: str, key: str, row: Row) -> dict[str, Any]:
     return {"file": file, "key": key, "line": row["_line"]}
 
 
@@ -51,7 +51,7 @@ class Finding:
     owner: str
     entity_type: str
     entity_id: str
-    deal: dict | None
+    deal: Row | None
     severity: str
     amount_at_risk: Decimal
     currency: str
@@ -61,7 +61,7 @@ class Finding:
     extra: dict[str, Any] = field(default_factory=dict)
     amount_eur: Decimal = Decimal(0)  # set by the report, from the as_of closing rate
 
-    def sort_key(self) -> tuple:
+    def sort_key(self) -> tuple[int, Decimal, str, str]:
         return (SEVERITY_ORDER[self.severity], -self.amount_eur, self.rule_id, self.entity_id)
 
     def to_dict(self) -> dict[str, Any]:
