@@ -12,17 +12,29 @@ OWNER = "Billing Lead"
 RULE_ID = "R8_DUPLICATE_INVOICE"
 
 
-def evaluate(ctx: Context) -> list[Finding]:
-    deals = ctx.ds.deals_by_id
+def duplicate_groups(invoices: list[Row]) -> list[tuple[Row, list[Row]]]:
+    """(original, copies) for every deal, period and amount billed more than once (non-void only)."""
     groups: dict[tuple[str, date, Decimal], list[Row]] = {}
-    for inv in ctx.ds.invoices.rows:
+    for inv in invoices:
         if inv["status"] != "void":
             groups.setdefault((inv["deal_id"], inv["billing_period_start"], inv["billed_amount"]), []).append(inv)
     out = []
     for copies in groups.values():
-        if len(copies) < 2:
-            continue
-        first, *dups = sorted(copies, key=lambda i: (i["issue_date"], i["invoice_id"]))
+        if len(copies) >= 2:
+            first, *dups = sorted(copies, key=lambda i: (i["issue_date"], i["invoice_id"]))
+            out.append((first, dups))
+    return out
+
+
+def duplicate_copy_ids(invoices: list[Row]) -> set[str]:
+    """Invoice ids flagged by R8 as copies: R2 leaves them out so one problem is counted once."""
+    return {dup["invoice_id"] for _, dups in duplicate_groups(invoices) for dup in dups}
+
+
+def evaluate(ctx: Context) -> list[Finding]:
+    deals = ctx.ds.deals_by_id
+    out = []
+    for first, dups in duplicate_groups(ctx.ds.invoices.rows):
         for dup in dups:
             total = dup["billed_amount"] + dup["tax_amount"]
             out.append(

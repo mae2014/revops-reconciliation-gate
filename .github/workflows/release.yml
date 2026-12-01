@@ -8,7 +8,24 @@ permissions:
   contents: read
 
 jobs:
+  # Third-party development tools run here, in a job that can only read the repository.
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --disable-pip-version-check -r requirements-dev.txt
+      - name: Every gate must pass before anything is published
+        run: make verify PYTHON=python
+
+  # The privileged job installs nothing: the engine needs only the standard library.
   release:
+    needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -22,9 +39,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: python -m pip install --disable-pip-version-check -r requirements-dev.txt
-      - name: Every gate must pass before anything is published
-        run: make verify PYTHON=python
       - name: Build source archive, demo report and checksums
         env:
           TAG: ${{ github.ref_name }}

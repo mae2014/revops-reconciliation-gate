@@ -41,6 +41,7 @@ the input or the command.
 | `RRG-E001` | Invalid argument. Run `python -m engine.cli --help` and correct the command. |
 | `RRG-E002` | Salt missing or too short. Generate one with `openssl rand -hex 32`, store it outside the repository, and pass `--pii-salt-file`. Keep the same salt to get stable pseudonyms. |
 | `RRG-E011`, `RRG-E012`, `RRG-E013`, `RRG-E014`, `RRG-E015` | Path refused. Run from the project folder with relative paths: no `..`, no symbolic link, `.json` / `.csv` outputs. Never weaken `engine/paths.py` to let a path through. |
+| `RRG-E016` | Output inside the input folder, `contracts/` or `engine/`. Write to a separate folder such as `output/`. |
 | `RRG-E100` | Inputs blocked: working as designed. Open `data_checks.anomalies` in the report; fix the export at the source, then rerun. Do not edit a contract to make bad data pass. |
 | `RRG-E200` | Contract unreadable. Run `git status contracts/`, restore with `git checkout -- contracts/`, and compare SHA-256 with `audit_trail.contracts` of a known good report. An unexplained change is a security incident (section 5). |
 | `RRG-E300` | File not readable or writable. Check free space and permissions of the output folder. |

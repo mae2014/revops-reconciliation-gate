@@ -19,6 +19,9 @@ class Fx:
         """Units of `ccy` for 1 EUR on `on`. Coverage was enforced by validation (FX-R1/R2)."""
         return ONE if ccy == REPORTING_CURRENCY else self._rows[(on, ccy)]["fx_rate"]
 
+    def has(self, ccy: str, on: date) -> bool:
+        return ccy == REPORTING_CURRENCY or (on, ccy) in self._rows
+
     def row(self, ccy: str, on: date) -> Row | None:
         return None if ccy == REPORTING_CURRENCY else self._rows[(on, ccy)]
 

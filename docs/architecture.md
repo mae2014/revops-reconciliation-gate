@@ -55,25 +55,25 @@ flowchart LR
 
 ## 3. The 13 dimensions
 
-The project's working rule: every build session covers these 13 dimensions, at current good practice,
-and says at which stage each one is handled. A dimension that does not apply to a local tool with a
-static demo is marked as such, with the reason and the point at which it would start to apply.
+Thirteen dimensions cover what it takes to run software well, from the screen to recovery. Each
+row states the decision taken for v1, where to check it, and its status. A dimension that does not
+apply to a local tool with a static demo says so, with the reason and when it would start to apply.
 
-| # | Dimension | Decision for v1 | Evidence | Stage |
+| # | Dimension | Decision for v1 | Evidence | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Front-end | Static viewer: no framework, no build step, no external request. Values are rendered with `textContent` only. The report stays in memory with a *Clear session* button. EN/FR, five views, mobile layout | `ui/`, `tests/test_ui.py` | Step 4 (security), redesign later |
-| 2 | API and back-end logic | No network API. The engine is a command-line program with a stable contract: arguments, exit codes `0`–`3`, `RRG-E…` codes and a versioned JSON report | `engine/cli.py`, `docs/error-codes.md` | Steps 3 and 5 |
-| 3 | Database and storage | None. Inputs are read-only CSV, the output is a file and Git is the system of record. Data contracts play the role of a schema | `contracts/`, ADR-003 | Step 2 |
-| 4 | Authentication and permissions | No accounts in v1 (ADR-005). On the code side: least-privilege GitHub app limited to this repository, read-only workflow tokens, one job allowed to write issues, two-factor authentication on the accounts | `test_workflows.py`, threat model §4 | Step 4; 2FA to confirm |
-| 5 | Hosting and deployment | Static files on Vercel with the root directory `ui/`, headers declared in `ui/vercel.json` and tested locally with the same parser | `ui/vercel.json`, `ops/headers.py` | Step 8 |
+| 1 | Front-end | Static viewer: no framework, no build step, no external request. Values are rendered with `textContent` only. The report stays in memory with a *Clear session* button. EN/FR, five views, mobile layout | `ui/`, `tests/test_ui.py` | In place |
+| 2 | API and back-end logic | No network API. The engine is a command-line program with a stable contract: arguments, exit codes `0`–`3`, `RRG-E…` codes and a versioned JSON report | `engine/cli.py`, `docs/error-codes.md` | In place |
+| 3 | Database and storage | None. Inputs are read-only CSV, the output is a file and Git is the system of record. Data contracts play the role of a schema | `contracts/`, ADR-003 | In place |
+| 4 | Authentication and permissions | No accounts in v1 (ADR-005). On the code side: least-privilege GitHub app limited to this repository, read-only workflow tokens, one job allowed to write issues, two-factor authentication on the author's accounts | `test_workflows.py`, threat model §4 | In place |
+| 5 | Hosting and deployment | Static files on Vercel with the root directory `ui/`, headers declared in `ui/vercel.json` and tested locally with the same parser | `ui/vercel.json`, `ops/headers.py` | At first deployment |
 | 6 | Cloud and compute | No server and no function: the CDN serves files and the reviewer's machine runs the engine. Nothing to size or to bill | ADR-005 | Not applicable in v1 |
-| 7 | CI/CD and version control | Pull requests only. CI runs lint, `mypy --strict`, tests on Python 3.11–3.13, 95 % branch coverage, cross-version determinism, CodeQL and Scorecard. Actions are pinned by SHA, and releases carry an SBOM and provenance | `.github/workflows/`, `tests/test_workflows.py` | Step 4; branch protection at step 8 |
-| 8 | Security and RLS | STRIDE threat model with 24 threats, each tied to a test. Fail-closed validation, path confinement, formula-injection defence, strict CSP, sealed reports and pseudonymization. Row-level security does not apply: there is no shared database and no tenant | `docs/threat-model.md` | Steps 2–5 |
-| 9 | Rate limiting | Nothing to limit: there is no endpoint, and the CDN absorbs traffic to static files. The engine bounds its own inputs (50 MB, 250,000 rows) and the integrity check bounds its reads (5 MB, 15 s) | `schema.py`, `ops/integrity.py` | Applies to a future API |
-| 10 | Caching and CDN | `no-cache` on HTML, JSON and checksum files, so a report is never stale. One hour with revalidation on JS, CSS and SVG. HSTS for two years | `tests/test_security_headers.py` | Step 4 |
+| 7 | CI/CD and version control | Pull requests only. CI runs lint, `mypy --strict`, tests on Python 3.11–3.13, 95 % branch coverage, byte-identical reports across Python versions and on Windows and macOS, CodeQL and Scorecard. Actions are pinned by SHA, and releases carry an SBOM and provenance | `.github/workflows/`, `tests/test_workflows.py` | In place; branch protection once public |
+| 8 | Security and RLS | STRIDE threat model with 24 threats, each tied to a test. Fail-closed validation, path confinement, formula-injection defence, strict CSP, sealed reports and pseudonymization. Row-level security does not apply: there is no shared database and no tenant | `docs/threat-model.md` | In place |
+| 9 | Rate limiting | Nothing to limit: there is no endpoint, and the CDN absorbs traffic to static files. The engine bounds its own inputs (50 MB, 250,000 rows) and the integrity check bounds its reads (5 MB, 15 s) | `schema.py`, `ops/integrity.py` | Not applicable in v1 |
+| 10 | Caching and CDN | `no-cache` on HTML, JSON and checksum files, so a report is never stale. One hour with revalidation on JS, CSS and SVG. HSTS for two years | `tests/test_security_headers.py` | In place |
 | 11 | Load balancing and scaling | Handled by the CDN for the demo. The engine is single-process and linear in rows: the 64-deal sample runs in milliseconds, and the input limits cap the worst case | `make determinism` | Not applicable in v1 |
-| 12 | Error tracking and logs | 17 stable error codes, each with a runbook response. JSON logs use an allow-list of fields with no input value, salt or absolute path | `engine/events.py`, `tests/test_operations.py` | Step 5 |
-| 13 | Availability and recovery | Git is the only source of truth: RPO zero, and every demo file can be regenerated byte for byte. The daily integrity check opens an issue on failure. The target RTO of 15 minutes is to be measured by the rollback drill | `docs/runbook.md`, `.github/workflows/integrity.yml` | Step 5; drill at step 8 |
+| 12 | Error tracking and logs | 18 stable error codes, each with a runbook response. JSON logs use an allow-list of fields with no input value, salt or absolute path | `engine/events.py`, `tests/test_operations.py` | In place |
+| 13 | Availability and recovery | Git is the only source of truth: RPO zero, and every demo file can be regenerated byte for byte. The daily integrity check opens an issue on failure. The target RTO of 15 minutes is to be measured by the rollback drill | `docs/runbook.md`, `.github/workflows/integrity.yml` | In place; rollback drill at first deployment |
 
 ## 4. Decision records
 
@@ -112,11 +112,14 @@ Each record states the decision, why it was taken, and what it costs.
 ### ADR-004: Determinism and sealing instead of timestamps and signatures
 
 - **Status:** accepted.
-- **Decision:** the report has no timestamp and no randomness, and output is sorted. The engine records
-  the SHA-256 of every input, contract and source file, seals the report body, and writes a `.sha256` file.
+- **Decision:** the report has no timestamp and no randomness, output is sorted, and line endings are
+  pinned to LF on every platform. The engine records the SHA-256 of every input, contract and source
+  file, seals the report body, and writes a `.sha256` file.
 - **Why:** anyone can rerun the engine and get the same bytes, which proves the result without trusting
   the author.
-- **Cost:** the seal proves integrity, not identity. Signing release artifacts is planned. Signing
+- **Cost:** the seal is an unkeyed hash. It catches accidental corruption, but anyone who edits a report
+  can recompute it, so it proves neither integrity against a deliberate edit nor identity. The proof is
+  the rerun. Signing release artifacts is planned. Signing
   each report is out of scope for v1.
 
 ### ADR-005: A static demo with no back end

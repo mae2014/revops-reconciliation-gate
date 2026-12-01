@@ -75,6 +75,14 @@ _CODES = (
         "Use the expected extension.",
     ),
     ErrorCode(
+        "RRG-E016",
+        EXIT_USAGE,
+        "Output would overwrite inputs",
+        "--out, its .sha256 file or --export-csv points inside the --data folder, contracts/ or engine/. "
+        "Writing there could replace an input file or the engine's own configuration.",
+        "Write reports to a separate folder, for example output/.",
+    ),
+    ErrorCode(
         "RRG-E100",
         EXIT_BLOCKED,
         "Inputs blocked by validation",

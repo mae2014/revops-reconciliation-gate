@@ -21,6 +21,12 @@ LEAKAGE_RULES = {
     "R5_INVOICE_CASH_GAP",
     "R6_FX_RATE_DISCREPANCY",
 }
+AT_RISK_GROUPS = {
+    "revenue_leakage_at_risk": LEAKAGE_RULES,
+    "collections_at_risk": {"R4_FAILED_PAYMENT_DUNNING"},
+    "unapplied_cash_amount": {"R7_UNAPPLIED_CASH"},
+    "billing_integrity_at_risk": {"R8_DUPLICATE_INVOICE"},
+}
 ZERO = Decimal(0)
 AMOUNT_KEYS = (
     "contracted_arr",
@@ -111,12 +117,18 @@ def compute(ctx: Context, findings: list[Finding]) -> dict[str, Any]:
     total: dict[str, Decimal | int] = {}
     for c in CURRENCIES:
         for k, v in raw[c].items():
-            add = ctx.fx.to_eur(v, c, as_of) if isinstance(v, Decimal) else v
+            # A currency the data never uses may have no rate (validation requires rates only for
+            # used currencies), and its amounts are all zero: nothing to convert.
+            add = ctx.fx.to_eur(v, c, as_of) if isinstance(v, Decimal) and v else v
             total[k] = total.get(k, ZERO if isinstance(v, Decimal) else 0) + add
+    # At-risk totals are the sum of the register's own EUR lines, so the register always adds up
+    # to the headline figures (converting per-currency totals would differ by rounding cents).
+    for kpi, rules in AT_RISK_GROUPS.items():
+        total[kpi] = sum((f.amount_eur for f in findings if f.rule_id in rules), ZERO)
     return {
         "reporting_currency": "EUR",
         "fx_closing_date": as_of.isoformat(),
-        "fx_closing_rates": {c: str(ctx.fx.rate(c, as_of)) for c in CURRENCIES if c != "EUR"},
+        "fx_closing_rates": {c: str(ctx.fx.rate(c, as_of)) for c in CURRENCIES if c != "EUR" and ctx.fx.has(c, as_of)},
         "by_currency": by_currency,
         "consolidated_eur": present(total),
     }
@@ -139,5 +151,6 @@ DEFINITIONS = {
     "collections_at_risk": "Sum of amount_at_risk for R4 (failed or past-due invoices).",
     "unapplied_cash_amount": "Sum of amount_at_risk for R7 (settled cash with no invoice).",
     "billing_integrity_at_risk": "Sum of amount_at_risk for R8 (duplicate invoices: customer over-billing risk).",
-    "consolidated_eur": "Each currency converted at the fx_rates closing rate on as_of_date, then summed.",
+    "consolidated_eur": "Each currency converted at the fx_rates closing rate on as_of_date, then summed. "
+    "At-risk totals are the sum of the findings' own EUR amounts, so they match the register to the cent.",
 }
