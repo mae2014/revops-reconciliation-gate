@@ -403,7 +403,8 @@ def test_integrity_workflow_runs_daily_and_on_demand() -> None:
     assert minute not in {"0", "30"}, "avoid the congested top and half of the hour"
     text = (ROOT / ".github" / "workflows" / "integrity.yml").read_text(encoding="utf-8")
     assert "python -m ops.integrity" in text
-    assert "DEMO_URL: ${{ vars.DEMO_URL }}" in text, "the URL reaches the script through env only"
+    assert "DEMO_URL: ${{ inputs.base_url || vars.DEMO_URL }}" in text, "the URL reaches the script through env only"
+    assert '--base-url "$DEMO_URL"' in text  # quoted, and validated by ops.integrity (https only)
 
 
 def test_only_the_alert_job_can_write_and_only_on_failure() -> None:
