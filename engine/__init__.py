@@ -4,4 +4,4 @@ Pure Python standard library: no network, no randomness, no float arithmetic on 
 Entry points: `engine.cli` (report) and `engine.benchmark` (scoring against labelled data).
 """
 
-__version__ = "0.1.0.dev0"
+__version__ = "1.0.0"

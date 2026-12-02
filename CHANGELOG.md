@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
+First public release.
+
 ### Fixed (second independent review, before publication)
 - **One problem, one finding.**
   - R4 and R5 skip duplicate copies (R8's) and invoices without a won deal (R2's).

@@ -234,3 +234,12 @@ def test_blind_author_spec_is_the_committed_spec_minus_later_clarifications() ->
     start = committed.index("**Clarifications.**")
     end = committed.index("**Ordering.**")
     assert committed[:start] + committed[end:] == copy.read_text(encoding="utf-8")
+
+
+def test_version_is_the_same_everywhere() -> None:
+    import engine  # noqa: PLC0415
+
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert f'version = "{engine.__version__}"' in pyproject
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert f"## [{engine.__version__}]" in changelog or engine.__version__.endswith(".dev0")
