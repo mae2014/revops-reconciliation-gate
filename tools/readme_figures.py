@@ -111,7 +111,33 @@ def finding() -> str:
     return "```json\n" + json.dumps(first, indent=2, ensure_ascii=False) + "\n```\n"
 
 
-GENERATORS = {"facts": facts, "results": results, "benchmark": benchmark, "finding": finding}
+def _pct(part: Decimal, whole: Decimal) -> str:
+    return f"{(part / whole * 100):.1f}" if whole else "0.0"
+
+
+def insights() -> str:
+    """Three readings of the demo run, computed from its findings (synthetic data: a demonstration)."""
+    run = _load("sample_run.json")
+    k = run["kpis"]["consolidated_eur"]
+    leakage = Decimal(k["revenue_leakage_at_risk"])
+    by_rule: dict[str, Decimal] = {}
+    for f in run["findings"]:
+        if f["exposure"] == "revenue_leakage":
+            by_rule[f["rule_id"]] = by_rule.get(f["rule_id"], Decimal(0)) + Decimal(f["amount_at_risk_reporting_eur"])
+    ends = by_rule.get("R1_UNBILLED_WON", Decimal(0)) + by_rule.get("R5_INVOICE_CASH_GAP", Decimal(0))
+    gap = by_rule.get("R9_BILLING_GAP", Decimal(0))
+    apart = Decimal(k["customer_liability_at_risk"]) + Decimal(k["to_verify_amount"])
+    return (
+        f"1. **{_pct(ends, leakage)} % of the revenue leakage sits at the two ends of the chain:** deals never "
+        f"invoiced (R1) and invoices marked paid without the cash (R5).\n"
+        f"2. **Billing that silently stopped adds {money(str(gap))} EUR ({_pct(gap, leakage)} %).** That is "
+        f"leakage the first version of the rules could not see: R9 was added after the independent review.\n"
+        f"3. **{money(str(apart))} EUR is kept out of the leakage figure.** Money possibly owed back to customers "
+        f"and reconciliations still to complete are reported next to it, never added to it.\n"
+    )
+
+
+GENERATORS = {"insights": insights, "facts": facts, "results": results, "benchmark": benchmark, "finding": finding}
 
 
 def render(text: str) -> str:
