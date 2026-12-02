@@ -5,8 +5,11 @@ from __future__ import annotations
 import ast
 import hashlib
 import re
+import shutil
 import subprocess
 import sys
+
+import pytest
 
 from .conftest import ROOT
 
@@ -135,7 +138,10 @@ def test_readme_figures_are_generated_from_the_data() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert tool.render(readme) == readme, "run: python tools/readme_figures.py"
     # The check really compares numbers: a single changed digit is caught.
-    tampered = readme.replace("1,262,717.59", "1,262,717.60", 1)
+    block = readme[readme.index("<!-- figures:results -->") :]
+    figure = re.search(r"\d{1,3}(?:,\d{3})+\.\d{2}", block)
+    assert figure is not None
+    tampered = readme.replace(figure.group(0), figure.group(0)[:-1] + str((int(figure.group(0)[-1]) + 1) % 10), 1)
     assert tampered != readme
     assert tool.render(tampered) != tampered
 
@@ -190,3 +196,21 @@ def test_architecture_claims_match_the_repository() -> None:
     adrs = re.findall(r"^### (ADR-\d{3}): ", text, re.M)
     assert adrs == [f"ADR-{i:03d}" for i in range(1, len(adrs) + 1)]
     assert len(re.findall(r"^- \*\*Status:\*\* accepted\.$", text, re.M)) == len(adrs)
+
+
+def test_blind_generator_is_the_scored_version() -> None:
+    """The blind generator and data are kept exactly as committed before the scored run (commit 9a6444f)."""
+    git = shutil.which("git")
+    if git is None or not (ROOT / ".git").exists():
+        pytest.skip("needs a git checkout")
+    known = subprocess.run([git, "cat-file", "-e", "9a6444f^{commit}"], cwd=ROOT, check=False)  # noqa: S603
+    if known.returncode != 0:
+        pytest.skip("shallow clone without the scored commit")
+    changed = subprocess.run(  # noqa: S603 - fixed arguments, git resolved by shutil.which
+        [git, "diff", "--name-only", "9a6444f", "--", "tools/generate_blind_test.py", "blind_test_data"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert changed == [], f"changed since the scored commit: {changed}"

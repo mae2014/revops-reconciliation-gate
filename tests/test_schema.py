@@ -10,7 +10,7 @@ import pytest
 from engine.cli import main
 from engine.schema import ContractError, _parse_cell, load_contract, load_dataset
 
-from .conftest import AS_OF, ROOT, edit_csv, make_dataset, run
+from .conftest import AS_OF, ROOT, edit_csv, make_dataset, run, sample_manifest
 
 
 def anomalies(folder):
@@ -30,10 +30,11 @@ def test_sample_data_passes(sample_copy):
     ds, errs = load_dataset(sample_copy)
     assert errs == []
     assert ds is not None
-    assert len(ds.deals.rows) == 64
-    assert len(ds.invoices.rows) == 91
-    assert len(ds.settlements.rows) == 56
-    assert len(ds.fx.rows) == 244
+    counts = sample_manifest()["counts"]
+    assert len(ds.deals.rows) == counts["deals"]
+    assert len(ds.invoices.rows) == counts["invoices"]
+    assert len(ds.settlements.rows) == counts["settlements"]
+    assert len(ds.fx.rows) == counts["fx_rates"]
 
 
 def test_anomaly_has_the_five_fields(sample_copy):
@@ -221,7 +222,8 @@ def test_ragged_row(sample_copy):
     path = sample_copy / "bank_settlements.csv"
     with path.open("a", encoding="utf-8") as f:
         f.write("STL-59999,INV-10001,2026-11-01\n")
-    one(anomalies(sample_copy), file="bank_settlements.csv", row=58, expected="9 fields, found 3")
+    row = sample_manifest()["counts"]["settlements"] + 2  # header is line 1
+    one(anomalies(sample_copy), file="bank_settlements.csv", row=row, expected="9 fields, found 3")
 
 
 def test_every_anomaly_is_reported_not_only_the_first(sample_copy):

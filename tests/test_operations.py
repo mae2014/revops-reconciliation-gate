@@ -22,7 +22,7 @@ from engine.schema import ContractError
 from ops import integrity
 from ops.headers import headers_for, load_rules
 
-from .conftest import ROOT, make_dataset
+from .conftest import ROOT, make_dataset, sample_manifest
 
 PII = "Zorglub Sentinel SARL"
 SALT = "zz-salt-that-must-never-be-logged-0042"
@@ -53,7 +53,7 @@ def test_json_log_of_a_successful_run(in_tmp: Path, capsys: pytest.CaptureFixtur
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", event["ts"])
     report = (in_tmp / "o" / "run.json").read_text(encoding="utf-8")
     assert event["report_body_sha256"] == json.loads(report)["audit_trail"]["report_body_sha256"]
-    assert event["findings"] == 24
+    assert event["findings"] == sample_manifest()["counts"]["expected_findings"]
     assert event["report"] == "o/run.json"
     assert isinstance(event["duration_ms"], int)
 
@@ -239,7 +239,8 @@ def test_integrity_detects_an_edited_report(repo_copy: Path, capsys: pytest.Capt
 
 def test_integrity_detects_a_stale_benchmark(repo_copy: Path, capsys: pytest.CaptureFixture[str]) -> None:
     bench = repo_copy / "ui" / "benchmark_blind.json"
-    bench.write_text(bench.read_text(encoding="utf-8").replace("29", "30", 1), encoding="utf-8")
+    text = bench.read_text(encoding="utf-8")
+    bench.write_text(text.replace('"found": ', '"found": 1', 1), encoding="utf-8")
     code, events = _integrity([], capsys)
     assert code == 1
     assert _failed_codes(events) == {"RRG-E402"}

@@ -1,15 +1,27 @@
-"""R2 — non-void invoice whose amount or currency differs from the contract."""
+"""R2 — non-void invoice without a billing obligation, or whose currency or amount differs from the contract."""
 
 from __future__ import annotations
 
 from decimal import Decimal
 
-from .common import Context, Finding, expected_amount, source
+from .common import Context, Finding, expected_amount, is_won, source
 from .r8_duplicate_invoice import duplicate_copy_ids
 
 OWNER = "Billing Lead"
 RULE_ID = "R2_CONTRACT_INVOICE_MISMATCH"
 HIGH_FROM, MEDIUM_FROM = Decimal("1000"), Decimal("100")
+ACTIONS = {
+    "no_billing_obligation": "Check the deal stage with Sales; if the deal is not won, void or credit the invoice.",
+    "currency": "Reissue the invoice in the contract currency and void the wrong one.",
+    "underbilled": "Credit and reissue the invoice at the contract amount; fix the price in billing.",
+    "overbilled": "Credit and reissue the invoice at the contract amount; fix the price in billing.",
+}
+EXPOSURE = {
+    "no_billing_obligation": "customer_liability",
+    "currency": "to_verify",
+    "underbilled": "revenue_leakage",
+    "overbilled": "customer_liability",
+}
 
 
 def evaluate(ctx: Context) -> list[Finding]:
@@ -23,7 +35,12 @@ def evaluate(ctx: Context) -> list[Finding]:
         d = deals[inv["deal_id"]]
         expected = expected_amount(d)
         billed = inv["billed_amount"]
-        if inv["currency"] != d["currency"]:
+        currency = d["currency"]
+        if not is_won(d, ctx.as_of):
+            total = billed + inv["tax_amount"]
+            issue, amount, currency = "no_billing_obligation", total, inv["currency"]
+            severity = ctx.eur_band(total, currency)
+        elif inv["currency"] != d["currency"]:
             severity, amount, issue = "High", expected, "currency"
         else:
             diff = abs(billed - expected)
@@ -40,9 +57,11 @@ def evaluate(ctx: Context) -> list[Finding]:
                 d,
                 severity,
                 amount,
-                d["currency"],
+                currency,
                 compared={
                     "issue": issue,
+                    "deal_stage": d["stage"],
+                    "deal_close_date": d["close_date"],
                     "billed_amount": billed,
                     "invoice_currency": inv["currency"],
                     "expected_amount": expected,
@@ -55,11 +74,8 @@ def evaluate(ctx: Context) -> list[Finding]:
                     source("billing_invoices.csv", inv["invoice_id"], inv),
                     source("crm_deals.csv", d["deal_id"], d),
                 ],
-                recommended_action=(
-                    "Reissue the invoice in the contract currency and void the wrong one."
-                    if issue == "currency"
-                    else "Credit and reissue the invoice at the contract amount; fix the price in billing."
-                ),
+                recommended_action=ACTIONS[issue],
+                exposure=EXPOSURE[issue],
             )
         )
     return out

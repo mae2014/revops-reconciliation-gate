@@ -1,7 +1,7 @@
 policy_key,value,unit,owner,description
-max_discount_pct_without_approval,12,percent,VP Sales,blind policy
-max_days_close_to_invoice,5,days,Billing Lead,blind policy
-dunning_critical_attempts,3,attempts,Billing Lead,blind policy
-dunning_critical_days_past_due,10,days,Billing Lead,blind policy
-amount_tolerance,0.01,currency_amount,Finance Controller,blind policy
-fx_tolerance_pct,1.50,percent,Treasury,blind policy
+max_discount_pct_without_approval,18,percent,VP Sales,Highest discount a deal may carry without an approved discount request
+max_days_close_to_invoice,5,days,Billing Lead,Days allowed to invoice a billing period after it starts
+dunning_critical_attempts,3,attempts,Billing Support,Collection attempts from which a dunning case is critical
+dunning_critical_days_past_due,10,days,Billing Support,Days past due from which a dunning case is critical
+amount_tolerance,0.05,currency_amount,AR / Billing Ops,Absolute tolerance for amount comparisons in the invoice currency
+fx_tolerance_pct,0.75,percent,Treasury,Allowed deviation of an implicit FX rate from the reference cross rate

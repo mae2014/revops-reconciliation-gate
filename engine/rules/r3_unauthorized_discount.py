@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal
 
-from .common import Context, Finding, source
+from .common import Context, Finding, is_won, source
 
 OWNER = "VP Sales"
 RULE_ID = "R3_UNAUTHORIZED_DISCOUNT"
@@ -17,7 +17,7 @@ def evaluate(ctx: Context) -> list[Finding]:
     out = []
     for d in ds.deals.rows:
         disc = d["discount_pct"]
-        if d["stage"] != "closed_won" or disc <= cap or d["approval_status"] == "approved":
+        if not is_won(d, ctx.as_of) or disc <= cap or d["approval_status"] == "approved":
             continue
         if disc < HUNDRED:
             list_mrr = d["contracted_mrr"] / (1 - disc / HUNDRED)
@@ -50,6 +50,7 @@ def evaluate(ctx: Context) -> list[Finding]:
                     if d["approval_status"] == "rejected"
                     else "Obtain and record a VP approval, or amend the contract to the cap."
                 ),
+                exposure="revenue_leakage",
             )
         )
     return out

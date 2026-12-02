@@ -14,7 +14,7 @@ from .fx import Fx
 from .kpis import DEFINITIONS, compute
 from .policy import Policy
 from .rules import RULES
-from .rules.common import SEVERITY_ORDER, Context, Finding
+from .rules.common import EXPOSURES, SEVERITY_ORDER, Context, Finding, point_in_time
 from .schema import FILE_ORDER, Dataset, load_contract, load_dataset
 
 __all__ = ["BANNER", "DISCLAIMER", "build", "dumps", "evaluate"]
@@ -36,6 +36,10 @@ KNOWN_LIMITS = [
     },
     {"id": "no_dunning_history", "description": "R4 sees the current invoice status only, not the dunning history."},
     {
+        "id": "no_contract_end_date",
+        "description": "The CRM export has no end date: a won contract is expected to bill until as_of_date (R1, R9).",
+    },
+    {
         "id": "no_revenue_recognition",
         "description": "ARR figures are billing run-rates, not IFRS 15 / ASC 606 revenue.",
     },
@@ -44,9 +48,12 @@ KNOWN_LIMITS = [
 
 
 def evaluate(ds: Dataset, as_of: date) -> tuple[Context, list[Finding]]:
+    """Run every rule on the books as they stood on as_of (later rows are already left out)."""
     ctx = Context(ds, Policy.from_dataset(ds), as_of, Fx(ds))
     findings = [f for rule in RULES for f in rule.evaluate(ctx)]
     for f in findings:
+        if f.exposure not in EXPOSURES:
+            raise ValueError(f"{f.rule_id} {f.entity_id}: unknown exposure {f.exposure!r}")
         f.amount_eur = ctx.eur(f.amount_at_risk, f.currency)
     return ctx, sorted(findings, key=Finding.sort_key)
 
@@ -73,6 +80,8 @@ def build(data_dir: Path | str, as_of: date, pii_salt: bytes | None = None) -> d
         },
     }
     if ds is not None:
+        ds, left_out = point_in_time(ds, as_of)
+        doc["data_checks"]["point_in_time"] = left_out
         ctx, findings = evaluate(ds, as_of)
         doc["policy"] = ctx.policy.to_dict()
         doc["row_counts"] = {
@@ -89,6 +98,9 @@ def build(data_dir: Path | str, as_of: date, pii_salt: bytes | None = None) -> d
             "findings": len(findings),
             "by_rule": {r.RULE_ID: by_rule.get(r.RULE_ID, 0) for r in RULES},
             "by_severity": {s: by_sev.get(s, 0) for s in SEVERITY_ORDER},
+            "at_risk_eur_by_exposure": {
+                e: str(sum((f.amount_eur for f in findings if f.exposure == e), Decimal(0))) for e in EXPOSURES
+            },
             "at_risk_eur_by_rule": {
                 r.RULE_ID: str(sum((f.amount_eur for f in findings if f.rule_id == r.RULE_ID), Decimal(0)))
                 for r in RULES

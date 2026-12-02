@@ -71,7 +71,9 @@ def results() -> str:
         ("Billed ARR", "billed_arr", money),
         ("ARR not billed", "arr_gap", money),
         ("Net collection rate", "net_collection_rate_pct", lambda v: f"{v} %"),
-        ("Revenue leakage to verify (R1, R2, R3, R5, R6)", "revenue_leakage_at_risk", money),
+        ("Revenue leakage to verify", "revenue_leakage_at_risk", money),
+        ("Possibly owed to customers", "customer_liability_at_risk", money),
+        ("Reconciliations to complete", "to_verify_amount", money),
         ("Collections at risk (R4)", "collections_at_risk", money),
         ("Unapplied cash (R7)", "unapplied_cash_amount", money),
         ("Duplicate billing exposure (R8)", "billing_integrity_at_risk", money),
@@ -104,8 +106,8 @@ def benchmark() -> str:
 
 
 def finding() -> str:
-    """The first invoice-to-cash finding of the demo run, verbatim."""
-    first = next(f for f in _load("sample_run.json")["findings"] if f["rule_id"] == "R5_INVOICE_CASH_GAP")
+    """The first billing-gap finding of the demo run, verbatim."""
+    first = next(f for f in _load("sample_run.json")["findings"] if f["rule_id"] == "R9_BILLING_GAP")
     return "```json\n" + json.dumps(first, indent=2, ensure_ascii=False) + "\n```\n"
 
 

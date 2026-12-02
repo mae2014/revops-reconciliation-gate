@@ -30,7 +30,9 @@ addopts = "-p no:cacheprovider"
 [tool.ruff]
 target-version = "py311"
 line-length = 120
-extend-exclude = ["output"]
+# The blind-set generator is kept byte for byte as its independent author wrote it: editing it after
+# the scored run would blur what was scored. Its own self-checks (contracts, decoys, coverage) still run.
+extend-exclude = ["output", "tools/generate_blind_test.py"]
 
 [tool.ruff.lint]
 # pycodestyle, pyflakes, isort, bugbear, pyupgrade, simplify, comprehensions, ruff-specific,

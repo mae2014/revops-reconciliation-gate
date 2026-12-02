@@ -14,7 +14,7 @@
   const SEVERITIES = ["High", "Medium", "Low"];
   const RULES = ["R1_UNBILLED_WON", "R2_CONTRACT_INVOICE_MISMATCH", "R3_UNAUTHORIZED_DISCOUNT",
     "R4_FAILED_PAYMENT_DUNNING", "R5_INVOICE_CASH_GAP", "R6_FX_RATE_DISCREPANCY", "R7_UNAPPLIED_CASH",
-    "R8_DUPLICATE_INVOICE"];
+    "R8_DUPLICATE_INVOICE", "R9_BILLING_GAP"];
 
   const T = {
     en: {
@@ -108,39 +108,52 @@
     en: { R1_UNBILLED_WON: "Won deal never invoiced", R2_CONTRACT_INVOICE_MISMATCH: "Invoice differs from contract",
       R3_UNAUTHORIZED_DISCOUNT: "Discount above cap, not approved", R4_FAILED_PAYMENT_DUNNING: "Failed or past-due payment",
       R5_INVOICE_CASH_GAP: "Paid invoice without matching cash", R6_FX_RATE_DISCREPANCY: "Conversion away from reference rate",
-      R7_UNAPPLIED_CASH: "Cash not tied to an invoice", R8_DUPLICATE_INVOICE: "Same period billed twice" },
+      R7_UNAPPLIED_CASH: "Cash not applied to a valid invoice", R8_DUPLICATE_INVOICE: "Same period billed twice",
+      R9_BILLING_GAP: "Billing stopped or skipped periods" },
     fr: { R1_UNBILLED_WON: "Deal gagné jamais facturé", R2_CONTRACT_INVOICE_MISMATCH: "Facture différente du contrat",
       R3_UNAUTHORIZED_DISCOUNT: "Remise au-dessus du plafond, non approuvée", R4_FAILED_PAYMENT_DUNNING: "Paiement en échec ou en retard",
       R5_INVOICE_CASH_GAP: "Facture payée sans encaissement correspondant", R6_FX_RATE_DISCREPANCY: "Conversion éloignée du taux de référence",
-      R7_UNAPPLIED_CASH: "Encaissement non rattaché à une facture", R8_DUPLICATE_INVOICE: "Même période facturée deux fois" },
+      R7_UNAPPLIED_CASH: "Encaissement non affecté à une facture valide", R8_DUPLICATE_INVOICE: "Même période facturée deux fois",
+      R9_BILLING_GAP: "Facturation interrompue ou périodes sautées" },
   };
   const OWNERS_FR = { "Billing Lead": "Responsable facturation", "Treasury": "Trésorerie", "AR / Billing Ops": "Recouvrement / ops facturation",
     "VP Sales": "Direction commerciale", "Billing Support": "Support facturation" };
   const KPI_ORDER = ["contracted_arr", "billed_arr", "arr_gap", "collected_cash", "billed_due_to_date", "net_collection_rate_pct",
-    "revenue_leakage_at_risk", "collections_at_risk", "unapplied_cash_amount", "billing_integrity_at_risk"];
+    "revenue_leakage_at_risk", "customer_liability_at_risk", "to_verify_amount", "collections_at_risk", "unapplied_cash_amount",
+    "billing_integrity_at_risk"];
   const KPI_NAMES = {
     en: { contracted_arr: "Contracted ARR", billed_arr: "Billed ARR", arr_gap: "ARR not billed", collected_cash: "Cash credited",
       billed_due_to_date: "Billed and due", net_collection_rate_pct: "Net collection rate", revenue_leakage_at_risk: "Revenue leakage to verify",
+      customer_liability_at_risk: "Possibly owed to customers", to_verify_amount: "Reconciliations to complete",
       collections_at_risk: "Collections at risk", unapplied_cash_amount: "Unapplied cash", billing_integrity_at_risk: "Duplicate billing exposure" },
     fr: { contracted_arr: "ARR contracté", billed_arr: "ARR facturé", arr_gap: "ARR non facturé", collected_cash: "Cash crédité",
       billed_due_to_date: "Facturé et échu", net_collection_rate_pct: "Taux d'encaissement net", revenue_leakage_at_risk: "Fuite de revenus à vérifier",
+      customer_liability_at_risk: "Possiblement dû aux clients", to_verify_amount: "Rapprochements à compléter",
       collections_at_risk: "Impayés à vérifier", unapplied_cash_amount: "Cash non affecté", billing_integrity_at_risk: "Exposition double facturation" },
   };
   const KPI_DEFS_FR = {
-    contracted_arr: "Somme de contracted_mrr × 12 sur les deals gagnés.",
-    billed_arr: "Dernière facture non annulée de chaque deal gagné, annualisée. Les factures dans une autre devise que le contrat sont exclues.",
+    contracted_arr: "Somme de contracted_mrr × 12 sur les deals gagnés à la date de référence.",
+    billed_arr: "Dernière facture non annulée de chaque deal gagné, annualisée, si sa période court encore à la date de référence. Les factures dans une autre devise que le contrat sont exclues.",
     arr_gap: "ARR contracté − ARR facturé.",
     collected_cash: "Mouvements encaissés rattachés à une facture, par devise créditée.",
     billed_due_to_date: "Totaux TTC des factures non annulées échues au plus tard à la date de référence, dans la devise du contrat.",
     net_collection_rate_pct: "Cash reçu sur ces factures / facturé échu × 100.",
-    revenue_leakage_at_risk: "Somme des montants à risque R1, R2, R3, R5 et R6. Une exposition à vérifier, pas une perte.",
-    collections_at_risk: "Somme des montants à risque R4.",
-    unapplied_cash_amount: "Somme des montants à risque R7.",
-    billing_integrity_at_risk: "Somme des montants à risque R8 : risque de surfacturation du client.",
+    revenue_leakage_at_risk: "Ce que l'entreprise aurait dû facturer ou encaisser (R1, R9, R3, R2 sous-facturé, R5 sans encaissement ou partiel, R6 sous le taux). À vérifier, pas une perte.",
+    customer_liability_at_risk: "Ce que l'entreprise doit peut-être rendre (R2 surfacturé ou sans obligation, R5 trop-perçu, R6 au-dessus du taux).",
+    to_verify_amount: "Rapprochements incomplets dont le sens n'est pas encore connu (R2 mauvaise devise, R5 en attente ou payé dans une autre devise).",
+    collections_at_risk: "Montants restant dus sur les factures échues impayées (R4).",
+    unapplied_cash_amount: "Cash encaissé non affecté à une facture valide (R7).",
+    billing_integrity_at_risk: "Périodes facturées deux fois (R8).",
   };
   const ACTIONS_FR = [
-    [/^Issue the first (monthly|annual) invoice for (\S+) or record why billing is on hold\.$/,
-      (m) => `Émettre la première facture ${m[1] === "monthly" ? "mensuelle" : "annuelle"} de ${m[2]} ou consigner pourquoi la facturation est suspendue.`],
+    [/^Invoice the (\d+) due (monthly|annual) period\(s\) of (\S+) or record why billing is on hold\.$/,
+      (m) => `Facturer ${m[1]} période(s) ${m[2] === "monthly" ? "mensuelle(s)" : "annuelle(s)"} échue(s) de ${m[3]} ou consigner pourquoi la facturation est suspendue.`],
+    [/^Invoice the (\d+) unbilled period\(s\) of (\S+), or record the cancellation or pause in the CRM\.$/,
+      (m) => `Facturer les ${m[1]} période(s) non facturée(s) de ${m[2]}, ou consigner la résiliation ou la pause dans le CRM.`],
+    [/^Check the deal stage with Sales; if the deal is not won, void or credit the invoice\.$/, () => "Vérifier l'étape du deal avec les ventes ; si le deal n'est pas gagné, annuler la facture ou émettre un avoir."],
+    [/^Record the payment currency on the settlement and confirm the conversion with the customer; then close the invoice\.$/, () => "Renseigner la devise du paiement sur l'encaissement et confirmer la conversion avec le client ; puis clôturer la facture."],
+    [/^The cash was applied to a void invoice: apply it to the live invoice or refund it\.$/, () => "Le cash a été affecté à une facture annulée : l'affecter à la facture en vigueur ou le rembourser."],
+    [/^The cash arrived before its invoice was issued: hold it as a prepayment and apply it\.$/, () => "Le cash est arrivé avant l'émission de sa facture : le conserver comme acompte puis l'affecter."],
     [/^Reissue the invoice in the contract currency and void the wrong one\.$/, () => "Réémettre la facture dans la devise du contrat et annuler la mauvaise."],
     [/^Credit and reissue the invoice at the contract amount; fix the price in billing\.$/, () => "Émettre un avoir et refacturer au montant du contrat ; corriger le prix dans l'outil de facturation."],
     [/^Discount was rejected but the deal was signed: escalate/, () => "La remise a été refusée mais le deal a été signé : escalader à la direction commerciale et décider d'un avenant."],

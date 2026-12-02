@@ -27,7 +27,7 @@ def test_r1_boundary_on_max_days(tmp_path, close, expected):
     assert len(findings(folder, R1)) == expected
 
 
-def test_r1_amount_is_first_period_and_severity_high(tmp_path):
+def test_r1_amount_covers_every_due_period_and_severity_high(tmp_path):
     folder = make_dataset(
         tmp_path,
         deals=[
@@ -37,7 +37,10 @@ def test_r1_amount_is_first_period_and_severity_high(tmp_path):
     )
     got = {f["entity_id"]: f for f in findings(folder, R1)}
     assert got["D-0001"]["amount_at_risk"] == "35400.00"
-    assert got["D-0002"]["amount_at_risk"] == "1680.50"
+    # Monthly, closed 2026-10-01: the October and November periods are both due on 2026-11-30.
+    assert got["D-0002"]["amount_at_risk"] == "3361.00"
+    assert got["D-0002"]["evidence"]["compared"]["due_periods"] == 2
+    assert got["D-0001"]["evidence"]["compared"]["due_periods"] == 1  # annual: one period
     assert {f["severity"] for f in got.values()} == {"High"}
     assert got["D-0001"]["evidence"]["compared"]["days_since_close"] == 60
 
@@ -177,7 +180,8 @@ def test_r3_full_discount_does_not_divide_by_zero(tmp_path):
         ("failed", "1", "2026-11-24", "Medium"),  # 6 days past due
         ("past_due", "0", "2026-11-23", "High"),  # exactly 7 days past due
         ("past_due", "0", "2026-12-15", "Medium"),  # not yet due (days past due floored at 0)
-        ("open", "0", "2026-11-01", None),  # overdue but not failed/past_due: not this rule
+        ("open", "0", "2026-11-01", "High"),  # open but 29 days past its due date: caught from the due date
+        ("open", "0", "2026-11-30", None),  # open and due today: not overdue yet
         ("paid", "1", "2026-11-01", None),
     ],
 )
@@ -259,14 +263,16 @@ def test_r5_gap_situations(tmp_path, settlements, severity, amount, situation):
         )
 
 
-def test_r5_only_sums_settlements_in_invoice_currency(tmp_path):
+def test_r5_converts_other_currency_cash_instead_of_reporting_no_cash(tmp_path):
+    # 1,200 USD at 1.25 USD per EUR covers 960 EUR of a 1,200 EUR invoice: 240 EUR still missing.
     folder = make_dataset(
         tmp_path, deals=[{}], invoices=[paid()], settlements=[{"currency": "USD", "settled_amount": "1200.00"}]
     )
     (f,) = findings(folder, R5)
-    assert f["severity"] == "High"
-    assert f["amount_at_risk"] == "1200.00"
-    assert f["evidence"]["compared"]["ignored_other_currency_movements"] == 1
+    assert (f["severity"], f["amount_at_risk"], f["exposure"]) == ("Medium", "240.00", "revenue_leakage")
+    compared = f["evidence"]["compared"]
+    assert (compared["situation"], compared["other_currency_cash_converted"]) == ("partial", "960.00")
+    assert compared["other_currency_movements"] == 1
 
 
 def test_r5_ignores_invoices_not_marked_paid(tmp_path):
@@ -279,8 +285,8 @@ def test_findings_sorted_by_severity_amount_rule_entity(tmp_path):
     folder = make_dataset(
         tmp_path,
         deals=[
-            {"deal_id": "D-0001", "close_date": "2026-10-01", "contracted_mrr": "500.00"},  # R1 High 500
-            {"deal_id": "D-0002", "close_date": "2026-10-01", "contracted_mrr": "900.00"},  # R1 High 900
+            {"deal_id": "D-0001", "close_date": "2026-10-01", "contracted_mrr": "500.00"},  # R1 High 2 x 500
+            {"deal_id": "D-0002", "close_date": "2026-10-01", "contracted_mrr": "900.00"},  # R1 High 2 x 900
             {"deal_id": "D-0003", "discount_pct": "20.00", "approval_status": "pending"},  # R3 Medium
             {"deal_id": "D-0004"},
         ],
@@ -298,8 +304,8 @@ def test_findings_sorted_by_severity_amount_rule_entity(tmp_path):
     )
     order = [(f["severity"], f["amount_at_risk"], f["rule_id"], f["entity_id"]) for f in findings(folder)]
     assert order == [
-        ("High", "900.00", R1, "D-0002"),
-        ("High", "500.00", R1, "D-0001"),
+        ("High", "1800.00", R1, "D-0002"),
+        ("High", "1000.00", R1, "D-0001"),
         ("Medium", "750.00", R3, "D-0003"),  # list 1250 x 12 x 5 %
         ("Low", "50.00", R2, "INV-00004"),
         ("Low", "50.00", R2, "INV-00005"),
@@ -375,6 +381,9 @@ def test_r6_deviation_against_reference(tmp_path, credited, expected):
     )
     got = findings(folder, R6)
     assert [f["severity"] for f in got] == ([expected] if expected else [])
+    # Credited below the reference: the company lost money. Above: the customer may have overpaid.
+    direction = "revenue_leakage" if Decimal(credited) < Decimal("800.00") else "customer_liability"
+    assert [f["exposure"] for f in got] == ([direction] if expected else [])
 
 
 def test_r6_amount_evidence_and_cross_rate_between_two_non_eur_currencies(tmp_path):

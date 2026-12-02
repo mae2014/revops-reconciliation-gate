@@ -20,13 +20,6 @@ from engine.report import build
 from .conftest import AS_OF, INPUTS, ROOT, edit_csv, read_csv, write_csv
 
 BLIND = ROOT / "blind_test_data"
-LEAKAGE = {
-    "R1_UNBILLED_WON",
-    "R2_CONTRACT_INVOICE_MISMATCH",
-    "R3_UNAUTHORIZED_DISCOUNT",
-    "R5_INVOICE_CASH_GAP",
-    "R6_FX_RATE_DISCREPANCY",
-}
 
 
 def _signature(doc: dict[str, Any]) -> list[tuple[str, ...]]:
@@ -163,7 +156,7 @@ def test_loosening_a_threshold_never_adds_a_finding(sample_copy: Path, key: str,
 
 
 # ------------------------------------------------------------------------------------- conservation
-@pytest.mark.parametrize(("folder", "as_of"), [(ROOT / "sample_data", AS_OF), (BLIND, date(2026, 12, 31))])
+@pytest.mark.parametrize(("folder", "as_of"), [(ROOT / "sample_data", AS_OF), (BLIND, date(2027, 1, 31))])
 def test_amounts_are_positive_and_totals_add_up(folder: Path, as_of: date) -> None:
     doc = build(folder, as_of)
     by_rule: dict[str, Decimal] = defaultdict(Decimal)
@@ -172,7 +165,7 @@ def test_amounts_are_positive_and_totals_add_up(folder: Path, as_of: date) -> No
         assert Decimal(f["amount_at_risk"]) >= 0
         assert Decimal(f["amount_at_risk_reporting_eur"]) >= 0
         by_rule[f["rule_id"]] += Decimal(f["amount_at_risk_reporting_eur"])
-        if f["rule_id"] in LEAKAGE:
+        if f["exposure"] == "revenue_leakage":
             leakage[f["currency"]] += Decimal(f["amount_at_risk"])
     for rule, total in doc["summary"]["at_risk_eur_by_rule"].items():
         assert Decimal(total) == by_rule[rule], rule

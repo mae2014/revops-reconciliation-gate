@@ -1,43 +1,43 @@
 {
   "dataset": "blind_test_data",
-  "as_of_date": "2026-12-31",
+  "as_of_date": "2027-01-31",
   "status": "ok",
   "recall": {
-    "found": 29,
-    "expected": 29,
+    "found": 58,
+    "expected": 58,
     "pct": "100.00"
   },
   "precision": {
-    "true_positives": 29,
+    "true_positives": 58,
     "false_positives": 0,
     "pct": "100.00"
   },
   "severity_agreement": {
-    "matching": 29,
-    "of": 29
+    "matching": 58,
+    "of": 58
   },
   "amount_exact": {
-    "matching": 29,
-    "of": 29
+    "matching": 58,
+    "of": 58
   },
   "financial": {
-    "expected_total_eur": "492811.07",
-    "detected_total_eur": "492811.07",
+    "expected_total_eur": "111982.91",
+    "detected_total_eur": "111982.91",
     "abs_gap_eur": "0.00"
   },
   "decoys": {
-    "count": 13,
+    "count": 25,
     "fired": []
   },
   "per_rule": {
     "R1_UNBILLED_WON": {
-      "expected": 4,
-      "found": 4,
+      "expected": 6,
+      "found": 6,
       "false_positives": 0
     },
     "R2_CONTRACT_INVOICE_MISMATCH": {
-      "expected": 2,
-      "found": 2,
+      "expected": 9,
+      "found": 9,
       "false_positives": 0
     },
     "R3_UNAUTHORIZED_DISCOUNT": {
@@ -46,28 +46,33 @@
       "false_positives": 0
     },
     "R4_FAILED_PAYMENT_DUNNING": {
-      "expected": 3,
-      "found": 3,
+      "expected": 8,
+      "found": 8,
       "false_positives": 0
     },
     "R5_INVOICE_CASH_GAP": {
-      "expected": 6,
-      "found": 6,
+      "expected": 10,
+      "found": 10,
       "false_positives": 0
     },
     "R6_FX_RATE_DISCREPANCY": {
-      "expected": 2,
-      "found": 2,
+      "expected": 4,
+      "found": 4,
       "false_positives": 0
     },
     "R7_UNAPPLIED_CASH": {
-      "expected": 4,
-      "found": 4,
+      "expected": 5,
+      "found": 5,
       "false_positives": 0
     },
     "R8_DUPLICATE_INVOICE": {
-      "expected": 4,
-      "found": 4,
+      "expected": 5,
+      "found": 5,
+      "false_positives": 0
+    },
+    "R9_BILLING_GAP": {
+      "expected": 7,
+      "found": 7,
       "false_positives": 0
     }
   },

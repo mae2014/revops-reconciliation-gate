@@ -14,13 +14,13 @@ revenue operations, billing support and finance operations reviews.
 ![Overview of the demo run: contracted, billed and collected amounts in EUR, USD and GBP](docs/images/overview.png)
 
 <!-- figures:facts -->
-- Blind benchmark: **29 of 29** planted leaks found, **0** false positive, **29 of 29** amounts exact to the cent, **0 of 13** decoys fired.
-- Demo run (2026-11-30): **24** findings, **96,626.68 EUR** of revenue leakage to verify.
+- Blind benchmark: **58 of 58** planted leaks found, **0** false positive, **58 of 58** amounts exact to the cent, **0 of 25** decoys fired.
+- Demo run (2026-11-30): **34** findings, **104,117.74 EUR** of revenue leakage to verify.
 - **24** threats modelled, each tied to the test that proves its control; **18** stable error codes, each with a runbook response.
 <!-- /figures:facts -->
 
 Every figure in this README is generated from the files it describes and checked by a test
-(`tools/readme_figures.py`). CI runs 287 tests on every pull request, on three Python versions.
+(`tools/readme_figures.py`). CI runs 312 tests on every pull request, on three Python versions.
 
 ## Review it in five minutes
 
@@ -43,14 +43,15 @@ Every figure in this README is generated from the files it describes and checked
 
 | Rule | Finds | Owner |
 | --- | --- | --- |
-| R1 Unbilled won deal | Signed deal with no invoice after the allowed delay | Billing Lead |
-| R2 Contract-to-invoice mismatch | Invoice amount or currency different from the contract | Billing Lead |
+| R1 Unbilled won deal | Signed deal never invoiced; every due period is priced | Billing Lead |
+| R2 Contract-to-invoice mismatch | Invoice amount or currency different from the contract, or an invoice with no won deal behind it | Billing Lead |
 | R3 Unauthorized discount | Discount above the cap without an approved exception | VP Sales |
-| R4 Failed payment and dunning | Failed or past-due invoices, as a prioritized queue | Billing Support |
-| R5 Invoice-to-cash gap | Invoice marked paid whose cash does not match | AR / Billing Ops |
+| R4 Failed payment and dunning | Unpaid invoices past their due date, whatever their status, net of partial payments | Billing Support |
+| R5 Invoice-to-cash gap | Invoice marked paid whose cash does not match, including cash paid in another currency | AR / Billing Ops |
 | R6 FX rate discrepancy | Cash converted at an implicit rate away from the reference rate | Treasury |
-| R7 Unapplied cash | Cash received with no invoice attached | AR / Billing Ops |
+| R7 Unapplied cash | Cash received with no valid invoice attached | AR / Billing Ops |
 | R8 Duplicate invoice | Same deal, period and amount billed twice | Billing Lead |
+| R9 Billing gap | Billing that stopped, skipped a month or missed an annual renewal | Billing Lead |
 
 Each finding carries the following fields:
 
@@ -58,7 +59,13 @@ Each finding carries the following fields:
 - a `severity`;
 - the accountable `owner`, a function rather than a person;
 - the `evidence`: the values compared, plus the file, key and CSV line of every source row;
+- an `exposure`: which way the money goes (`revenue_leakage`, `customer_liability`, `to_verify`,
+  `collections`, `unapplied_cash` or `duplicate_billing`). Money owed to the company is never added
+  to money it may owe;
 - a `recommended_action`.
+
+The run sees the books as they stood on the reference date: invoices, cash and wins dated later
+are left out and counted in the report.
 
 Thresholds come from `revops_policy.csv`, not from code. Full definitions are in
 [contracts/README.md](contracts/README.md). This finding comes from the demo run:
@@ -66,37 +73,46 @@ Thresholds come from `revops_policy.csv`, not from code. Full definitions are in
 <!-- figures:finding -->
 ```json
 {
-  "rule_id": "R5_INVOICE_CASH_GAP",
-  "entity_type": "invoice",
-  "entity_id": "INV-10079",
-  "deal_id": "D-1054",
-  "account_name": "Basil Kitchens SAS",
-  "owner": "AR / Billing Ops",
+  "rule_id": "R9_BILLING_GAP",
+  "entity_type": "deal",
+  "entity_id": "D-1072",
+  "deal_id": "D-1072",
+  "account_name": "Elder Archives Ltd",
+  "owner": "Billing Lead",
   "account_executive": "A. Kamau",
   "severity": "High",
-  "amount_at_risk": "19440.00",
-  "currency": "EUR",
-  "amount_at_risk_reporting_eur": "19440.00",
+  "amount_at_risk": "6000.00",
+  "currency": "GBP",
+  "amount_at_risk_reporting_eur": "7065.47",
+  "exposure": "revenue_leakage",
   "evidence": {
     "compared": {
-      "situation": "no_cash",
-      "invoice_total": "19440.00",
-      "settled_cash": "0.00",
-      "pending_cash": "0.00",
-      "gap": "19440.00",
-      "reversed_cash": "0.00",
-      "ignored_other_currency_movements": 0,
-      "amount_tolerance": "0.01"
+      "close_date": "2025-11-20",
+      "as_of_date": "2026-11-30",
+      "billing_cycle": "annual",
+      "due_periods": 2,
+      "billed_periods": 1,
+      "unbilled_periods": 1,
+      "unbilled_period_starts": [
+        "2026-11-20"
+      ],
+      "amount_per_period": "6000.00",
+      "max_days_close_to_invoice": 3
     },
     "sources": [
       {
+        "file": "crm_deals.csv",
+        "key": "D-1072",
+        "line": 68
+      },
+      {
         "file": "billing_invoices.csv",
-        "key": "INV-10079",
-        "line": 80
+        "key": "INV-10096",
+        "line": 97
       }
     ]
   },
-  "recommended_action": "Reopen the invoice and trace the payment with the bank; chase the customer if none."
+  "recommended_action": "Invoice the 1 unbilled period(s) of D-1072, or record the cancellation or pause in the CRM."
 }
 ```
 <!-- /figures:finding -->
@@ -110,7 +126,7 @@ flowchart LR
   end
   Inputs --> V{"schema.py<br/>contracts, limits, FX coverage"}
   V -- any anomaly --> X["run.json status=blocked<br/>full anomaly list, no rule run"]
-  V -- valid --> R["rules/ R1–R8<br/>Decimal only"]
+  V -- valid --> R["rules/ R1–R9<br/>Decimal only"]
   R --> K["kpis.py<br/>per currency + EUR"]
   R --> P["report.py<br/>sorted findings"]
   K --> P
@@ -162,18 +178,20 @@ JSON logs never contain an input value, the salt or an absolute path.
 ## Results on the demo data (`sample_data/`, as of 2026-11-30)
 
 <!-- figures:results -->
-64 deals, 91 invoices, 56 settlements, 244 daily FX rates. Data checks: 5 of 5 passed.
-24 findings: 12 High, 8 Medium, 4 Low.
+77 deals, 108 invoices, 70 settlements, 244 daily FX rates. Data checks: 5 of 5 passed.
+34 findings: 18 High, 11 Medium, 5 Low.
 
 | Figure | EUR | USD | GBP | Consolidated EUR |
 | --- | ---: | ---: | ---: | ---: |
-| Contracted ARR | 647,640.00 | 340,719.96 | 253,920.00 | 1,262,717.59 |
-| Billed ARR | 594,240.00 | 261,939.96 | 233,760.00 | 1,112,497.82 |
-| ARR not billed | 53,400.00 | 78,780.00 | 20,160.00 | 150,219.77 |
-| Net collection rate | 90.34 % | 80.31 % | 83.72 % | 87.31 % |
-| Revenue leakage to verify (R1, R2, R3, R5, R6) | 57,600.00 | 17,564.44 | 19,305.00 | 96,626.68 |
-| Collections at risk (R4) | 12,672.00 | 10,880.00 | 9,216.00 | 33,617.34 |
-| Unapplied cash (R7) | 1,476.00 | 85.00 | 0.00 | 1,554.85 |
+| Contracted ARR | 713,640.00 | 347,919.96 | 275,520.00 | 1,360,832.33 |
+| Billed ARR | 631,440.00 | 269,139.96 | 249,360.00 | 1,174,747.09 |
+| ARR not billed | 82,200.00 | 78,780.00 | 26,160.00 | 186,085.24 |
+| Net collection rate | 89.59 % | 81.18 % | 84.26 % | 87.08 % |
+| Revenue leakage to verify | 61,650.00 | 13,714.44 | 25,260.00 | 104,117.74 |
+| Possibly owed to customers | 0.00 | 750.00 | 45.00 | 748.72 |
+| Reconciliations to complete | 1,800.00 | 4,450.00 | 0.00 | 5,928.01 |
+| Collections at risk (R4) | 13,512.00 | 10,880.00 | 9,716.00 | 35,046.13 |
+| Unapplied cash (R7) | 1,476.00 | 85.00 | 360.00 | 1,978.78 |
 | Duplicate billing exposure (R8) | 1,536.00 | 0.00 | 0.00 | 1,536.00 |
 
 Consolidation uses the 2026-11-30 closing rates of `fx_rates.csv` (synthetic).
@@ -187,24 +205,40 @@ The engine runs without the answers. `engine/benchmark.py` then compares its fin
 <!-- figures:benchmark -->
 | Set | Built by | Recall | Precision | Severity | Amounts exact | EUR gap | Decoys fired |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `sample_data` (development) | `tools/generate_sample_data.py` | 24 / 24 | 24 / 24 | 24 / 24 | 24 / 24 | 0.00 | 0 / 13 |
-| `blind_test_data` (validation) | `tools/generate_blind_test.py` | 29 / 29 | 29 / 29 | 29 / 29 | 29 / 29 | 0.00 | 0 / 13 |
+| `sample_data` (development) | `tools/generate_sample_data.py` | 34 / 34 | 34 / 34 | 34 / 34 | 34 / 34 | 0.00 | 0 / 16 |
+| `blind_test_data` (validation) | `tools/generate_blind_test.py` | 58 / 58 | 58 / 58 | 58 / 58 | 58 / 58 | 0.00 | 0 / 25 |
 <!-- /figures:benchmark -->
 
-The blind set comes from a separate generator, written from the specification only. It uses another as-of date
-(2026-12-31) and other thresholds:
+**How the blind set was made.** An independent agent wrote `tools/generate_blind_test.py`. It worked from
+[contracts/README.md](contracts/README.md) and the contract files only: it never saw the engine, its tests
+or the development set, and it never ran the engine. It computed every expected finding itself.
 
-- a discount cap of 12 % without approval;
-- 5 days allowed between close and first invoice;
-- dunning escalation after 3 failed attempts or 10 days past due;
-- an FX tolerance of 1.50 %.
+The set differs from the development set:
 
-It also contains cases absent from the sample: USD paid in GBP, a favourable FX deviation, triplicate invoices,
-a partial payment plus a reversal, and mixed settled and pending cover. It was scored once, and no rule was changed after.
+- **Another as-of date,** 2027-01-31, so the run crosses a year end and a 31-day month.
+- **Every threshold different:** a discount cap of 18 %, 5 days to invoice a period, dunning escalation
+  after 3 attempts or 10 days, a tolerance of 0.05 and an FX tolerance of 0.75 %.
+- **Cases the development set does not have,** for example:
+  - month-end and leap-day contracts;
+  - amounts exactly at each tolerance;
+  - triplicate invoices;
+  - reversals;
+  - cross rates between two non-EUR currencies;
+  - rows dated after the as-of date.
 
-**This score has a limit.** The same project wrote the rules and both generators. A perfect score shows that the
-engine implements its specification exactly. It does not prove coverage of real-world leakage patterns
-that the specification does not describe.
+The data was committed before the engine ran on it (commit `9a6444f`), then scored once. The score above is
+that first run, and no rule was changed after it.
+
+**History.** The first version of the rules scored 29 of 29 on an earlier blind set. The independent review
+then found real gaps: billing that stops after one invoice, look-ahead past the as-of date, R4 trusting the
+status, and money owed back counted as leakage. The rules were changed, so that score no longer applies. The
+earlier set and its score remain in the Git history.
+
+**This score has limits.**
+- The rules and the blind set come from the same written specification, and the agent is the same model family
+  as the engine's author. A perfect score shows that the engine implements that specification exactly.
+- It does not prove coverage of real-world leakage patterns that the specification does not describe. Only a
+  pilot on real exports can show that.
 
 ## Security and operations
 
@@ -222,7 +256,7 @@ that the specification does not describe.
 
 ```
 contracts/        5 CSV data contracts + README (semantics, rules, thresholds)
-engine/           validation, rules R1–R8, KPIs, report, audit, CLI, benchmark, error codes, logs
+engine/           validation, rules R1–R9, KPIs, report, audit, CLI, benchmark, error codes, logs
 ops/              integrity check of the demo (repository and deployed site)
 docs/             architecture, threat model, runbook, error codes
 sample_data/      development set + expected_findings.csv + manifest.json

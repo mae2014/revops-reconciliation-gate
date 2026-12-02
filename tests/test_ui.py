@@ -7,6 +7,7 @@ import re
 from engine.audit import dumps
 from engine.benchmark import score
 from engine.report import BANNER, build
+from engine.rules import r2_contract_invoice_mismatch, r4_failed_payment_dunning, r5_invoice_cash_gap, r7_unapplied_cash
 
 from .conftest import AS_OF, ROOT, SAMPLE
 
@@ -79,3 +80,17 @@ def test_demo_run_is_in_sync_with_the_engine():
 def test_demo_benchmarks_are_in_sync_with_the_engine():
     assert (UI / "benchmark_blind.json").read_text(encoding="utf-8") == dumps(score(ROOT / "blind_test_data"))
     assert (UI / "benchmark_sample.json").read_text(encoding="utf-8") == dumps(score(SAMPLE))
+
+
+def test_every_recommended_action_has_a_french_translation() -> None:
+    """The FR view must never fall back to English for an action the engine can emit."""
+
+    js = (UI / "app.js").read_text(encoding="utf-8")
+    block = js[js.index("const ACTIONS_FR = [") : js.index("];", js.index("const ACTIONS_FR = ["))]
+    patterns = [re.compile(p.replace("\\/", "/")) for p in re.findall(r"\[/(.+?)/,", block)]
+    actions = {f["recommended_action"] for f in build(SAMPLE, AS_OF)["findings"]}
+    for module in (r2_contract_invoice_mismatch, r4_failed_payment_dunning, r5_invoice_cash_gap, r7_unapplied_cash):
+        actions |= set(module.ACTIONS.values())
+    for text in sorted(actions):
+        body = text.removeprefix("Escalate today. ")
+        assert any(p.search(body) for p in patterns), f"no French translation for: {text}"

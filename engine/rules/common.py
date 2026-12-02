@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import calendar
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -14,6 +15,15 @@ from ..schema import Dataset, Row
 CENT = Decimal("0.01")
 SEVERITY_ORDER = {"High": 0, "Medium": 1, "Low": 2}
 EUR_BANDS = ((Decimal("1000"), "High"), (Decimal("100"), "Medium"))
+# Which way the money goes; the KPIs total each one separately (contracts/README.md).
+EXPOSURES = (
+    "revenue_leakage",
+    "customer_liability",
+    "to_verify",
+    "collections",
+    "unapplied_cash",
+    "duplicate_billing",
+)
 
 
 def money(x: Decimal) -> Decimal:
@@ -23,6 +33,51 @@ def money(x: Decimal) -> Decimal:
 def expected_amount(deal: Row) -> Decimal:
     """Expected net invoice amount for one billing period of a deal (contract semantics)."""
     return money(deal["contracted_mrr"] * (12 if deal["billing_cycle"] == "annual" else 1))
+
+
+def is_won(deal: Row, as_of: date) -> bool:
+    """Won on as_of: closed_won with a close date on or before it (point in time)."""
+    return bool(deal["stage"] == "closed_won" and deal["close_date"] <= as_of)
+
+
+def add_months(start: date, months: int) -> date:
+    """Same day `months` later; a day missing in the target month falls on its last day."""
+    index = start.month - 1 + months
+    year, month = start.year + index // 12, index % 12 + 1
+    return date(year, month, min(start.day, calendar.monthrange(year, month)[1]))
+
+
+def due_periods(deal: Row, as_of: date, grace_days: int) -> list[date]:
+    """Billing period starts of a won deal that should be invoiced by as_of."""
+    step = 12 if deal["billing_cycle"] == "annual" else 1
+    out, k = [], 0
+    while (as_of - (start := add_months(deal["close_date"], k * step))).days > grace_days:
+        out.append(start)
+        k += 1
+    return out
+
+
+def month(d: date) -> tuple[int, int]:
+    return (d.year, d.month)
+
+
+def point_in_time(ds: Dataset, as_of: date) -> tuple[Dataset, dict[str, int]]:
+    """The books as they stood on as_of: later invoices and settlements are left out, and counted."""
+    invoices = [i for i in ds.invoices.rows if i["issue_date"] <= as_of]
+    settlements = [s for s in ds.settlements.rows if s["settlement_date"] <= as_of]
+    view = replace(
+        ds,
+        invoices=replace(ds.invoices, rows=invoices),
+        settlements=replace(ds.settlements, rows=settlements),
+    )
+    counts = {
+        "invoices_issued_after_as_of": len(ds.invoices.rows) - len(invoices),
+        "settlements_after_as_of": len(ds.settlements.rows) - len(settlements),
+        "deals_won_after_as_of": sum(
+            1 for d in ds.deals.rows if d["stage"] == "closed_won" and d["close_date"] > as_of
+        ),
+    }
+    return view, counts
 
 
 def source(file: str, key: str, row: Row) -> dict[str, Any]:
@@ -59,6 +114,7 @@ class Finding:
     sources: list[dict[str, Any]]
     recommended_action: str
     extra: dict[str, Any] = field(default_factory=dict)
+    exposure: str = ""  # see EXPOSURES
     amount_eur: Decimal = Decimal(0)  # set by the report, from the as_of closing rate
 
     def sort_key(self) -> tuple[int, Decimal, str, str]:
@@ -78,6 +134,7 @@ class Finding:
             "amount_at_risk": f"{money(self.amount_at_risk)}",
             "currency": self.currency,
             "amount_at_risk_reporting_eur": f"{money(self.amount_eur)}",
+            "exposure": self.exposure,
             "evidence": {"compared": jsonable(self.compared), "sources": self.sources},
             "recommended_action": self.recommended_action,
             **jsonable(self.extra),

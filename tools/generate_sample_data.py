@@ -34,6 +34,7 @@ OWNERS = {
     "R6_FX_RATE_DISCREPANCY": "Treasury",
     "R7_UNAPPLIED_CASH": "AR / Billing Ops",
     "R8_DUPLICATE_INVOICE": "Billing Lead",
+    "R9_BILLING_GAP": "Billing Lead",
 }
 
 
@@ -809,6 +810,254 @@ def _r8_duplicate_invoices(b: Book) -> None:
 
 
 # Scenario order matters: invoice and settlement ids are assigned in creation order.
+def _invoice(b: Book, deal: Deal, period: date, status: str, *, issue: date | None = None, **kw: object) -> Invoice:
+    inv = Invoice(
+        b.next_inv(), deal, period, issue or period, deal.expected_amount, status, 1 if status == "paid" else 0, **kw
+    )  # type: ignore[arg-type]
+    b.invoices.append(inv)
+    return inv
+
+
+def _v2_billing_gaps(b: Book) -> None:
+    """R9 Billing gap: billing that stopped, a skipped month, an annual contract not renewed."""
+    deal = Deal("D-1070", "Copper Sails Ltd", d("2026-08-05"), "growth", "monthly", "EUR", Decimal("850.00"))
+    b.deals.append(deal)
+    b.settle(_invoice(b, deal, deal.close_date, "paid", issue=d("2026-08-06")))
+    b.expect(
+        "R9_BILLING_GAP",
+        "deal",
+        "D-1070",
+        severity="High",
+        amount=Decimal("2550.00"),
+        currency="EUR",
+        note="billed for August only; September to November periods never invoiced",
+    )
+
+    deal = Deal(
+        "D-1071",
+        "Delta Ferries Inc",
+        d("2026-08-12"),
+        "growth",
+        "monthly",
+        "USD",
+        Decimal("600.00"),
+        payment_terms_days=15,
+    )
+    b.deals.append(deal)
+    for period in ("2026-08-12", "2026-10-12", "2026-11-12"):
+        b.settle(_invoice(b, deal, d(period), "paid"))
+    b.expect(
+        "R9_BILLING_GAP",
+        "deal",
+        "D-1071",
+        severity="High",
+        amount=Decimal("600.00"),
+        currency="USD",
+        note="September period skipped between two billed months",
+    )
+
+    deal = Deal("D-1072", "Elder Archives Ltd", d("2025-11-20"), "enterprise", "annual", "GBP", Decimal("500.00"))
+    b.deals.append(deal)
+    b.settle(_invoice(b, deal, deal.close_date, "paid"), when=d("2025-12-10"))
+    b.expect(
+        "R9_BILLING_GAP",
+        "deal",
+        "D-1072",
+        severity="High",
+        amount=Decimal("6000.00"),
+        currency="GBP",
+        note="annual contract renewal (2026-11-20) never invoiced",
+    )
+
+    # decoy: one invoice dated on another day of the same month still bills that period
+    deal = Deal("D-1082", "Fennel Bakeries SAS", d("2026-08-31"), "starter", "monthly", "EUR", Decimal("650.00"))
+    b.deals.append(deal)
+    for period in ("2026-08-31", "2026-09-29", "2026-10-31"):
+        b.settle(_invoice(b, deal, d(period), "paid"))
+    b.decoys_extra["D-1082"] = "September period invoiced on the 29th instead of the 30th: still billed"
+
+
+def _v2_collections(b: Book) -> None:
+    """R4 from the due date and the cash: open but overdue, and a partial payment."""
+    deal = Deal(
+        "D-1073",
+        "Garnet Studios SAS",
+        d("2026-10-20"),
+        "growth",
+        "monthly",
+        "EUR",
+        Decimal("700.00"),
+        payment_terms_days=14,
+    )
+    b.deals.append(deal)
+    inv = _invoice(b, deal, deal.close_date, "open", issue=d("2026-10-21"))
+    _invoice(b, deal, d("2026-11-20"), "open")  # not due yet
+    b.expect(
+        "R4_FAILED_PAYMENT_DUNNING",
+        "invoice",
+        inv.invoice_id,
+        severity="High",
+        amount=inv.total,
+        currency="EUR",
+        note="status still open, 26 days after its due date, no cash",
+    )
+
+    deal = Deal(
+        "D-1074",
+        "Hazel Opticians Ltd",
+        d("2026-11-02"),
+        "growth",
+        "monthly",
+        "GBP",
+        Decimal("1000.00"),
+        payment_terms_days=22,
+    )
+    b.deals.append(deal)
+    inv = _invoice(b, deal, deal.close_date, "failed", issue=d("2026-11-03"), last_failure_reason="card_declined")
+    inv.attempt_count = 1
+    b.settle(inv, amount=Decimal("700.00"), when=d("2026-11-24"))
+    b.expect(
+        "R4_FAILED_PAYMENT_DUNNING",
+        "invoice",
+        inv.invoice_id,
+        severity="Medium",
+        amount=inv.total - Decimal("700.00"),
+        currency="GBP",
+        note="card retry failed after a 700 GBP partial transfer: 500 still due, 5 days late",
+    )
+
+    # decoy: status left at failed although the customer paid in full by transfer
+    deal = Deal(
+        "D-1075",
+        "Iris Florists SAS",
+        d("2026-11-09"),
+        "starter",
+        "monthly",
+        "EUR",
+        Decimal("400.00"),
+        payment_terms_days=10,
+    )
+    b.deals.append(deal)
+    inv = _invoice(b, deal, deal.close_date, "failed", issue=d("2026-11-10"), last_failure_reason="expired_card")
+    inv.attempt_count = 2
+    b.settle(inv, when=d("2026-11-21"), method="bank_transfer")
+    b.decoys_extra["D-1075"] = "status failed but paid in full by transfer: nothing outstanding"
+
+
+def _v2_obligations_and_cash(b: Book) -> None:
+    """R2 without obligation, R5 paid in another currency, R7 cash on a void invoice."""
+    deal = Deal(
+        "D-1076",
+        "Jasper Outdoor Inc",
+        d("2026-10-15"),
+        "growth",
+        "monthly",
+        "USD",
+        Decimal("750.00"),
+        payment_terms_days=15,
+        stage="closed_lost",
+    )
+    b.deals.append(deal)
+    inv = _invoice(b, deal, deal.close_date, "paid", issue=d("2026-10-16"))
+    b.settle(inv)
+    b.expect(
+        "R2_CONTRACT_INVOICE_MISMATCH",
+        "invoice",
+        inv.invoice_id,
+        severity=band(to_eur(inv.total, "USD")),
+        amount=inv.total,
+        currency="USD",
+        note="invoice issued and paid on a lost deal",
+    )
+
+    deal = Deal(
+        "D-1077",
+        "Kelp Aquaculture AS",
+        d("2026-11-03"),
+        "growth",
+        "monthly",
+        "EUR",
+        Decimal("1500.00"),
+        payment_terms_days=10,
+    )
+    b.deals.append(deal)
+    inv = _invoice(b, deal, deal.close_date, "paid", issue=d("2026-11-04"))
+    when = d("2026-11-13")
+    b.settlements.append(
+        Settlement(b.next_stl(), inv.invoice_id, when, money(inv.total * fx_rate("USD", when)), "USD", "ach_debit")
+    )
+    b.expect(
+        "R5_INVOICE_CASH_GAP",
+        "invoice",
+        inv.invoice_id,
+        severity="Low",
+        amount=inv.total,
+        currency="EUR",
+        note="paid in USD at the reference rate, without the instructed currency recorded",
+    )
+
+    deal = Deal("D-1078", "Lark Bookshops Ltd", d("2026-11-06"), "starter", "monthly", "GBP", Decimal("300.00"))
+    b.deals.append(deal)
+    wrong = _invoice(b, deal, deal.close_date, "void", issue=d("2026-11-07"))
+    right = _invoice(b, deal, deal.close_date, "paid", issue=d("2026-11-08"))
+    b.settle(right)
+    b.settle(wrong, when=d("2026-11-15"))
+    stl = b.settlements[-1].settlement_id
+    b.expect(
+        "R7_UNAPPLIED_CASH",
+        "settlement",
+        stl,
+        severity=band(to_eur(wrong.total, "GBP")),
+        amount=wrong.total,
+        currency="GBP",
+        note="customer paid the voided invoice; cash sits on a void document",
+    )
+
+
+def _v2_point_in_time(b: Book) -> None:
+    """Rows dated after as_of do not exist yet on as_of."""
+    deal = Deal("D-1079", "Maple Analytics SAS", d("2026-11-10"), "growth", "monthly", "EUR", Decimal("900.00"))
+    b.deals.append(deal)
+    _invoice(b, deal, deal.close_date, "open", issue=d("2026-12-02"))
+    b.expect(
+        "R1_UNBILLED_WON",
+        "deal",
+        "D-1079",
+        severity="High",
+        amount=Decimal("900.00"),
+        currency="EUR",
+        note="first invoice issued on 2 December, after the reference date",
+    )
+
+    deal = Deal(
+        "D-1080",
+        "Nectar Juices SAS",
+        d("2026-11-05"),
+        "starter",
+        "monthly",
+        "EUR",
+        Decimal("500.00"),
+        payment_terms_days=20,
+    )
+    b.deals.append(deal)
+    inv = _invoice(b, deal, deal.close_date, "paid", issue=d("2026-11-06"))
+    b.settle(inv, when=d("2026-12-01"))
+    b.expect(
+        "R5_INVOICE_CASH_GAP",
+        "invoice",
+        inv.invoice_id,
+        severity="High",
+        amount=inv.total,
+        currency="EUR",
+        note="marked paid, but the cash arrives on 1 December, after the reference date",
+    )
+
+    b.deals.append(
+        Deal("D-1081", "Onyx Freight Inc", d("2026-12-03"), "enterprise", "monthly", "USD", Decimal("2000.00"))
+    )
+    b.decoys_extra["D-1081"] = "won on 3 December, after the reference date: no billing obligation yet"
+
+
 SCENARIOS = (
     _clean_deals,
     _r1_unbilled_won,
@@ -820,6 +1069,10 @@ SCENARIOS = (
     _r7_unapplied_cash,
     _r6_fx_discrepancy,
     _r8_duplicate_invoices,
+    _v2_billing_gaps,
+    _v2_collections,
+    _v2_obligations_and_cash,
+    _v2_point_in_time,
 )
 
 
