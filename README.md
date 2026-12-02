@@ -11,6 +11,10 @@ revenue operations, billing support and finance operations reviews.
 > **`amount_at_risk` is an exposure to verify, not a confirmed accounting loss.** No finding is
 > an accusation against a person, a customer or a team. See [ETHICS.md](ETHICS.md).
 
+**Live demo: [revops-reconciliation-gate-ui.vercel.app](https://revops-reconciliation-gate-ui.vercel.app/?sample)**
+(synthetic data, runs entirely in your browser; its files and security headers are checked against
+this repository every day).
+
 ![Overview of the demo run: contracted, billed and collected amounts in EUR, USD and GBP](docs/images/overview.png)
 
 <!-- figures:facts -->
@@ -37,7 +41,8 @@ Every figure in this README is generated from the files it describes and checked
    git clone https://github.com/mae2014/revops-reconciliation-gate && cd revops-reconciliation-gate
    python -m engine.cli --data sample_data --as-of 2026-11-30 --out output/run.json
    ```
-2. **See it.** Run `make serve`, then open http://127.0.0.1:8000/?sample. The local server applies the
+2. **See it** [online](https://revops-reconciliation-gate-ui.vercel.app/?sample), or run `make serve` and open
+   http://127.0.0.1:8000/?sample. The local server applies the
    security headers declared for the hosted demo in `ui/vercel.json`.
 3. **Check one finding.** Each finding states what was compared and points to the exact CSV line
    (example below).

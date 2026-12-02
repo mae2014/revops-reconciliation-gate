@@ -59,7 +59,8 @@ make help          # every other target
   1. Branch protection on `main`, private vulnerability reporting, secret scanning and push protection
      (repository settings).
   2. Read the Security tab (CodeQL, Scorecard) and fix what it reports.
-  3. Demo on Vercel (root directory `ui`), then repository variable `DEMO_URL` so the daily integrity check
-     covers the live site; first rollback drill, recorded in `docs/runbook.md`.
+  3. Demo live at https://revops-reconciliation-gate-ui.vercel.app (Vercel, root directory `ui`); the live
+     integrity check passes. Still to do: repository variable `DEMO_URL` so the daily run covers it, and
+     the first rollback drill, recorded in `docs/runbook.md`.
   4. Hash-locked development dependencies (`--require-hashes`).
   5. Known limits listed in `contracts/README.md`, if a real pilot shows they matter.
