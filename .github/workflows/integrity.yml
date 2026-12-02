@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: "23 4 * * *" # 04:23 UTC every day
   workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Origin of the deployed demo to check (default: the DEMO_URL repository variable)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -32,7 +37,7 @@ jobs:
       # No dependency to install: the engine and the check use the standard library only.
       - name: Integrity check
         env:
-          DEMO_URL: ${{ vars.DEMO_URL }}
+          DEMO_URL: ${{ inputs.base_url || vars.DEMO_URL }}
         run: |
           if [ -n "$DEMO_URL" ]; then
             python -m ops.integrity --base-url "$DEMO_URL"
