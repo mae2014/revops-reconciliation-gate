@@ -1,106 +1,121 @@
 deal_id,account_name,stage,close_date,plan_tier,billing_cycle,currency,contracted_mrr,discount_pct,payment_terms_days,approval_status,owner
-D-2001,Larch Hotels BV,closed_lost,2026-11-21,enterprise,monthly,GBP,1785.24,12.00,14,not_required,T. Brandt
-D-2002,Wren Analytics Ltd,closed_won,2026-12-12,growth,annual,GBP,4242.58,10.00,7,not_required,C. Moreau
-D-2003,Marlow Foods Inc,closed_won,2026-10-21,enterprise,monthly,USD,1356.35,35.00,30,rejected,P. Hughes
-D-2004,Saffron Schools BV,closed_won,2026-07-06,growth,annual,EUR,4178.34,0.00,45,not_required,C. Moreau
-D-2005,Wren Schools AB,closed_won,2026-09-06,growth,annual,USD,340.41,12.00,7,not_required,N. Achieng
-D-2006,Ember Insurance GmbH,closed_won,2026-10-20,starter,annual,USD,2696.42,0.00,14,not_required,Y. Sato
-D-2007,Pewter Clinics GmbH,closed_won,2026-07-16,starter,monthly,EUR,5389.28,5.00,60,not_required,N. Achieng
-D-2008,Bramble Insurance Inc,closed_won,2026-06-04,enterprise,monthly,USD,1826.49,0.00,7,not_required,P. Hughes
-D-2009,Vellum Retail Ltd,closed_won,2026-11-15,enterprise,annual,EUR,2223.80,10.00,45,not_required,P. Hughes
-D-2010,Ember Mobility PLC,closed_won,2026-10-18,enterprise,monthly,GBP,2795.59,0.00,60,not_required,N. Achieng
-D-2011,Fennel Schools LLC,closed_won,2026-11-18,growth,annual,GBP,2082.27,20.00,7,not_required,T. Brandt
-D-2012,Dover Retail AB,closed_won,2026-09-10,starter,annual,GBP,3554.55,0.00,14,not_required,T. Brandt
-D-2013,Marlow Mobility LLC,closed_won,2026-07-18,enterprise,monthly,EUR,3126.39,0.00,60,not_required,N. Achieng
-D-2014,Quince Mobility AB,closed_won,2026-11-06,starter,monthly,GBP,2690.67,10.00,14,not_required,Y. Sato
-D-2015,Birch Insurance Ltd,closed_won,2026-08-24,enterprise,monthly,EUR,1695.46,12.00,7,not_required,C. Moreau
-D-2016,Cinder Schools Inc,closed_won,2026-12-26,enterprise,monthly,USD,2325.94,12.00,14,not_required,Y. Sato
-D-2017,Oriel Clinics GmbH,closed_lost,2026-08-24,starter,monthly,USD,2944.33,40.00,60,pending,N. Achieng
-D-2018,Ember Hotels BV,closed_won,2026-11-10,starter,monthly,EUR,926.26,0.00,7,not_required,T. Brandt
-D-2019,Wren Mobility SAS,closed_won,2026-09-24,growth,monthly,EUR,1190.13,10.00,60,not_required,Y. Sato
-D-2020,Alder Studios SAS,closed_won,2026-09-01,growth,annual,USD,460.87,10.00,60,not_required,T. Brandt
-D-2021,Juniper Security Ltd,closed_won,2026-10-13,enterprise,monthly,EUR,4181.58,10.00,7,not_required,T. Brandt
-D-2022,Oriel Legal GmbH,closed_won,2026-08-14,starter,monthly,USD,3303.96,12.00,60,not_required,P. Hughes
-D-2023,Kestrel Schools GmbH,closed_won,2026-10-12,enterprise,monthly,EUR,3270.88,0.00,45,not_required,C. Moreau
-D-2024,Quince Foods SAS,closed_won,2026-07-06,growth,monthly,EUR,1120.57,10.00,14,not_required,Y. Sato
-D-2025,Harrow Freight Ltd,closed_won,2026-07-10,starter,monthly,GBP,5697.05,12.00,7,not_required,T. Brandt
-D-2026,Sorrel Robotics Inc,closed_won,2026-07-31,starter,monthly,USD,2199.87,5.00,60,not_required,Y. Sato
-D-2027,Wren Energy SAS,closed_won,2026-10-30,enterprise,annual,GBP,2789.85,5.00,60,not_required,T. Brandt
-D-2028,Northgate Media SAS,closed_won,2026-12-13,enterprise,annual,EUR,2448.51,12.00,45,not_required,C. Moreau
-D-2029,Cinder Legal Inc,closed_won,2026-11-18,starter,annual,USD,3457.82,12.00,14,not_required,Y. Sato
-D-2030,Cobalt Insurance Inc,closed_won,2026-09-30,starter,annual,GBP,4962.13,5.00,60,not_required,P. Hughes
-D-2031,Juniper Security Inc,closed_won,2026-07-19,enterprise,annual,GBP,5409.04,50.00,30,approved,Y. Sato
-D-2032,Quayside Analytics BV,closed_won,2026-11-07,growth,annual,GBP,3528.10,10.00,14,not_required,C. Moreau
-D-2033,Oriel Media Inc,closed_won,2026-09-02,starter,monthly,EUR,3347.73,10.00,60,not_required,T. Brandt
-D-2034,Flint Labs BV,closed_won,2026-10-22,starter,annual,USD,3792.53,0.00,14,not_required,Y. Sato
-D-2035,Dover Media BV,closed_won,2026-11-12,starter,monthly,USD,4054.88,10.00,7,not_required,C. Moreau
-D-2036,Wren Security AB,closed_won,2026-06-22,growth,monthly,GBP,603.92,10.00,7,not_required,T. Brandt
-D-2037,Oriel Schools BV,closed_won,2026-09-10,starter,monthly,GBP,5399.60,0.00,45,not_required,T. Brandt
-D-2038,Bramble Energy BV,closed_won,2026-07-25,enterprise,annual,EUR,3791.32,12.00,60,not_required,C. Moreau
-D-2039,Juniper Studios PLC,closed_won,2026-09-24,starter,monthly,GBP,353.21,12.00,30,not_required,C. Moreau
-D-2040,Dover Clinics Ltd,closed_won,2026-11-19,starter,annual,GBP,1306.97,0.00,45,not_required,P. Hughes
-D-2041,Vellum Energy AB,closed_won,2026-12-12,growth,annual,GBP,1890.89,5.00,45,not_required,N. Achieng
-D-2042,Quayside Robotics BV,closed_won,2026-11-01,starter,annual,EUR,1994.17,5.00,30,not_required,N. Achieng
-D-2043,Cobalt Robotics PLC,closed_won,2026-07-18,starter,annual,EUR,5658.93,10.00,30,not_required,C. Moreau
-D-2044,Heron Legal Inc,closed_won,2026-06-07,enterprise,monthly,EUR,3773.16,5.00,45,not_required,C. Moreau
-D-2045,Rowan Mobility LLC,closed_won,2026-11-18,growth,monthly,USD,2271.89,12.00,7,not_required,T. Brandt
-D-2046,Oriel Mobility LLC,closed_won,2026-11-15,enterprise,monthly,EUR,4248.06,12.00,30,not_required,Y. Sato
-D-2047,Marlow Robotics Ltd,closed_won,2026-07-06,starter,monthly,EUR,1673.86,12.00,30,not_required,T. Brandt
-D-2048,Oriel Robotics Ltd,closed_won,2026-08-15,starter,monthly,USD,3669.13,0.00,45,not_required,Y. Sato
-D-2049,Nettle Retail SAS,proposal,2026-11-21,enterprise,monthly,EUR,941.38,12.00,60,not_required,P. Hughes
-D-2050,Alder Hotels PLC,closed_won,2026-12-02,enterprise,monthly,GBP,3205.28,5.00,30,not_required,N. Achieng
-D-2051,Marlow Energy BV,closed_won,2026-07-08,enterprise,monthly,EUR,3241.72,0.00,30,not_required,T. Brandt
-D-2052,Northgate Labs GmbH,closed_won,2026-06-23,enterprise,monthly,USD,2273.62,0.00,60,not_required,C. Moreau
-D-2053,Juniper Retail Inc,closed_won,2026-08-08,enterprise,monthly,GBP,1813.07,5.00,60,not_required,T. Brandt
-D-2054,Garnet Hotels LLC,closed_won,2026-12-10,starter,monthly,EUR,3739.47,12.00,30,not_required,N. Achieng
-D-2055,Kestrel Studios Ltd,closed_won,2026-06-07,starter,monthly,EUR,1125.52,12.01,14,pending,T. Brandt
-D-2056,Vellum Hotels BV,closed_won,2026-12-19,starter,monthly,GBP,5705.48,10.00,30,not_required,Y. Sato
-D-2057,Nettle Energy PLC,closed_won,2026-10-28,growth,monthly,USD,2297.54,5.00,30,not_required,P. Hughes
-D-2058,Wren Robotics BV,closed_won,2026-08-11,growth,monthly,GBP,2995.92,0.00,45,not_required,C. Moreau
-D-2059,Garnet Clinics GmbH,closed_won,2026-09-11,growth,monthly,USD,1677.51,5.00,30,not_required,C. Moreau
-D-2060,Dover Foods LLC,closed_won,2026-12-05,starter,monthly,GBP,3506.80,5.00,30,not_required,C. Moreau
-D-2061,Bramble Schools SAS,closed_won,2026-10-28,enterprise,monthly,EUR,1370.98,5.00,14,not_required,P. Hughes
-D-2062,Rowan Legal AB,closed_won,2026-10-24,starter,monthly,GBP,1419.77,10.00,14,not_required,P. Hughes
-D-2063,Bramble Mobility Inc,closed_won,2026-09-19,starter,monthly,EUR,818.31,10.00,60,not_required,P. Hughes
-D-2064,Cobalt Labs GmbH,closed_won,2026-10-28,enterprise,annual,USD,3016.13,10.00,14,not_required,Y. Sato
-D-2065,Cinder Freight SAS,closed_won,2026-07-12,growth,annual,EUR,3493.96,5.00,30,not_required,N. Achieng
-D-2066,Bramble Legal BV,closed_won,2026-08-09,starter,monthly,GBP,3653.50,5.00,14,not_required,T. Brandt
-D-2067,Flint Legal SAS,closed_won,2026-06-17,starter,monthly,USD,4203.52,0.00,30,not_required,P. Hughes
-D-2068,Cobalt Schools Inc,closed_won,2026-10-04,growth,monthly,USD,888.64,12.00,60,not_required,T. Brandt
-D-2069,Oriel Clinics LLC,closed_won,2026-11-01,enterprise,annual,GBP,2997.54,5.00,30,not_required,T. Brandt
-D-2070,Nettle Schools AB,closed_won,2026-08-25,growth,monthly,EUR,2106.47,0.00,30,not_required,C. Moreau
-D-2071,Rowan Studios AB,closed_won,2026-10-25,growth,annual,USD,1092.90,12.00,14,not_required,T. Brandt
-D-2072,Pewter Labs BV,closed_won,2026-09-12,starter,monthly,GBP,1969.67,10.00,7,not_required,C. Moreau
-D-2073,Quince Mobility PLC,closed_won,2026-08-19,starter,monthly,EUR,877.05,5.00,14,not_required,P. Hughes
-D-2074,Quince Foods PLC,closed_won,2026-06-27,starter,monthly,USD,1425.20,10.00,45,not_required,N. Achieng
-D-2075,Sorrel Foods SAS,closed_won,2026-07-19,starter,monthly,EUR,4690.19,10.00,14,not_required,T. Brandt
-D-2076,Yarrow Freight BV,closed_won,2026-07-03,growth,monthly,GBP,3900.34,18.50,7,pending,T. Brandt
-D-2077,Northgate Insurance AB,closed_won,2026-10-26,growth,annual,EUR,5989.46,10.00,14,not_required,Y. Sato
-D-2078,Fennel Schools SAS,closed_won,2026-06-25,enterprise,monthly,EUR,1567.20,0.00,45,not_required,N. Achieng
-D-2079,Vellum Analytics BV,closed_won,2026-06-27,enterprise,monthly,GBP,4705.48,5.00,30,not_required,T. Brandt
-D-2080,Flint Schools BV,closed_won,2026-09-18,enterprise,monthly,GBP,5537.70,5.00,45,not_required,P. Hughes
-D-2081,Dover Robotics Ltd,closed_won,2026-07-19,enterprise,monthly,EUR,4362.47,12.00,14,not_required,C. Moreau
-D-2082,Dover Retail Ltd,closed_won,2026-09-26,growth,annual,USD,2719.23,0.00,14,not_required,P. Hughes
-D-2083,Kestrel Clinics GmbH,closed_won,2026-08-21,starter,monthly,EUR,5084.78,10.00,30,not_required,N. Achieng
-D-2084,Marlow Hotels AB,closed_won,2026-10-18,starter,annual,EUR,3947.00,12.00,14,not_required,C. Moreau
-D-2085,Thistle Freight SAS,closed_won,2026-07-20,growth,monthly,USD,417.87,12.00,30,not_required,P. Hughes
-D-2086,Ember Analytics GmbH,closed_won,2026-10-01,growth,annual,USD,190.64,0.00,45,not_required,Y. Sato
-D-2087,Dover Analytics AB,closed_won,2026-11-01,starter,annual,GBP,2870.37,5.00,30,not_required,T. Brandt
-D-2088,Larch Retail Ltd,closed_won,2026-07-11,enterprise,monthly,USD,716.15,10.00,14,not_required,C. Moreau
-D-2089,Northgate Clinics LLC,closed_won,2026-07-25,starter,annual,EUR,911.19,10.00,30,not_required,T. Brandt
-D-2090,Northgate Freight LLC,closed_won,2026-07-18,enterprise,annual,USD,505.62,12.00,60,not_required,C. Moreau
-D-2091,Cobalt Analytics Ltd,closed_won,2026-11-09,enterprise,annual,USD,357.34,10.00,14,not_required,C. Moreau
-D-2092,Northgate Energy AB,closed_won,2026-08-06,enterprise,monthly,USD,694.54,5.00,30,not_required,Y. Sato
-D-2093,Pewter Analytics SAS,closed_won,2026-10-27,growth,annual,GBP,1582.67,10.00,14,not_required,C. Moreau
-D-2094,Flint Security BV,closed_won,2026-12-03,enterprise,monthly,USD,5264.38,12.00,30,not_required,T. Brandt
-D-2095,Bramble Freight LLC,closed_won,2026-09-27,starter,annual,GBP,1745.90,0.00,14,not_required,T. Brandt
-D-2096,Vellum Foods LLC,closed_won,2026-07-12,starter,monthly,EUR,4987.81,0.00,7,not_required,P. Hughes
-D-2097,Vellum Insurance PLC,closed_won,2026-10-29,enterprise,monthly,GBP,5041.08,12.00,30,not_required,C. Moreau
-D-2098,Birch Labs SAS,closed_won,2026-11-10,starter,monthly,GBP,5047.00,10.00,7,not_required,C. Moreau
-D-2099,Cinder Labs Ltd,closed_won,2026-10-28,enterprise,monthly,EUR,2363.34,10.00,14,not_required,P. Hughes
-D-2100,Umber Labs AB,closed_won,2026-07-13,growth,monthly,GBP,510.85,10.00,60,not_required,P. Hughes
-D-2101,Thistle Security AB,closed_won,2026-10-07,growth,monthly,GBP,4369.69,10.00,45,not_required,P. Hughes
-D-2102,Harrow Legal GmbH,closed_won,2026-10-02,starter,annual,USD,4522.28,10.00,30,not_required,P. Hughes
-D-2103,Northgate Foods Ltd,closed_won,2026-08-17,starter,annual,EUR,1069.94,10.00,45,not_required,P. Hughes
-D-2104,Birch Media LLC,closed_won,2026-08-31,growth,monthly,GBP,1247.67,12.00,30,not_required,T. Brandt
-D-2105,Juniper Robotics AB,closed_won,2026-11-12,enterprise,monthly,EUR,4966.18,12.00,7,not_required,Y. Sato
+D-3001,Velora Analytics,closed_won,2026-08-31,growth,monthly,EUR,980.50,5.00,14,not_required,Tomas Brekkel
+D-3002,Torora Freight,closed_won,2026-06-03,enterprise,monthly,USD,1200.00,12.50,30,pending,Anouk Pelissan
+D-3003,Branora Media,closed_won,2026-01-01,starter,monthly,EUR,450.00,0.00,30,not_required,Ravi Okonmere
+D-3004,Casora Robotics,closed_won,2026-09-28,growth,monthly,EUR,820.00,18.00,30,pending,Lise Damarin
+D-3005,Dorora Energy,closed_won,2026-12-12,enterprise,monthly,GBP,640.00,0.00,45,not_required,Jonah Strelitz
+D-3006,Fenora Logistics,closed_won,2026-11-24,starter,monthly,EUR,2000.00,0.00,30,not_required,Mira Castellane
+D-3007,Galora Studios,closed_won,2026-12-17,growth,monthly,GBP,640.00,0.00,45,not_required,Odile Faraway
+D-3008,Hesora Foods,closed_won,2026-10-22,enterprise,monthly,EUR,1600.00,0.00,30,not_required,Ines Valtorre
+D-3009,Ildora Health,closed_won,2025-08-01,starter,annual,EUR,980.50,17.99,0,rejected,Tomas Brekkel
+D-3010,Korora Retail,negotiation,2027-01-10,growth,monthly,GBP,990.00,35.00,30,pending,Anouk Pelissan
+D-3011,Lunora Labs,closed_won,2026-06-29,enterprise,monthly,EUR,699.00,8.00,30,not_required,Ravi Okonmere
+D-3012,Marora Software,closed_won,2025-08-25,starter,annual,USD,1333.33,17.99,30,rejected,Lise Damarin
+D-3013,Nevora Analytics,closed_won,2026-12-18,growth,monthly,EUR,1200.00,0.00,30,not_required,Jonah Strelitz
+D-3014,Ostora Freight,closed_won,2026-12-13,enterprise,monthly,USD,900.00,0.00,30,not_required,Mira Castellane
+D-3015,Praora Media,closed_won,2027-01-26,starter,monthly,EUR,1400.00,0.00,30,not_required,Odile Faraway
+D-3016,Quelora Robotics,closed_lost,2026-10-05,growth,monthly,EUR,2200.00,40.00,30,rejected,Ines Valtorre
+D-3017,Rivora Energy,closed_won,2025-08-05,enterprise,annual,USD,1200.00,8.00,14,not_required,Tomas Brekkel
+D-3018,Solora Logistics,closed_won,2026-02-20,starter,monthly,EUR,699.00,12.50,14,pending,Anouk Pelissan
+D-3019,Tamora Studios,closed_won,2026-08-20,growth,monthly,USD,760.00,0.00,30,not_required,Ravi Okonmere
+D-3020,Vorora Foods,closed_won,2026-10-01,enterprise,monthly,EUR,980.50,8.00,0,not_required,Lise Damarin
+D-3021,Wynora Health,closed_won,2024-02-29,starter,annual,EUR,450.00,0.00,30,not_required,Jonah Strelitz
+D-3022,Zelora Retail,closed_won,2026-12-03,growth,monthly,GBP,1100.00,0.00,30,not_required,Mira Castellane
+D-3023,Velenn Labs,closed_won,2025-11-10,enterprise,annual,GBP,1250.00,0.00,30,not_required,Odile Faraway
+D-3024,Torenn Software,closed_won,2026-08-29,starter,monthly,USD,1050.00,30.00,30,approved,Ines Valtorre
+D-3025,Branenn Analytics,closed_won,2026-11-08,growth,monthly,GBP,880.00,0.00,30,not_required,Tomas Brekkel
+D-3026,Casenn Freight,closed_won,2026-12-11,enterprise,monthly,EUR,1200.00,0.00,30,not_required,Anouk Pelissan
+D-3027,Dorenn Media,closed_won,2027-01-25,starter,monthly,EUR,990.00,0.00,30,not_required,Ravi Okonmere
+D-3028,Fenenn Robotics,closed_won,2026-08-05,growth,monthly,USD,1200.00,5.00,14,not_required,Lise Damarin
+D-3029,Galenn Energy,closed_won,2026-11-26,enterprise,monthly,GBP,2000.00,0.00,30,not_required,Jonah Strelitz
+D-3030,Hesenn Logistics,closed_won,2026-10-14,starter,monthly,GBP,980.00,0.00,30,not_required,Mira Castellane
+D-3031,Ildenn Studios,closed_won,2026-10-26,growth,monthly,USD,720.00,0.00,30,not_required,Odile Faraway
+D-3032,Korenn Foods,closed_won,2026-11-16,enterprise,monthly,EUR,900.00,0.00,30,not_required,Ines Valtorre
+D-3033,Lunenn Health,closed_won,2026-12-09,starter,monthly,EUR,1500.00,0.00,30,not_required,Tomas Brekkel
+D-3034,Marenn Retail,closed_won,2026-10-31,growth,monthly,EUR,1500.00,0.00,30,not_required,Anouk Pelissan
+D-3035,Nevenn Labs,closed_won,2026-01-30,enterprise,annual,USD,3500.00,0.00,30,not_required,Ravi Okonmere
+D-3036,Brindlecourt Hosting SAS,closed_won,2026-11-12,starter,monthly,EUR,1150.00,0.00,30,not_required,Lise Damarin
+D-3037,Ostenn Software,closed_won,2026-12-14,growth,monthly,EUR,700.00,0.00,14,not_required,Jonah Strelitz
+D-3038,Praenn Analytics,closed_won,2026-12-20,enterprise,monthly,GBP,450.00,0.00,30,not_required,Mira Castellane
+D-3039,Quelenn Freight,closed_won,2026-12-19,starter,monthly,EUR,1600.00,0.00,30,not_required,Odile Faraway
+D-3040,Rivenn Media,closed_won,2026-10-07,growth,monthly,GBP,520.00,12.50,0,pending,Ines Valtorre
+D-3041,Solenn Robotics,closed_won,2026-10-19,enterprise,monthly,EUR,810.00,19.00,30,pending,Tomas Brekkel
+D-3042,Tamenn Energy,closed_won,2026-07-22,starter,monthly,USD,1890.00,22.00,30,approved,Anouk Pelissan
+D-3043,Vorenn Logistics,closed_won,2026-11-01,growth,monthly,USD,1200.00,0.00,30,not_required,Ravi Okonmere
+D-3044,Wynenn Studios,closed_won,2026-12-03,enterprise,monthly,USD,1200.00,5.00,30,not_required,Lise Damarin
+D-3045,Zelenn Foods,closed_won,2026-07-01,starter,monthly,EUR,450.00,22.00,30,approved,Jonah Strelitz
+D-3046,Velix Health,closed_won,2026-12-17,growth,monthly,USD,1450.00,0.00,30,not_required,Mira Castellane
+D-3047,Torix Retail,closed_won,2027-01-28,enterprise,monthly,GBP,350.00,0.00,30,not_required,Odile Faraway
+D-3048,Branix Labs,closed_lost,2026-10-14,starter,monthly,EUR,600.00,0.00,30,not_required,Ines Valtorre
+D-3049,Casix Software,closed_won,2026-11-27,growth,monthly,EUR,2000.00,0.00,30,not_required,Tomas Brekkel
+D-3050,Dorix Analytics,closed_won,2026-12-08,enterprise,monthly,EUR,1100.00,0.00,30,not_required,Anouk Pelissan
+D-3051,Fenix Freight,closed_won,2026-09-15,starter,monthly,USD,2400.00,10.00,30,not_required,Ravi Okonmere
+D-3052,Galix Media,closed_won,2026-11-04,growth,monthly,EUR,560.00,0.00,30,not_required,Lise Damarin
+D-3053,Hesix Robotics,closed_won,2025-08-30,enterprise,annual,USD,1333.33,5.00,0,not_required,Jonah Strelitz
+D-3054,Ildix Energy,closed_won,2026-07-29,starter,annual,EUR,4100.00,22.00,45,approved,Mira Castellane
+D-3055,Korix Logistics,closed_won,2027-02-05,growth,monthly,USD,780.00,25.00,30,rejected,Odile Faraway
+D-3056,Lunix Studios,closed_won,2026-12-03,enterprise,monthly,EUR,1000.00,0.00,30,not_required,Ines Valtorre
+D-3057,Marix Foods,closed_won,2026-12-01,starter,monthly,USD,250.00,0.00,30,not_required,Tomas Brekkel
+D-3058,Nevix Health,closed_won,2026-09-09,growth,monthly,GBP,2750.00,0.00,45,not_required,Anouk Pelissan
+D-3059,Ostix Retail,closed_won,2026-12-06,enterprise,monthly,GBP,800.00,0.00,30,not_required,Ravi Okonmere
+D-3060,Praix Labs,closed_won,2027-02-03,starter,monthly,GBP,950.00,0.00,30,not_required,Lise Damarin
+D-3061,Quelix Software,closed_won,2026-11-28,growth,monthly,GBP,2750.00,22.00,60,approved,Jonah Strelitz
+D-3062,Rivix Analytics,closed_won,2026-11-21,enterprise,monthly,USD,2500.00,0.00,30,not_required,Mira Castellane
+D-3063,Solix Freight,closed_won,2026-12-01,starter,monthly,GBP,1520.00,24.00,30,not_required,Odile Faraway
+D-3064,Tamix Media,closed_won,2026-12-02,growth,monthly,EUR,1500.00,0.00,14,not_required,Ines Valtorre
+D-3065,Vorix Robotics,closed_won,2026-07-01,enterprise,annual,USD,750.00,25.00,30,pending,Tomas Brekkel
+D-3066,Wynix Energy,closed_won,2026-12-15,starter,monthly,GBP,1000.00,0.00,30,not_required,Anouk Pelissan
+D-3067,Zelix Logistics,closed_won,2026-09-29,growth,monthly,EUR,4100.00,0.00,45,not_required,Ravi Okonmere
+D-3068,Velandra Studios,closed_won,2026-12-05,enterprise,monthly,USD,1750.00,0.00,30,not_required,Lise Damarin
+D-3069,Torandra Foods,closed_won,2026-03-03,starter,annual,USD,2500.00,0.00,30,not_required,Jonah Strelitz
+D-3070,Branandra Health,closed_won,2026-08-20,growth,monthly,EUR,699.00,17.99,14,rejected,Mira Castellane
+D-3071,Casandra Retail,closed_won,2026-03-03,enterprise,monthly,USD,1890.00,10.00,45,not_required,Odile Faraway
+D-3072,Dorandra Labs,closed_won,2026-04-15,starter,annual,USD,1000.00,0.00,30,not_required,Ines Valtorre
+D-3073,Fenandra Software,closed_won,2025-08-15,growth,annual,USD,1333.33,12.50,14,pending,Tomas Brekkel
+D-3074,Galandra Analytics,closed_won,2026-12-27,enterprise,monthly,USD,600.00,0.00,30,not_required,Anouk Pelissan
+D-3075,Hesandra Freight,closed_won,2026-01-15,starter,annual,USD,3500.00,15.00,60,not_required,Ravi Okonmere
+D-3076,Ildandra Media,closed_won,2026-07-12,growth,monthly,EUR,4100.00,10.00,30,not_required,Lise Damarin
+D-3077,Korandra Robotics,closed_won,2026-11-22,enterprise,monthly,USD,1300.00,0.00,30,not_required,Jonah Strelitz
+D-3078,Lunandra Energy,closed_won,2026-05-20,starter,monthly,EUR,4100.00,15.00,60,not_required,Mira Castellane
+D-3079,Marandra Logistics,closed_won,2026-05-05,growth,monthly,USD,1890.00,0.00,60,not_required,Odile Faraway
+D-3080,Nevandra Studios,closed_won,2026-12-11,enterprise,monthly,GBP,300.00,0.00,7,not_required,Ines Valtorre
+D-3081,Ostandra Foods,closed_won,2026-12-07,starter,monthly,EUR,1000.00,0.00,30,not_required,Tomas Brekkel
+D-3082,Praandra Health,closed_won,2026-12-10,growth,monthly,EUR,2000.00,0.00,30,not_required,Anouk Pelissan
+D-3083,Quelandra Retail,closed_won,2026-07-07,enterprise,monthly,GBP,2750.00,10.00,30,not_required,Ravi Okonmere
+D-3084,Rivandra Labs,closed_won,2026-01-25,starter,annual,USD,3500.00,15.00,45,not_required,Lise Damarin
+D-3085,Solandra Software,closed_won,2026-06-18,growth,monthly,EUR,980.50,12.50,30,pending,Jonah Strelitz
+D-3086,Tamandra Analytics,closed_won,2026-01-07,enterprise,monthly,GBP,2750.00,15.00,30,not_required,Mira Castellane
+D-3087,Vorandra Freight,closed_won,2026-11-18,starter,monthly,EUR,800.00,20.00,30,rejected,Odile Faraway
+D-3088,Wynandra Media,closed_won,2026-10-25,growth,monthly,USD,300.00,0.00,30,not_required,Ines Valtorre
+D-3089,Zelandra Robotics,closed_won,2026-09-01,enterprise,annual,GBP,400.00,0.00,30,not_required,Tomas Brekkel
+D-3090,Velume Energy,closed_won,2026-12-29,starter,monthly,EUR,640.00,0.00,30,not_required,Anouk Pelissan
+D-3091,Torume Logistics,closed_won,2025-06-10,growth,annual,EUR,850.00,0.00,30,not_required,Ravi Okonmere
+D-3092,Branume Studios,closed_won,2026-07-31,enterprise,annual,EUR,450.00,10.00,60,not_required,Lise Damarin
+D-3093,Casume Foods,closed_won,2026-11-02,starter,monthly,GBP,1300.00,0.00,30,not_required,Jonah Strelitz
+D-3094,Dorume Health,closed_won,2026-12-21,growth,monthly,EUR,5000.00,0.00,30,not_required,Mira Castellane
+D-3095,Fenume Retail,closed_won,2026-11-23,enterprise,monthly,EUR,520.00,0.00,30,not_required,Odile Faraway
+D-3096,Galume Labs,closed_won,2026-03-09,starter,monthly,GBP,2750.00,10.00,45,not_required,Ines Valtorre
+D-3097,Hesume Software,closed_won,2026-10-16,growth,monthly,GBP,2100.00,0.00,30,not_required,Tomas Brekkel
+D-3098,Ildume Analytics,closed_won,2026-12-04,enterprise,monthly,EUR,1000.00,0.00,30,not_required,Anouk Pelissan
+D-3099,Korume Freight,closed_won,2026-11-30,starter,monthly,EUR,500.00,0.00,30,not_required,Ravi Okonmere
+D-3100,Lunume Media,closed_won,2026-12-22,growth,monthly,GBP,3000.00,0.00,30,not_required,Lise Damarin
+D-3101,Marume Robotics,closed_won,2026-01-22,enterprise,monthly,USD,1890.00,15.00,30,not_required,Jonah Strelitz
+D-3102,Nevume Energy,closed_won,2026-04-22,starter,monthly,USD,1200.00,17.99,0,rejected,Mira Castellane
+D-3103,Ostume Logistics,closed_won,2026-12-23,growth,monthly,USD,880.00,0.00,30,not_required,Odile Faraway
+D-3104,Praume Studios,closed_won,2026-10-31,enterprise,monthly,GBP,500.00,0.00,30,not_required,Ines Valtorre
+D-3105,Quelume Foods,closed_won,2026-07-25,starter,annual,USD,3500.00,22.00,45,approved,Tomas Brekkel
+D-3106,Rivume Health,closed_won,2026-05-31,growth,monthly,EUR,450.00,0.00,60,not_required,Anouk Pelissan
+D-3107,Solume Retail,closed_won,2026-07-15,enterprise,annual,USD,3500.00,10.00,60,not_required,Ravi Okonmere
+D-3108,Tamume Labs,closed_won,2026-12-18,starter,monthly,EUR,980.50,17.99,30,rejected,Lise Damarin
+D-3109,Vorume Software,closed_won,2026-02-28,growth,monthly,GBP,520.00,8.00,14,not_required,Jonah Strelitz
+D-3110,Wynume Analytics,closed_won,2025-08-09,enterprise,annual,GBP,520.00,5.00,30,not_required,Mira Castellane
+D-3111,Zelume Freight,closed_won,2026-06-05,starter,monthly,EUR,1800.00,0.00,30,not_required,Odile Faraway
+D-3112,Velesta Media,closed_won,2026-08-28,growth,monthly,GBP,520.00,17.99,14,rejected,Ines Valtorre
+D-3113,Toresta Robotics,closed_won,2025-08-12,enterprise,annual,EUR,699.00,12.50,0,pending,Tomas Brekkel
+D-3114,Branesta Energy,closed_won,2026-09-18,starter,monthly,EUR,450.00,15.00,45,not_required,Anouk Pelissan
+D-3115,Casesta Logistics,closed_won,2026-11-09,growth,monthly,EUR,650.00,0.00,30,not_required,Ravi Okonmere
+D-3116,Doresta Studios,closed_won,2026-12-19,enterprise,monthly,EUR,420.00,0.00,30,not_required,Lise Damarin
+D-3117,Fenesta Foods,closed_won,2026-09-12,starter,monthly,EUR,430.00,0.00,30,not_required,Jonah Strelitz
+D-3118,Galesta Health,proposal,2027-02-20,growth,monthly,USD,3000.00,0.00,30,not_required,Mira Castellane
+D-3119,Hesesta Retail,closed_won,2025-08-30,enterprise,annual,USD,1333.33,8.00,0,not_required,Odile Faraway
+D-3120,Ildesta Labs,closed_won,2026-04-12,starter,monthly,EUR,699.00,5.00,0,not_required,Ines Valtorre
