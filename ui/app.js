@@ -40,7 +40,9 @@
       queueLead: "Failed payments and cash gaps to work today, most urgent first. Each ticket carries the account context and the next action.",
       queueEmpty: "No open payment incident in this report.",
       failure: "Failure reason", daysPastDue: "Days past due", attempts: "Attempts", mrr: "MRR impact", situation: "Situation",
-      invoiceTotal: "Invoice total", settled: "Cash settled", pending: "Cash pending", copy: "Copy ticket", copied: "Copied",
+      invoiceTotal: "Invoice total", settled: "Cash settled", pending: "Cash pending", converted: "Other-currency cash (converted)",
+      outstanding: "Still owed", copy: "Copy ticket", copied: "Copied", close: "Close",
+      banner: "Synthetic Demo Data · Deterministic Rule Engine · Amount at risk = unverified exposure requiring human review.",
       benchLead: "The engine runs without the answers; the benchmark then compares its findings to the planted ones. The blind set was built by a separate generator, with other thresholds and another as-of date, and was scored once without changing any rule.",
       blind: "Blind validation set", sample: "Demo set", recall: "Recall", precision: "Precision", severityAgree: "Severity agreement",
       amountsExact: "Amounts exact to the cent", eurGap: "Gap on total EUR exposure", decoys: "Decoys fired", passed: "Pass", failed: "Fail",
@@ -55,7 +57,7 @@
       sev: { High: "High", Medium: "Medium", Low: "Low" },
       colon: ": ", checks: (p, n) => `Data checks: ${p} of ${n} passed`,
       situations: { no_cash: "No cash received", partial: "Partial payment", pending_only: "Covered by pending cash",
-        overpaid: "Overpaid" },
+        overpaid: "Overpaid", paid_in_other_currency: "Paid in another currency" },
     },
     fr: {
       subtitle: "Contrôles contrat, facture et encaissement",
@@ -80,7 +82,9 @@
       queueLead: "Paiements en échec et écarts d'encaissement à traiter aujourd'hui, les plus urgents d'abord. Chaque ticket porte le contexte du compte et l'action suivante.",
       queueEmpty: "Aucun incident de paiement ouvert dans ce rapport.",
       failure: "Motif d'échec", daysPastDue: "Jours de retard", attempts: "Tentatives", mrr: "Impact MRR", situation: "Situation",
-      invoiceTotal: "Total facture", settled: "Encaissé", pending: "En attente", copy: "Copier le ticket", copied: "Copié",
+      invoiceTotal: "Total facture", settled: "Encaissé", pending: "En attente", converted: "Encaissé dans une autre devise (converti)",
+      outstanding: "Reste dû", copy: "Copier le ticket", copied: "Copié", close: "Fermer",
+      banner: "Données de démonstration synthétiques · Moteur de règles déterministe · Montant à risque = exposition non vérifiée, à revoir par une personne.",
       benchLead: "Le moteur s'exécute sans les réponses ; le benchmark compare ensuite ses constats aux cas plantés. Le jeu en aveugle vient d'un générateur séparé, avec d'autres seuils et une autre date de référence, et a été noté une seule fois sans modifier aucune règle.",
       blind: "Jeu de validation en aveugle", sample: "Jeu de démo", recall: "Rappel", precision: "Précision", severityAgree: "Sévérités concordantes",
       amountsExact: "Montants exacts au centime", eurGap: "Écart sur l'exposition totale en EUR", decoys: "Leurres déclenchés", passed: "Réussi", failed: "Échec",
@@ -95,11 +99,15 @@
       sev: { High: "Élevée", Medium: "Moyenne", Low: "Faible" },
       colon: " : ", checks: (p, n) => `Contrôles des données : ${p} sur ${n} réussis`,
       situations: { no_cash: "Aucun encaissement", partial: "Paiement partiel", pending_only: "Couvert par un encaissement en attente",
-        overpaid: "Trop-perçu" },
+        overpaid: "Trop-perçu", paid_in_other_currency: "Payé dans une autre devise" },
       limits: { fx_closing_rate: "La consolidation en EUR utilise le seul taux de clôture de la date de référence, pas les taux des dates de transaction.",
         no_dunning_history: "R4 voit le statut actuel de la facture, pas l'historique des relances.",
         no_revenue_recognition: "Les ARR sont des rythmes de facturation, pas du chiffre d'affaires IFRS 15 / ASC 606.",
-        no_ml: "Aucun apprentissage automatique : chaque constat vient d'une règle écrite et testée." },
+        no_ml: "Aucun apprentissage automatique : chaque constat vient d'une règle écrite et testée.",
+        status_at_export: "Les statuts (payée, annulée, en échec) sont lus tels qu'exportés : utiliser un export pris à la date de référence.",
+        calendar_month_matching: "Les périodes sont rapprochées par mois calendaire ; un contrat facturé sur un autre cycle (signé le 31, facturé le 1er) montre un écart d'une période (R9).",
+        one_invoice_one_period: "Une facture prépayée couvrant plusieurs périodes apparaît surfacturée (R2), avec les périodes suivantes non facturées (R9).",
+        no_contract_end_date: "L'export CRM n'a pas de date de fin : un contrat gagné doit être facturé jusqu'à la date de référence (R1, R9)." },
       trailNote: "report_body_sha256 couvre ce document avec ce champ vide ; run.json.sha256 couvre le fichier tel qu'écrit.",
     },
   };
@@ -135,12 +143,12 @@
     contracted_arr: "Somme de contracted_mrr × 12 sur les deals gagnés à la date de référence.",
     billed_arr: "Dernière facture non annulée de chaque deal gagné, annualisée, si sa période court encore à la date de référence. Les factures dans une autre devise que le contrat sont exclues.",
     arr_gap: "ARR contracté − ARR facturé.",
-    collected_cash: "Mouvements encaissés rattachés à une facture, par devise créditée.",
-    billed_due_to_date: "Totaux TTC des factures non annulées échues au plus tard à la date de référence, dans la devise du contrat.",
+    collected_cash: "Mouvements encaissés affectés à une facture en vigueur, par devise créditée. Le cash sur une facture annulée ou pas encore émise est du cash non affecté (R7).",
+    billed_due_to_date: "Totaux TTC des factures non annulées échues au plus tard à la date de référence, dans la devise du contrat. Les doublons (R8) et les factures sans deal gagné (R2) sont exclus : le client ne les doit pas.",
     net_collection_rate_pct: "Cash reçu sur ces factures / facturé échu × 100.",
     revenue_leakage_at_risk: "Ce que l'entreprise aurait dû facturer ou encaisser (R1, R9, R3, R2 sous-facturé, R5 sans encaissement ou partiel, R6 sous le taux). À vérifier, pas une perte.",
-    customer_liability_at_risk: "Ce que l'entreprise doit peut-être rendre (R2 surfacturé ou sans obligation, R5 trop-perçu, R6 au-dessus du taux).",
-    to_verify_amount: "Rapprochements incomplets dont le sens n'est pas encore connu (R2 mauvaise devise, R5 en attente ou payé dans une autre devise).",
+    customer_liability_at_risk: "Ce que l'entreprise doit peut-être rendre (R2 surfacturé, ou sans obligation une fois le cash reçu, R5 trop-perçu, R6 au-dessus du taux).",
+    to_verify_amount: "Rapprochements incomplets dont le sens n'est pas encore connu (R2 mauvaise devise, ou sans obligation avant tout encaissement, R5 en attente ou payé dans une autre devise).",
     collections_at_risk: "Montants restant dus sur les factures échues impayées (R4).",
     unapplied_cash_amount: "Cash encaissé non affecté à une facture valide (R7).",
     billing_integrity_at_risk: "Périodes facturées deux fois (R8).",
@@ -280,6 +288,8 @@
     document.getElementById("load-label").textContent = t().load;
     document.getElementById("demo-btn").textContent = t().openDemo;
     document.getElementById("purge-btn").textContent = t().purge;
+    document.getElementById("banner").textContent = t().banner;
+    document.getElementById("drawer-close").textContent = t().close;
     for (const b of document.querySelectorAll("[data-lang]")) b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang));
     for (const b of document.querySelectorAll("[data-view]")) {
       b.textContent = t().views[b.dataset.view];
@@ -480,6 +490,7 @@
       if (x.rule_id === "R4_FAILED_PAYMENT_DUNNING") {
         fact(t().failure, c.last_failure_reason || "—");
         fact(t().daysPastDue, c.days_past_due);
+        fact(t().outstanding, money(c.outstanding, x.currency));
         fact(t().attempts, c.attempt_count);
         fact(t().mrr, money(c.contracted_mrr, x.currency));
       } else {
@@ -487,6 +498,7 @@
         fact(t().invoiceTotal, money(c.invoice_total, x.currency));
         fact(t().settled, money(c.settled_cash, x.currency));
         fact(t().pending, money(c.pending_cash, x.currency));
+        if (c.other_currency_movements) fact(t().converted, money(c.other_currency_cash_converted, x.currency));
       }
       const copyBtn = el("button", { type: "button", class: "ghost" }, t().copy);
       copyBtn.addEventListener("click", async () => {

@@ -20,7 +20,7 @@ revenue operations, billing support and finance operations reviews.
 <!-- /figures:facts -->
 
 Every figure in this README is generated from the files it describes and checked by a test
-(`tools/readme_figures.py`). CI runs 312 tests on every pull request, on three Python versions.
+(`tools/readme_figures.py`). CI runs 326 tests on every pull request, on three Python versions.
 
 ## Review it in five minutes
 
@@ -46,7 +46,7 @@ Every figure in this README is generated from the files it describes and checked
 | R1 Unbilled won deal | Signed deal never invoiced; every due period is priced | Billing Lead |
 | R2 Contract-to-invoice mismatch | Invoice amount or currency different from the contract, or an invoice with no won deal behind it | Billing Lead |
 | R3 Unauthorized discount | Discount above the cap without an approved exception | VP Sales |
-| R4 Failed payment and dunning | Unpaid invoices past their due date, whatever their status, net of partial payments | Billing Support |
+| R4 Failed payment and dunning | Unpaid invoices that failed, are flagged past due, or are still open after their due date, net of partial payments | Billing Support |
 | R5 Invoice-to-cash gap | Invoice marked paid whose cash does not match, including cash paid in another currency | AR / Billing Ops |
 | R6 FX rate discrepancy | Cash converted at an implicit rate away from the reference rate | Treasury |
 | R7 Unapplied cash | Cash received with no valid invoice attached | AR / Billing Ops |
@@ -55,7 +55,8 @@ Every figure in this README is generated from the files it describes and checked
 
 Each finding carries the following fields:
 
-- `amount_at_risk`, in the contract currency and in EUR;
+- `amount_at_risk`, in the currency of the document it is about (contract, invoice or bank movement), and
+  in EUR;
 - a `severity`;
 - the accountable `owner`, a function rather than a person;
 - the `evidence`: the values compared, plus the file, key and CSV line of every source row;
@@ -64,8 +65,9 @@ Each finding carries the following fields:
   to money it may owe;
 - a `recommended_action`.
 
-The run sees the books as they stood on the reference date: invoices, cash and wins dated later
-are left out and counted in the report.
+Run it on an export taken on the reference date. Invoices, cash and wins dated after that date
+are left out and counted in the report. Statuses are read as exported. That limit and the others are
+listed in [contracts/README.md](contracts/README.md#known-limits) and in every report.
 
 Thresholds come from `revops_policy.csv`, not from code. Full definitions are in
 [contracts/README.md](contracts/README.md). This finding comes from the demo run:
@@ -186,7 +188,7 @@ JSON logs never contain an input value, the salt or an absolute path.
 | Contracted ARR | 713,640.00 | 347,919.96 | 275,520.00 | 1,360,832.33 |
 | Billed ARR | 631,440.00 | 269,139.96 | 249,360.00 | 1,174,747.09 |
 | ARR not billed | 82,200.00 | 78,780.00 | 26,160.00 | 186,085.24 |
-| Net collection rate | 89.59 % | 81.18 % | 84.26 % | 87.08 % |
+| Net collection rate | 89.59 % | 80.93 % | 84.26 % | 87.06 % |
 | Revenue leakage to verify | 61,650.00 | 13,714.44 | 25,260.00 | 104,117.74 |
 | Possibly owed to customers | 0.00 | 750.00 | 45.00 | 748.72 |
 | Reconciliations to complete | 1,800.00 | 4,450.00 | 0.00 | 5,928.01 |
@@ -209,9 +211,9 @@ The engine runs without the answers. `engine/benchmark.py` then compares its fin
 | `blind_test_data` (validation) | `tools/generate_blind_test.py` | 58 / 58 | 58 / 58 | 58 / 58 | 58 / 58 | 0.00 | 0 / 25 |
 <!-- /figures:benchmark -->
 
-**How the blind set was made.** An independent agent wrote `tools/generate_blind_test.py`. It worked from
-[contracts/README.md](contracts/README.md) and the contract files only: it never saw the engine, its tests
-or the development set, and it never ran the engine. It computed every expected finding itself.
+**How the blind set was made.** An independent agent wrote `tools/generate_blind_test.py`. It received
+the v2 specification and the contract files only. It never saw the engine, its tests or the development set,
+it never ran the engine, and it computed every expected finding itself.
 
 The set differs from the development set:
 
@@ -226,8 +228,27 @@ The set differs from the development set:
   - cross rates between two non-EUR currencies;
   - rows dated after the as-of date.
 
-The data was committed before the engine ran on it (commit `9a6444f`), then scored once. The score above is
-that first run, and no rule was changed after it.
+**What the Git history proves, and what it does not.**
+
+- **The order of events.** The v2 specification and engine were written first, but were not committed while
+  the blind author worked. The blind data was then committed (`9a6444f`) and scored once, and the
+  specification and engine followed in the next commit (`e765e9b`).
+- **The exact copy the author received** is kept in
+  [docs/provenance/blind-v2-spec.md](docs/provenance/blind-v2-spec.md). It is identical to `contracts/README.md`
+  in `e765e9b`, except for the "Clarifications" paragraph that was written afterwards from the author's
+  questions. A test checks this.
+- **What the history proves:** the data existed before the engine commit.
+- **What it does not prove:** that the engine was not edited between the scored run and its commit. Anyone
+  can rerun the score on `e765e9b` or any later commit.
+
+**After the score.** A second independent review found double counting between rules on the same invoice:
+
+- a duplicate copy chased for payment;
+- an invoice with no won deal reported in two opposite directions;
+- the overbilled part of an invoice dunned.
+
+These were fixed after the score. Neither benchmark has an invoice in two findings, so the fixes are not
+covered by the blind set. Rerunning it gives the same 58 of 58.
 
 **History.** The first version of the rules scored 29 of 29 on an earlier blind set. The independent review
 then found real gaps: billing that stops after one invoice, look-ahead past the as-of date, R4 trusting the

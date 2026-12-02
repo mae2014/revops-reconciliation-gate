@@ -28,6 +28,7 @@ def evaluate(ctx: Context) -> list[Finding]:
     ds, policy = ctx.ds, ctx.policy
     deals = ds.deals_by_id
     copies = duplicate_copy_ids(ds.invoices.rows)  # reported by R8, not twice
+    paid_cash = {s["invoice_id"] for s in ds.settlements.rows if s["status"] == "settled" and s["invoice_id"]}
     out = []
     for inv in ds.invoices.rows:
         if inv["status"] == "void" or inv["invoice_id"] in copies:
@@ -75,7 +76,13 @@ def evaluate(ctx: Context) -> list[Finding]:
                     source("crm_deals.csv", d["deal_id"], d),
                 ],
                 recommended_action=ACTIONS[issue],
-                exposure=EXPOSURE[issue],
+                # Without a won deal, money is owed back only once cash came in; before that the
+                # invoice must be cancelled, which is a reconciliation still to complete.
+                exposure=(
+                    "to_verify"
+                    if issue == "no_billing_obligation" and inv["invoice_id"] not in paid_cash
+                    else EXPOSURE[issue]
+                ),
             )
         )
     return out

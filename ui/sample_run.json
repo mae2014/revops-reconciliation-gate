@@ -66,8 +66,8 @@
         "billed_arr": "269139.96",
         "arr_gap": "78780.00",
         "collected_cash": "46769.01",
-        "billed_due_to_date": "57809.96",
-        "collected_on_due_to_date": "46929.96",
+        "billed_due_to_date": "57059.96",
+        "collected_on_due_to_date": "46179.96",
         "collection_gap_to_date": "10880.00",
         "revenue_leakage_at_risk": "13714.44",
         "customer_liability_at_risk": "750.00",
@@ -75,7 +75,7 @@
         "collections_at_risk": "10880.00",
         "unapplied_cash_amount": "85.00",
         "billing_integrity_at_risk": "0.00",
-        "net_collection_rate_pct": "81.18",
+        "net_collection_rate_pct": "80.93",
         "unapplied_cash_count": 1,
         "invoices_excluded_currency_mismatch": 0
       },
@@ -83,7 +83,7 @@
         "contracted_arr": "275520.00",
         "billed_arr": "249360.00",
         "arr_gap": "26160.00",
-        "collected_cash": "115906.00",
+        "collected_cash": "115546.00",
         "billed_due_to_date": "162342.00",
         "collected_on_due_to_date": "136786.00",
         "collection_gap_to_date": "25556.00",
@@ -102,9 +102,9 @@
       "contracted_arr": "1360832.33",
       "billed_arr": "1174747.09",
       "arr_gap": "186085.24",
-      "collected_cash": "513635.25",
-      "billed_due_to_date": "584445.56",
-      "collected_on_due_to_date": "508906.59",
+      "collected_cash": "513211.32",
+      "billed_due_to_date": "583749.83",
+      "collected_on_due_to_date": "508210.86",
       "collection_gap_to_date": "75538.97",
       "revenue_leakage_at_risk": "104117.74",
       "customer_liability_at_risk": "748.72",
@@ -112,7 +112,7 @@
       "collections_at_risk": "35046.13",
       "unapplied_cash_amount": "1978.78",
       "billing_integrity_at_risk": "1536.00",
-      "net_collection_rate_pct": "87.08",
+      "net_collection_rate_pct": "87.06",
       "unapplied_cash_count": 3,
       "invoices_excluded_currency_mismatch": 1
     }
@@ -121,14 +121,14 @@
     "contracted_arr": "Sum of contracted_mrr x 12 over deals won on as_of_date.",
     "billed_arr": "Latest non-void invoice of each won deal, annualized (x12 if monthly, x1 if annual), counted only if its billing period is still running on as_of_date. Invoices whose currency differs from the contract are excluded.",
     "arr_gap": "contracted_arr - billed_arr.",
-    "collected_cash": "Settled movements tied to an invoice, by currency credited.",
-    "billed_due_to_date": "Totals incl. tax of non-void invoices due on or before as_of_date, in the contract currency.",
+    "collected_cash": "Settled movements applied to a live invoice, by currency credited. Cash on a void or not-yet-issued invoice is unapplied cash (R7), not collected cash.",
+    "billed_due_to_date": "Totals incl. tax of non-void invoices due on or before as_of_date, in the contract currency. Duplicate copies (R8) and invoices without a won deal (R2) are excluded: the customer does not owe them.",
     "collected_on_due_to_date": "Cash received on invoices due to date, by instructed amount in the invoice currency.",
     "collection_gap_to_date": "billed_due_to_date - collected_on_due_to_date.",
     "net_collection_rate_pct": "Cash received on those invoices (instructed amount, invoice currency) / billed_due_to_date x 100. Null when nothing is due.",
     "revenue_leakage_at_risk": "Findings with exposure revenue_leakage: money the company should have billed or collected (R1, R9, R3, R2 underbilled, R5 no_cash and partial, R6 below reference). To verify, not a loss.",
-    "customer_liability_at_risk": "Findings with exposure customer_liability: money the company may owe back (R2 overbilled or without obligation, R5 overpaid, R6 above reference).",
-    "to_verify_amount": "Findings with exposure to_verify: incomplete reconciliations whose direction is not known yet (R2 wrong currency, R5 pending or paid in another currency).",
+    "customer_liability_at_risk": "Findings with exposure customer_liability: money the company may owe back (R2 overbilled, or without obligation once cash came in, R5 overpaid, R6 above reference).",
+    "to_verify_amount": "Findings with exposure to_verify: incomplete reconciliations whose direction is not known yet (R2 wrong currency, or without obligation before any cash, R5 pending or paid in another currency).",
     "collections_at_risk": "Findings with exposure collections: outstanding amounts of unpaid due invoices (R4).",
     "unapplied_cash_amount": "Findings with exposure unapplied_cash: settled cash not applied to a valid invoice (R7).",
     "billing_integrity_at_risk": "Findings with exposure duplicate_billing: periods billed twice (R8).",
@@ -180,6 +180,18 @@
     {
       "id": "no_dunning_history",
       "description": "R4 sees the current invoice status only, not the dunning history."
+    },
+    {
+      "id": "status_at_export",
+      "description": "Statuses (paid, void, failed) are read as exported: run on an export taken on as_of_date."
+    },
+    {
+      "id": "calendar_month_matching",
+      "description": "Billing periods are matched by calendar month; a contract billed on another day cycle (closed on the 31st, billed on the 1st) shows a one-period gap (R9)."
+    },
+    {
+      "id": "one_invoice_one_period",
+      "description": "A prepaid invoice covering several periods shows as overbilled (R2) with later periods unbilled (R9)."
     },
     {
       "id": "no_contract_end_date",
@@ -253,6 +265,7 @@
           "gap": "19440.00",
           "other_currency_cash_converted": "0.00",
           "remaining_gap": "19440.00",
+          "collectible_total": "19440.00",
           "reversed_cash": "0.00",
           "other_currency_movements": 0,
           "amount_tolerance": "0.01"
@@ -289,6 +302,7 @@
           "gap": "15840.00",
           "other_currency_cash_converted": "0.00",
           "remaining_gap": "15840.00",
+          "collectible_total": "15840.00",
           "reversed_cash": "15840.00",
           "other_currency_movements": 0,
           "amount_tolerance": "0.01"
@@ -327,6 +341,7 @@
           "due_date": "2026-11-18",
           "days_past_due": 12,
           "invoice_total": "9216.00",
+          "collectible_total": "9216.00",
           "cash_received": "0.00",
           "outstanding": "9216.00",
           "attempt_count": 1,
@@ -415,6 +430,7 @@
           "due_date": "2026-11-12",
           "days_past_due": 18,
           "invoice_total": "9360.00",
+          "collectible_total": "9360.00",
           "cash_received": "0.00",
           "outstanding": "9360.00",
           "attempt_count": 3,
@@ -799,6 +815,7 @@
           "due_date": "2026-11-04",
           "days_past_due": 26,
           "invoice_total": "840.00",
+          "collectible_total": "840.00",
           "cash_received": "0.00",
           "outstanding": "840.00",
           "attempt_count": 0,
@@ -849,6 +866,7 @@
           "gap": "600.00",
           "other_currency_cash_converted": "0.00",
           "remaining_gap": "600.00",
+          "collectible_total": "600.00",
           "reversed_cash": "0.00",
           "other_currency_movements": 0,
           "amount_tolerance": "0.01"
@@ -934,6 +952,7 @@
           "due_date": "2026-11-27",
           "days_past_due": 3,
           "invoice_total": "12672.00",
+          "collectible_total": "12672.00",
           "cash_received": "0.00",
           "outstanding": "12672.00",
           "attempt_count": 1,
@@ -1013,6 +1032,7 @@
           "due_date": "2026-11-26",
           "days_past_due": 4,
           "invoice_total": "1520.00",
+          "collectible_total": "1520.00",
           "cash_received": "0.00",
           "outstanding": "1520.00",
           "attempt_count": 0,
@@ -1177,6 +1197,7 @@
           "due_date": "2026-11-25",
           "days_past_due": 5,
           "invoice_total": "1200.00",
+          "collectible_total": "1200.00",
           "cash_received": "700.00",
           "outstanding": "500.00",
           "attempt_count": 1,
@@ -1348,6 +1369,7 @@
           "gap": "200.00",
           "other_currency_cash_converted": "0.00",
           "remaining_gap": "200.00",
+          "collectible_total": "2000.00",
           "reversed_cash": "0.00",
           "other_currency_movements": 0,
           "amount_tolerance": "0.01"
@@ -1389,6 +1411,7 @@
           "gap": "1800.00",
           "other_currency_cash_converted": "1800.00",
           "remaining_gap": "0.00",
+          "collectible_total": "1800.00",
           "reversed_cash": "0.00",
           "other_currency_movements": 1,
           "amount_tolerance": "0.01"
@@ -1430,6 +1453,7 @@
           "gap": "1250.00",
           "other_currency_cash_converted": "0.00",
           "remaining_gap": "1250.00",
+          "collectible_total": "1250.00",
           "reversed_cash": "0.00",
           "other_currency_movements": 0,
           "amount_tolerance": "0.01"
@@ -1584,8 +1608,8 @@
       "fx_rates.contract.json": "33aacaa47cb00b794b8a763fe5c5b616adfbb0da90aa50a8bb2892096ea79e6b",
       "revops_policy.contract.json": "8d92df0860e5ec905bff31e50cd07da452a3ffdefa89df443c7f138954113c41"
     },
-    "engine_source": "b98ef20f1eb199248d91a61173795063b96a97c17255c6cf77b665aa59b91892",
-    "report_body_sha256": "f747d72f53f28901c213c6ab525d3b0ac12fadac69b137719b5a47e424dc120a",
+    "engine_source": "b985976c724e5244c00db12f80858cbd7dbd0ccececf309c3e83590bcfdb5e8c",
+    "report_body_sha256": "c49a0dfd65034350299ce0b4324b933954c1afbd56a4705d8811fadc9fdcc1e5",
     "note": "report_body_sha256 covers this document with that field blank; run.json.sha256 covers the file as written."
   }
 }

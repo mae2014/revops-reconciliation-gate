@@ -9,8 +9,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from ..schema import Row
-from .common import Context, Finding, money, source
+from .common import Context, Finding, collectible_range, is_won, money, source
 from .r5_invoice_cash_gap import instructed
+from .r8_duplicate_invoice import duplicate_copy_ids
 
 OWNER = "Billing Support"
 RULE_ID = "R4_FAILED_PAYMENT_DUNNING"
@@ -39,19 +40,24 @@ def evaluate(ctx: Context) -> list[Finding]:
     for s in ds.settlements.rows:
         if s["invoice_id"]:
             by_invoice.setdefault(s["invoice_id"], []).append(s)
+    copies = duplicate_copy_ids(ds.invoices.rows)
     out = []
     for inv in ds.invoices.rows:
         status = inv["status"]
         overdue_open = status == "open" and inv["due_date"] < as_of
         if status not in ("failed", "past_due") and not overdue_open:
             continue
+        d = deals[inv["deal_id"]]
+        # Never chase money nobody owes: a duplicate copy (R8) or an invoice with no won deal (R2).
+        if inv["invoice_id"] in copies or not is_won(d, as_of):
+            continue
         moves = by_invoice.get(inv["invoice_id"], [])
         total = inv["billed_amount"] + inv["tax_amount"]
+        collectible, _ = collectible_range(inv, d, policy.amount_tolerance)  # overbilled part is R2's
         received = cash_received(inv, moves)
-        outstanding = total - received
+        outstanding = collectible - received
         if outstanding <= policy.amount_tolerance:
             continue
-        d = deals[inv["deal_id"]]
         days = max(0, (as_of - inv["due_date"]).days)
         critical = (
             inv["attempt_count"] >= policy.dunning_critical_attempts or days >= policy.dunning_critical_days_past_due
@@ -72,6 +78,7 @@ def evaluate(ctx: Context) -> list[Finding]:
                     "due_date": inv["due_date"],
                     "days_past_due": days,
                     "invoice_total": money(total),
+                    "collectible_total": money(collectible),
                     "cash_received": money(received),
                     "outstanding": money(outstanding),
                     "attempt_count": inv["attempt_count"],

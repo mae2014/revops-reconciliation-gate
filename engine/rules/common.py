@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import calendar
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
@@ -47,14 +47,56 @@ def add_months(start: date, months: int) -> date:
     return date(year, month, min(start.day, calendar.monthrange(year, month)[1]))
 
 
+def period_step(deal: Row) -> int:
+    return 12 if deal["billing_cycle"] == "annual" else 1
+
+
+def period_start(deal: Row, k: int) -> date:
+    """Start of the k-th billing period (k = 0 is the close date)."""
+    return add_months(deal["close_date"], k * period_step(deal))
+
+
+def due_period_count(deal: Row, as_of: date, grace_days: int) -> int:
+    """Number of periods whose start is more than grace_days before as_of.
+
+    Computed arithmetically, never by walking the calendar, so a close date far in the past
+    cannot make a run slow (threat T11).
+    """
+    limit = as_of - timedelta(days=grace_days + 1)  # last start date that is due
+    close: date = deal["close_date"]
+    if close > limit:
+        return 0
+    step = period_step(deal)
+    k: int = ((limit.year - close.year) * 12 + limit.month - close.month) // step
+    if add_months(close, k * step) > limit:
+        k -= 1
+    return k + 1
+
+
 def due_periods(deal: Row, as_of: date, grace_days: int) -> list[date]:
-    """Billing period starts of a won deal that should be invoiced by as_of."""
-    step = 12 if deal["billing_cycle"] == "annual" else 1
-    out, k = [], 0
-    while (as_of - (start := add_months(deal["close_date"], k * step))).days > grace_days:
-        out.append(start)
-        k += 1
-    return out
+    """Billing period starts of a won deal that should be invoiced by as_of (for small counts)."""
+    return [period_start(deal, k) for k in range(due_period_count(deal, as_of, grace_days))]
+
+
+def period_index(deal: Row, when: date) -> int | None:
+    """k such that period k starts in the calendar month of `when`, or None if no period starts then."""
+    months = (when.year - deal["close_date"].year) * 12 + when.month - deal["close_date"].month
+    step = period_step(deal)
+    return months // step if months >= 0 and months % step == 0 else None
+
+
+def collectible_range(inv: Row, deal: Row, tolerance: Decimal) -> tuple[Decimal, Decimal]:
+    """(lowest, highest) amount incl. tax the customer can owe on an invoice.
+
+    Normally both are billed + tax. When R2 reports the invoice as overbilled, the overbilled part
+    is a customer liability, so collections and cash checks only expect the contract amount
+    (with tax in the same proportion) as the lowest amount.
+    """
+    total = inv["billed_amount"] + inv["tax_amount"]
+    expected = expected_amount(deal)
+    if inv["currency"] == deal["currency"] and inv["billed_amount"] - expected > tolerance and inv["billed_amount"]:
+        return money(expected + inv["tax_amount"] * expected / inv["billed_amount"]), total
+    return total, total
 
 
 def month(d: date) -> tuple[int, int]:

@@ -157,9 +157,10 @@ def test_rows_dated_after_as_of_are_left_out_and_counted(tmp_path) -> None:
     got = {(f["rule_id"], f["entity_id"]): f for f in doc["findings"]}
     # INV-00001 does not exist yet on 2026-11-30: D-0001 has never been billed.
     assert got[(R1, "D-0001")]["evidence"]["compared"]["due_periods"] == 2
-    # D-0002 is not won yet on 2026-11-30: its invoice has no billing obligation.
+    # D-0002 is not won yet on 2026-11-30: its invoice has no billing obligation. No cash came in,
+    # so nothing is owed back yet: the invoice must be cancelled (to_verify).
     f = got[(R2, "INV-00002")]
-    assert (f["evidence"]["compared"]["issue"], f["exposure"]) == ("no_billing_obligation", "customer_liability")
+    assert (f["evidence"]["compared"]["issue"], f["exposure"]) == ("no_billing_obligation", "to_verify")
     # The December settlement is not unapplied cash on 2026-11-30.
     assert not [k for k in got if k[0] == R7]
 
