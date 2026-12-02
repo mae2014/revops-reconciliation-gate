@@ -19,6 +19,14 @@ revenue operations, billing support and finance operations reviews.
 - **24** threats modelled, each tied to the test that proves its control; **18** stable error codes, each with a runbook response.
 <!-- /figures:facts -->
 
+**What the demo run shows** (synthetic data: these readings demonstrate the engine, not a real company):
+
+<!-- figures:insights -->
+1. **76.1 % of the revenue leakage sits at the two ends of the chain:** deals never invoiced (R1) and invoices marked paid without the cash (R5).
+2. **Billing that silently stopped adds 10,172.06 EUR (9.8 %).** That is leakage the first version of the rules could not see: R9 was added after the independent review.
+3. **6,676.73 EUR is kept out of the leakage figure.** Money possibly owed back to customers and reconciliations still to complete are reported next to it, never added to it.
+<!-- /figures:insights -->
+
 Every figure in this README is generated from the files it describes and checked by a test
 (`tools/readme_figures.py`). CI runs 326 tests on every pull request, on three Python versions.
 
@@ -260,6 +268,33 @@ earlier set and its score remain in the Git history.
   as the engine's author. A perfect score shows that the engine implements that specification exactly.
 - It does not prove coverage of real-world leakage patterns that the specification does not describe. Only a
   pilot on real exports can show that.
+
+## What the independent reviews found
+
+Two independent reviews read the repository with no context and tried to break it. They found real
+problems, and every one became a regression test that fails on the old code.
+
+**First review:**
+
+- **A missed leakage pattern.** Billing that stops after the first invoice produced no finding.
+  Rule R9 was added for it.
+- **A false headline figure.** Leakage added up money owed *to* customers, such as overpayments and
+  overbilling. Every finding now carries an exposure, and each exposure is totalled on its own.
+- **Look-ahead.** Invoices and cash dated after the reference date were treated as if they already existed.
+- **A crash.** A valid dataset in a single currency stopped the engine instead of producing a report.
+- **A privacy gap.** `--redact-pii` left names visible in the values of a blocked report.
+- **An overstated claim.** The report was called "tamper-evident", but its seal can be recomputed by
+  anyone. It is now described as a corruption check, and the proof is a rerun.
+
+**Second review:**
+
+- **Double counting.** The same invoice could be chased for payment and flagged as a duplicate, or
+  reported in two opposite directions.
+- **A denial of service.** A close date in year 1 made a run take hours. It now takes under a second.
+- **Provenance.** The README described the blind benchmark's history more strongly than Git can
+  prove. It now says exactly what the history shows.
+
+The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Security and operations
 
