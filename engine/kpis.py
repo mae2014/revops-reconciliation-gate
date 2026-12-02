@@ -12,6 +12,7 @@ from typing import Any
 
 from .rules.common import Context, Finding, add_months, is_won, money
 from .rules.r5_invoice_cash_gap import instructed
+from .rules.r8_duplicate_invoice import duplicate_copy_ids
 from .schema import Row
 
 CURRENCIES = ("EUR", "USD", "GBP")
@@ -62,13 +63,23 @@ def compute(ctx: Context, findings: list[Finding]) -> dict[str, Any]:
         if cur is None or key > (cur["billing_period_start"], cur["issue_date"], cur["invoice_id"]):
             latest[d["deal_id"]] = inv
 
-    applied = [s for s in ds.settlements.rows if s["status"] == "settled" and s["invoice_id"]]
+    # Cash on a void or not-yet-issued invoice is unapplied (R7): it is not collected on an invoice.
+    applied = [
+        s
+        for s in ds.settlements.rows
+        if s["status"] == "settled" and s["invoice_id"] in invoices and invoices[s["invoice_id"]]["status"] != "void"
+    ]
+    # Duplicate copies (R8) and invoices without a won deal (R2) are not money the customer owes.
+    not_owed = duplicate_copy_ids(ds.invoices.rows) | {
+        i["invoice_id"] for i in ds.invoices.rows if i["deal_id"] not in won_ids
+    }
     raw: dict[str, dict[str, Decimal | int]] = {}
     for c in CURRENCIES:
         due = {
             i["invoice_id"]
             for i in ds.invoices.rows
             if i["status"] != "void"
+            and i["invoice_id"] not in not_owed
             and i["currency"] == c
             and i["due_date"] <= as_of
             and deals[i["deal_id"]]["currency"] == c
@@ -138,9 +149,11 @@ DEFINITIONS = {
     "only if its billing period is still running on as_of_date. Invoices whose currency differs from the "
     "contract are excluded.",
     "arr_gap": "contracted_arr - billed_arr.",
-    "collected_cash": "Settled movements tied to an invoice, by currency credited.",
+    "collected_cash": "Settled movements applied to a live invoice, by currency credited. Cash on a void or "
+    "not-yet-issued invoice is unapplied cash (R7), not collected cash.",
     "billed_due_to_date": (
-        "Totals incl. tax of non-void invoices due on or before as_of_date, in the contract currency."
+        "Totals incl. tax of non-void invoices due on or before as_of_date, in the contract currency. Duplicate "
+        "copies (R8) and invoices without a won deal (R2) are excluded: the customer does not owe them."
     ),
     "collected_on_due_to_date": "Cash received on invoices due to date, by instructed amount in the invoice currency.",
     "collection_gap_to_date": "billed_due_to_date - collected_on_due_to_date.",
@@ -149,9 +162,9 @@ DEFINITIONS = {
     "revenue_leakage_at_risk": "Findings with exposure revenue_leakage: money the company should have billed or "
     "collected (R1, R9, R3, R2 underbilled, R5 no_cash and partial, R6 below reference). To verify, not a loss.",
     "customer_liability_at_risk": "Findings with exposure customer_liability: money the company may owe back "
-    "(R2 overbilled or without obligation, R5 overpaid, R6 above reference).",
+    "(R2 overbilled, or without obligation once cash came in, R5 overpaid, R6 above reference).",
     "to_verify_amount": "Findings with exposure to_verify: incomplete reconciliations whose direction is not known "
-    "yet (R2 wrong currency, R5 pending or paid in another currency).",
+    "yet (R2 wrong currency, or without obligation before any cash, R5 pending or paid in another currency).",
     "collections_at_risk": "Findings with exposure collections: outstanding amounts of unpaid due invoices (R4).",
     "unapplied_cash_amount": "Findings with exposure unapplied_cash: settled cash not applied to a valid invoice (R7).",
     "billing_integrity_at_risk": "Findings with exposure duplicate_billing: periods billed twice (R8).",

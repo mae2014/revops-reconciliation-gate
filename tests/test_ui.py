@@ -94,3 +94,17 @@ def test_every_recommended_action_has_a_french_translation() -> None:
     for text in sorted(actions):
         body = text.removeprefix("Escalate today. ")
         assert any(p.search(body) for p in patterns), f"no French translation for: {text}"
+
+
+def test_every_known_limit_and_situation_is_labelled_in_both_languages() -> None:
+    from engine.report import KNOWN_LIMITS  # noqa: PLC0415
+
+    js = (UI / "app.js").read_text(encoding="utf-8")
+    fr_limits = js[js.index("limits: { fx_closing_rate") : js.index("trailNote:")]
+    for limit in KNOWN_LIMITS:
+        assert f"{limit['id']}:" in fr_limits, limit["id"]
+    for situations in re.findall(r"situations: \{(.+?)\}", js, re.S):
+        for key in r5_invoice_cash_gap.SEVERITY:
+            assert f"{key}:" in situations, key
+    assert js.count("banner: ") == 2
+    assert js.count("close: ") == 2

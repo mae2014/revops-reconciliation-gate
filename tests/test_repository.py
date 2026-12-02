@@ -214,3 +214,23 @@ def test_blind_generator_is_the_scored_version() -> None:
         check=True,
     ).stdout.split()
     assert changed == [], f"changed since the scored commit: {changed}"
+
+
+BLIND_SPEC_SHA256 = "0264d88fd2d2f59435c7b6c1f8a9409fb904f9e22817e1252c6b69f87aa1a2b9"
+
+
+def test_blind_author_spec_is_the_committed_spec_minus_later_clarifications() -> None:
+    copy = ROOT / "docs" / "provenance" / "blind-v2-spec.md"
+    assert hashlib.sha256(copy.read_bytes()).hexdigest() == BLIND_SPEC_SHA256
+    git = shutil.which("git")
+    if git is None or not (ROOT / ".git").exists():
+        pytest.skip("needs a git checkout")
+    known = subprocess.run([git, "cat-file", "-e", "e765e9b^{commit}"], cwd=ROOT, check=False)  # noqa: S603
+    if known.returncode != 0:
+        pytest.skip("shallow clone without the engine commit")
+    committed = subprocess.run(  # noqa: S603 - fixed arguments, git resolved by shutil.which
+        [git, "show", "e765e9b:contracts/README.md"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+    start = committed.index("**Clarifications.**")
+    end = committed.index("**Ordering.**")
+    assert committed[:start] + committed[end:] == copy.read_text(encoding="utf-8")

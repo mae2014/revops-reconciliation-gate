@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed (second independent review, before publication)
+- **One problem, one finding.**
+  - R4 and R5 skip duplicate copies (R8's) and invoices without a won deal (R2's).
+  - On an overbilled invoice, R4 and R5 work on the contract amount, so the overbilled part is counted
+    once, by R2.
+  - R2 without obligation is a customer liability only once cash came in; before that it is `to_verify`.
+- **Run cost no longer grows with the age of a deal.** Due periods are computed arithmetically: 2,000 deals
+  closed in year 1 went from about 36 s to under a second (threat T11).
+- **Collection KPIs reconcile with the register.** Duplicates and invoices without a won deal leave
+  "billed and due"; cash on void or unissued invoices leaves "collected".
+- **Point in time narrowed to what it can prove.** Statuses are read as exported (ADR-012). The known
+  limits are stated in the spec and in every report: status at export, calendar-month matching, one
+  invoice per period, and R4 counting cash in the invoice currency only.
+- **README provenance of the blind set corrected.** The exact specification the author received is kept in
+  `docs/provenance/`, and a test checks it against the history. The text now states what the history proves
+  and what it does not.
+- **Viewer.** It labels `paid_in_other_currency` and shows the converted cash and the amount still owed. The
+  banner, the Close button and every known limit are translated into French.
+
 ### Changed (step 7, part B: rules v2, after the independent review)
 These change results, so the first blind benchmark (29 of 29, scored before the change) no longer
 applies. It stays in the Git history, and a new blind set was written for the new rules (see README).

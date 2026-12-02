@@ -189,13 +189,15 @@ Each record states the decision, why it was taken, and what it costs.
 ### ADR-012: Point in time on the reference date
 
 - **Status:** accepted.
-- **Decision:** a run sees the books as they stood on `as_of_date`. Invoices issued after it, cash
+- **Decision:** a run uses the rows as they stood on `as_of_date`. Invoices issued after it, cash
   settled after it and deals won after it are left out of every rule and KPI. The report counts them
   in `data_checks.point_in_time`.
-- **Why:** month-end reviews are often run on later exports. Without the cut, an invoice issued on
-  3 December hides a deal left unbilled in November, and December cash pays November invoices.
-- **Cost:** a run on an old date gives the old picture, by design. Rerunning on the latest date
-  shows what was fixed since.
+- **Why:** an export always carries a few rows dated after the period being reviewed. Without the cut,
+  an invoice issued on 3 December hides a deal left unbilled in November.
+- **Limit:** statuses are read as exported, and the cut cannot undo them. Run on an export taken on
+  `as_of_date`. A later export run on an earlier date mixes old dates with new statuses: an invoice paid
+  in December shows as `paid` with no cash in November. The spec and the report's `known_limits` state
+  this.
 
 ### ADR-013: Every finding has an exposure, and exposures are never added together
 
@@ -214,6 +216,11 @@ Each record states the decision, why it was taken, and what it costs.
 
 ## 5. Known limits and next steps
 
+- **Rule limits,** listed in [contracts/README.md](../contracts/README.md#known-limits) and in every report:
+  - statuses are read as exported;
+  - periods are matched by calendar month;
+  - one invoice bills one period;
+  - R4 counts cash in the invoice currency only.
 - **Contract end dates:** the CRM export has no end date, so a won contract is expected to bill until
   the reference date. A customer who churned without the CRM being updated shows as a billing gap
   (R9). That is a real control finding, but it needs a human check.

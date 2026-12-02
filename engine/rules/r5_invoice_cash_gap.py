@@ -11,7 +11,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from ..schema import Row
-from .common import Context, Finding, money, source
+from .common import Context, Finding, collectible_range, is_won, money, source
+from .r8_duplicate_invoice import duplicate_copy_ids
 
 OWNER = "AR / Billing Ops"
 RULE_ID = "R5_INVOICE_CASH_GAP"
@@ -55,9 +56,14 @@ def evaluate(ctx: Context) -> list[Finding]:
     for s in ds.settlements.rows:
         if s["invoice_id"]:
             by_invoice.setdefault(s["invoice_id"], []).append(s)
+    copies = duplicate_copy_ids(ds.invoices.rows)
     out = []
     for inv in ds.invoices.rows:
         if inv["status"] != "paid":
+            continue
+        deal = deals[inv["deal_id"]]
+        # One problem, one finding: a duplicate copy is R8's, an invoice with no won deal is R2's.
+        if inv["invoice_id"] in copies or not is_won(deal, ctx.as_of):
             continue
         ccy = inv["currency"]
         moves = by_invoice.get(inv["invoice_id"], [])
@@ -69,28 +75,34 @@ def evaluate(ctx: Context) -> list[Finding]:
             (instructed(s)[1] / ctx.fx.cross(instructed(s)[0], ccy, s["settlement_date"]) for s in other), ZERO
         )
         total = inv["billed_amount"] + inv["tax_amount"]
+        # lowest: the contract amount when R2 reports the invoice overbilled; highest: what was billed.
+        lowest, highest = collectible_range(inv, deal, tol)
         gap = total - settled
         if abs(gap) <= tol:
             continue
+        short = lowest - settled - converted  # still missing, against what the customer really owes
+        over = highest - settled - converted  # negative: paid more than was billed
         remaining = gap - converted
         band = max(tol, total * ctx.policy.fx_tolerance_pct / HUNDRED)
         if other and abs(remaining) <= band:
             situation, amount = "paid_in_other_currency", abs(gap)
-        elif remaining < -tol:
-            situation, amount = "overpaid", -remaining
+        elif over < -tol:
+            situation, amount = "overpaid", -over
+        elif short <= tol:
+            continue  # paid at least the contract amount; the overbilled excess is R2's
         elif settled == 0 and pending == 0 and not other:
-            situation, amount = "no_cash", gap
-        elif pending >= remaining - tol:
-            situation, amount = "pending_only", remaining
+            situation, amount = "no_cash", short
+        elif pending >= short - tol:
+            situation, amount = "pending_only", short
         else:
-            situation, amount = "partial", remaining
+            situation, amount = "partial", short
         out.append(
             Finding(
                 RULE_ID,
                 OWNER,
                 "invoice",
                 inv["invoice_id"],
-                deals[inv["deal_id"]],
+                deal,
                 SEVERITY[situation],
                 amount,
                 ccy,
@@ -102,6 +114,7 @@ def evaluate(ctx: Context) -> list[Finding]:
                     "gap": money(gap),
                     "other_currency_cash_converted": money(converted),
                     "remaining_gap": money(remaining),
+                    "collectible_total": money(lowest),
                     "reversed_cash": money(sum((a for s, a in same if s["status"] == "reversed"), ZERO)),
                     "other_currency_movements": len(other),
                     "amount_tolerance": tol,

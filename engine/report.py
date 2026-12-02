@@ -36,6 +36,20 @@ KNOWN_LIMITS = [
     },
     {"id": "no_dunning_history", "description": "R4 sees the current invoice status only, not the dunning history."},
     {
+        "id": "status_at_export",
+        "description": "Statuses (paid, void, failed) are read as exported: run on an export taken on as_of_date.",
+    },
+    {
+        "id": "calendar_month_matching",
+        "description": "Billing periods are matched by calendar month; a contract billed on another day cycle "
+        "(closed on the 31st, billed on the 1st) shows a one-period gap (R9).",
+    },
+    {
+        "id": "one_invoice_one_period",
+        "description": "A prepaid invoice covering several periods shows as overbilled (R2) with later periods "
+        "unbilled (R9).",
+    },
+    {
         "id": "no_contract_end_date",
         "description": "The CRM export has no end date: a won contract is expected to bill until as_of_date (R1, R9).",
     },
