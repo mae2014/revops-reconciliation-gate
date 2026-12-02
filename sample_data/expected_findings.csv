@@ -2,10 +2,12 @@ rule_id,entity_type,entity_id,expected_severity,owner,amount_at_risk,currency,am
 R1_UNBILLED_WON,deal,D-1031,High,Billing Lead,1680.00,GBP,1978.33,"closed_won 20 days ago, no invoice"
 R1_UNBILLED_WON,deal,D-1032,High,Billing Lead,35400.00,EUR,35400.00,"closed_won 41 days ago, no invoice"
 R1_UNBILLED_WON,deal,D-1033,High,Billing Lead,2240.00,USD,2077.92,"closed_won 10 days ago, no invoice"
+R1_UNBILLED_WON,deal,D-1079,High,Billing Lead,900.00,EUR,900.00,"first invoice issued on 2 December, after the reference date"
 R2_CONTRACT_INVOICE_MISMATCH,invoice,INV-10057,Medium,Billing Lead,200.00,EUR,200.00,"billed at the old price book rate (1,000 vs 1,200)"
 R2_CONTRACT_INVOICE_MISMATCH,invoice,INV-10058,High,Billing Lead,9900.00,USD,9183.67,"annual contract billed one month only (900 vs 10,800)"
 R2_CONTRACT_INVOICE_MISMATCH,invoice,INV-10059,Low,Billing Lead,45.00,GBP,52.99,overbilled by 10% (495 vs 450)
 R2_CONTRACT_INVOICE_MISMATCH,invoice,INV-10084,High,Billing Lead,3200.00,USD,2968.46,invoiced in EUR on a USD contract
+R2_CONTRACT_INVOICE_MISMATCH,invoice,INV-10104,Medium,Billing Lead,750.00,USD,695.73,invoice issued and paid on a lost deal
 R3_UNAUTHORIZED_DISCOUNT,deal,D-1043,Medium,VP Sales,1200.00,GBP,1413.09,"20.00% discount, approval pending, cap 15%"
 R3_UNAUTHORIZED_DISCOUNT,deal,D-1044,High,VP Sales,2560.00,EUR,2560.00,"25.00% discount, approval rejected, cap 15%"
 R3_UNAUTHORIZED_DISCOUNT,deal,D-1045,Medium,VP Sales,702.44,USD,651.61,"18.00% discount, approval not_required, cap 15%"
@@ -13,13 +15,21 @@ R4_FAILED_PAYMENT_DUNNING,invoice,INV-10074,High,Billing Support,9360.00,USD,868
 R4_FAILED_PAYMENT_DUNNING,invoice,INV-10075,High,Billing Support,9216.00,GBP,10852.57,12 days past due
 R4_FAILED_PAYMENT_DUNNING,invoice,INV-10076,Medium,Billing Support,12672.00,EUR,12672.00,"expired card, 3 days past due, 1 attempt"
 R4_FAILED_PAYMENT_DUNNING,invoice,INV-10077,Medium,Billing Support,1520.00,USD,1410.02,"bank transfer not received, 4 days past due"
+R4_FAILED_PAYMENT_DUNNING,invoice,INV-10100,High,Billing Support,840.00,EUR,840.00,"status still open, 26 days after its due date, no cash"
+R4_FAILED_PAYMENT_DUNNING,invoice,INV-10102,Medium,Billing Support,500.00,GBP,588.79,"card retry failed after a 700 GBP partial transfer: 500 still due, 5 days late"
 R5_INVOICE_CASH_GAP,invoice,INV-10079,High,AR / Billing Ops,19440.00,EUR,19440.00,"marked paid, no settlement at the bank"
 R5_INVOICE_CASH_GAP,invoice,INV-10080,Medium,AR / Billing Ops,200.00,USD,185.53,"marked paid, only 1,800 of 2,000 received"
 R5_INVOICE_CASH_GAP,invoice,INV-10081,High,AR / Billing Ops,15840.00,GBP,18652.85,"card payment reversed (chargeback), invoice still paid"
 R5_INVOICE_CASH_GAP,invoice,INV-10083,Low,AR / Billing Ops,1250.00,USD,1159.55,"marked paid, ACH debit still pending"
+R5_INVOICE_CASH_GAP,invoice,INV-10105,Low,AR / Billing Ops,1800.00,EUR,1800.00,"paid in USD at the reference rate, without the instructed currency recorded"
+R5_INVOICE_CASH_GAP,invoice,INV-10109,High,AR / Billing Ops,600.00,EUR,600.00,"marked paid, but the cash arrives on 1 December, after the reference date"
 R6_FX_RATE_DISCREPANCY,settlement,STL-50054,Low,Treasury,72.00,USD,66.79,USD invoice paid in EUR at 3.0% below the reference rate
 R6_FX_RATE_DISCREPANCY,settlement,STL-50055,Medium,Treasury,540.00,GBP,635.89,GBP annual invoice paid in EUR at 2.5% below the reference rate
 R7_UNAPPLIED_CASH,settlement,STL-50051,High,AR / Billing Ops,1476.00,EUR,1476.00,cash received with no invoice reference
 R7_UNAPPLIED_CASH,settlement,STL-50052,Low,AR / Billing Ops,85.00,USD,78.85,cash received with no invoice reference
+R7_UNAPPLIED_CASH,settlement,STL-50070,Medium,AR / Billing Ops,360.00,GBP,423.93,customer paid the voided invoice; cash sits on a void document
 R8_DUPLICATE_INVOICE,invoice,INV-10089,High,Billing Lead,1152.00,EUR,1152.00,"second invoice for the same period and amount, issued 2 days later"
 R8_DUPLICATE_INVOICE,invoice,INV-10091,Medium,Billing Lead,384.00,EUR,384.00,"second invoice for the same period and amount, issued 2 days later"
+R9_BILLING_GAP,deal,D-1070,High,Billing Lead,2550.00,EUR,2550.00,billed for August only; September to November periods never invoiced
+R9_BILLING_GAP,deal,D-1071,High,Billing Lead,600.00,USD,556.59,September period skipped between two billed months
+R9_BILLING_GAP,deal,D-1072,High,Billing Lead,6000.00,GBP,7065.47,annual contract renewal (2026-11-20) never invoiced

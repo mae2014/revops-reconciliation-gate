@@ -5,13 +5,14 @@ from __future__ import annotations
 import csv
 import json
 import shutil
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import pytest
 
 from engine.benchmark import main, render, score
 
-from .conftest import ROOT, SAMPLE, edit_csv
+from .conftest import SAMPLE, edit_csv, sample_manifest
 
 ALL_FILES = [p.name for p in SAMPLE.iterdir() if p.is_file()]
 
@@ -41,12 +42,14 @@ def test_perfect_score_passes_and_renders() -> None:
     s = score(SAMPLE)
     assert s["passed"] is True
     text = render(s)
-    assert "Recall      24 / 24" in text
+    n = sample_manifest()["counts"]["expected_findings"]
+    assert f"Recall      {n} / {n}" in text
     assert "Result      PASS" in text
 
 
 def test_a_finding_absent_from_labels_is_a_false_positive(labelled: Path) -> None:
-    _rewrite_expected(labelled, keep=23)  # drop one label: the engine's finding becomes unexpected
+    n = sample_manifest()["counts"]["expected_findings"]
+    _rewrite_expected(labelled, keep=n - 1)  # drop one label: the engine's finding becomes unexpected
     s = score(labelled)
     assert s["precision"]["false_positives"] == 1
     assert s["passed"] is False
@@ -66,9 +69,11 @@ def test_a_label_the_engine_does_not_find_is_a_miss(labelled: Path) -> None:
         "amount_at_risk_reporting_eur": "1.00",
         "scenario": "planted for the test",
     }
-    _rewrite_expected(labelled, keep=24, extra=fake)
+    n = sample_manifest()["counts"]["expected_findings"]
+    _rewrite_expected(labelled, keep=n, extra=fake)
     s = score(labelled)
-    assert s["recall"] == {"found": 24, "expected": 25, "pct": "96.00"}
+    pct = str((Decimal(n) / Decimal(n + 1) * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    assert s["recall"] == {"found": n, "expected": n + 1, "pct": pct}
     assert s["missed"] == [{"rule_id": "R1_UNBILLED_WON", "entity_id": "D-0000", "scenario": "planted for the test"}]
     assert "MISSED      R1_UNBILLED_WON D-0000" in render(s)
     assert s["financial"]["abs_gap_eur"] == "1.00"
@@ -80,7 +85,7 @@ def test_severity_or_amount_disagreement_is_reported(labelled: Path) -> None:
 
     edit_csv(labelled / "expected_findings.csv", tweak)
     s = score(labelled)
-    assert s["amount_exact"]["matching"] == 23
+    assert s["amount_exact"]["matching"] == sample_manifest()["counts"]["expected_findings"] - 1
     assert any(d["amount"][0] == "0.01" for d in s["mismatched_details"])
     assert "DETAIL" in render(s)
 
@@ -106,11 +111,10 @@ def test_blocked_dataset_is_reported_not_scored(labelled: Path) -> None:
 
 
 def test_cli_exit_codes_and_json_output(in_tmp: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    shutil.copytree(ROOT / "blind_test_data", in_tmp / "blind_test_data")
-    assert main(["--data", "blind_test_data", "--out", "out/bench.json"]) == 0
+    assert main(["--data", "sample_data", "--out", "out/bench.json"]) == 0
     written = json.loads((in_tmp / "out" / "bench.json").read_text(encoding="utf-8"))
-    assert written["recall"]["found"] == 29
+    assert written["recall"]["found"] == sample_manifest()["counts"]["expected_findings"]
     assert main(["--data", "../outside"]) == 2
     assert "error: --data" in capsys.readouterr().err
-    _rewrite_expected(in_tmp / "sample_data", keep=20)
+    _rewrite_expected(in_tmp / "sample_data", keep=sample_manifest()["counts"]["expected_findings"] - 4)
     assert main(["--data", "sample_data"]) == 1

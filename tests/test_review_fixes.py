@@ -152,15 +152,14 @@ def test_duplicate_copy_is_not_also_reported_as_a_contract_mismatch(tmp_path: Pa
 def test_register_adds_up_to_the_consolidated_at_risk_figures() -> None:
     doc = json.loads((ROOT / "ui" / "sample_run.json").read_text(encoding="utf-8"))
     by_rule = {k: Decimal(v) for k, v in doc["summary"]["at_risk_eur_by_rule"].items()}
+    by_exposure = {k: Decimal(v) for k, v in doc["summary"]["at_risk_eur_by_exposure"].items()}
     k = doc["kpis"]["consolidated_eur"]
-    leakage = ("R1_UNBILLED_WON", "R2_CONTRACT_INVOICE_MISMATCH", "R3_UNAUTHORIZED_DISCOUNT", "R5_INVOICE_CASH_GAP",
-               "R6_FX_RATE_DISCREPANCY")  # fmt: skip
-    assert Decimal(k["revenue_leakage_at_risk"]) == sum(by_rule[r] for r in leakage)
+    assert Decimal(k["revenue_leakage_at_risk"]) == by_exposure["revenue_leakage"]
     assert Decimal(k["collections_at_risk"]) == by_rule["R4_FAILED_PAYMENT_DUNNING"]
     assert Decimal(k["unapplied_cash_amount"]) == by_rule["R7_UNAPPLIED_CASH"]
     assert Decimal(k["billing_integrity_at_risk"]) == by_rule["R8_DUPLICATE_INVOICE"]
     lines = sum(Decimal(f["amount_at_risk_reporting_eur"]) for f in doc["findings"])
-    assert lines == sum(by_rule.values())
+    assert lines == sum(by_rule.values()) == sum(by_exposure.values())
 
 
 # ---- integrity claims stay honest ---------------------------------------------------------------

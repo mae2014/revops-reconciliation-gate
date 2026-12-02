@@ -64,6 +64,7 @@ def evaluate(ctx: Context) -> list[Finding]:
                         if dup["status"] != "paid"
                         else "Refund or credit the duplicate payment and void the duplicate."
                     ),
+                    exposure="duplicate_billing",
                 )
             )
     return out

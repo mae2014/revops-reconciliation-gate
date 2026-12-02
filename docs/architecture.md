@@ -32,7 +32,7 @@ local helpers.
 flowchart LR
   CSV[(5 CSV exports)] --> S[schema.py<br/>contracts, limits]
   S -- anomaly --> B[blocked report<br/>RRG-E100]
-  S -- valid --> R[rules R1–R8]
+  S -- valid --> R[rules R1–R9]
   R --> K[kpis.py]
   R --> P[report.py]
   K --> P
@@ -45,7 +45,7 @@ flowchart LR
 | Module | Responsibility | Never does |
 | --- | --- | --- |
 | `schema.py` | Applies the `contracts/` to each file: types, required values, keys, formula prefixes, size and row limits, FX coverage | Repair or guess a value |
-| `rules/r1–r8` | One control each, on typed rows, with thresholds from `revops_policy.csv` | Read a file, or use `float` |
+| `rules/r1–r9` | One control each, on the books as they stood on `as_of`, with thresholds from `revops_policy.csv`; each finding carries its exposure | Read a file, or use `float` |
 | `kpis.py` | ARR, billing and collection figures per currency, then consolidated in EUR at the closing rate | Mix currencies before conversion |
 | `report.py` | Assembles and sorts the findings, adds the banner and limits | Add a timestamp |
 | `audit.py` | Computes SHA-256 hashes, seals the report, pseudonymizes PII, exports a formula-safe CSV | Write the salt |
@@ -171,9 +171,10 @@ Each record states the decision, why it was taken, and what it costs.
 ### ADR-010: The benchmark is honest about its own limit
 
 - **Status:** accepted.
-- **Decision:** a blind set comes from a separate generator, written from the specification with other
-  dates and thresholds, and scored once. The README states that the same project wrote the rules and both
-  generators.
+- **Decision:** an independent author writes the blind set from the written specification only, with
+  other dates and thresholds. It never sees the engine. The data is committed before the engine runs on it
+  and is scored once. When the rules change, a new blind set is written, and the old score is retired
+  rather than re-labelled.
 - **Why:** a perfect score on self-made data proves conformance to the specification, not real-world
   coverage. Saying so is part of the result.
 
@@ -185,8 +186,37 @@ Each record states the decision, why it was taken, and what it costs.
 - **Why:** the repository is a portfolio piece. Reading, running and studying it should be easy, and its
   commercial value stays with the author.
 
+### ADR-012: Point in time on the reference date
+
+- **Status:** accepted.
+- **Decision:** a run sees the books as they stood on `as_of_date`. Invoices issued after it, cash
+  settled after it and deals won after it are left out of every rule and KPI. The report counts them
+  in `data_checks.point_in_time`.
+- **Why:** month-end reviews are often run on later exports. Without the cut, an invoice issued on
+  3 December hides a deal left unbilled in November, and December cash pays November invoices.
+- **Cost:** a run on an old date gives the old picture, by design. Rerunning on the latest date
+  shows what was fixed since.
+
+### ADR-013: Every finding has an exposure, and exposures are never added together
+
+- **Status:** accepted.
+- **Decision:** each finding says which way the money goes:
+  - `revenue_leakage`: money the company should have billed or collected;
+  - `customer_liability`: money it may owe back;
+  - `to_verify`: incomplete, with the direction not known yet;
+  - `collections`, `unapplied_cash` and `duplicate_billing`.
+
+  Each exposure has its own KPI.
+- **Why:** adding an overpayment by a customer to unbilled revenue overstates leakage and hides a
+  refund the company owes. A finance reader needs the direction before the amount.
+- **Cost:** the headline "revenue leakage" figure is lower than the sum of all findings. The other
+  exposures are shown next to it, so nothing is hidden.
+
 ## 5. Known limits and next steps
 
+- **Contract end dates:** the CRM export has no end date, so a won contract is expected to bill until
+  the reference date. A customer who churned without the CRM being updated shows as a billing gap
+  (R9). That is a real control finding, but it needs a human check.
 - **Real data:** all data is synthetic. A first pilot on a real export will expose formats and edge
   cases the contracts do not yet describe.
 - **Dependencies:** development tools are pinned, but their own dependencies are not yet locked with hashes.

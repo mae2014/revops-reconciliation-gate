@@ -15,7 +15,7 @@ from engine.cli import main
 from engine.report import build
 from engine.schema import ContractError, load_contract, load_dataset
 
-from .conftest import AS_OF, ROOT, SAMPLE, edit_csv
+from .conftest import AS_OF, ROOT, SAMPLE, edit_csv, sample_manifest
 
 SALT = "a-secret-salt-of-32-bytes-123456"
 
@@ -46,7 +46,7 @@ def test_export_neutralizes_formulas_even_if_they_reach_the_report(tmp_path):
     doc["findings"][0]["account_name"] = "=CMD|' /C calc'!A0"
     doc["findings"][1]["recommended_action"] = '@HYPERLINK("http://x")'
     out = tmp_path / "f.csv"
-    assert export_csv(doc, out) == 24
+    assert export_csv(doc, out) == sample_manifest()["counts"]["expected_findings"]
     rows = list(csv.DictReader(out.open(encoding="utf-8")))
     assert rows[0]["account_name"] == "'=CMD|' /C calc'!A0"
     assert rows[1]["recommended_action"].startswith("'@")
@@ -300,5 +300,5 @@ def test_cli_export_writes_a_formula_safe_register(in_tmp: Path) -> None:
         == 0
     )
     rows = list(csv.DictReader((in_tmp / "out" / "findings.csv").open(encoding="utf-8")))
-    assert len(rows) == 24
+    assert len(rows) == sample_manifest()["counts"]["expected_findings"]
     assert rows[0]["severity"] == "High"

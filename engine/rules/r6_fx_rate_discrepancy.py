@@ -63,6 +63,7 @@ def evaluate(ctx: Context) -> list[Finding]:
                     if deviation_pct < 0
                     else "Confirm the conversion with the bank: the customer may have overpaid."
                 ),
+                exposure="revenue_leakage" if deviation_pct < 0 else "customer_liability",
             )
         )
     return out

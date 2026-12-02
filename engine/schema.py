@@ -417,11 +417,18 @@ def _fx_coverage(tables: dict[str, Table], as_of: date) -> list[Anomaly]:
         | {r["instructed_currency"] for r in tables["bank_settlements"].rows if r["instructed_currency"]}
     )
     needed: set[tuple[date, str, str]] = {(as_of, c, "FX-R1") for c in used if c != "EUR"}
+    paid_ccy = {r["invoice_id"]: r["currency"] for r in tables["billing_invoices"].rows if r["status"] == "paid"}
     for r in tables["bank_settlements"].rows:
-        if r["status"] == "settled" and r["instructed_currency"] and r["instructed_currency"] != r["currency"]:
-            needed |= {
-                (r["settlement_date"], c, "FX-R2") for c in (r["currency"], r["instructed_currency"]) if c != "EUR"
-            }
+        if r["status"] != "settled" or r["settlement_date"] > as_of:  # later cash is out of the run
+            continue
+        effective = r["instructed_currency"] or r["currency"]
+        pairs: set[str] = set()
+        if r["instructed_currency"] and r["instructed_currency"] != r["currency"]:
+            pairs |= {r["currency"], r["instructed_currency"]}  # R6
+        target = paid_ccy.get(r["invoice_id"]) if r["invoice_id"] else None
+        if target and target != effective:
+            pairs |= {effective, target}  # R5: other-currency cash converted into the invoice currency
+        needed |= {(r["settlement_date"], c, "FX-R2") for c in pairs if c != "EUR"}
     return [
         Anomaly("fx_rates.csv", None, "rate_date", day.isoformat(), f"a EUR/{ccy} rate on {day} ({rule})")
         for day, ccy, rule in sorted(needed)

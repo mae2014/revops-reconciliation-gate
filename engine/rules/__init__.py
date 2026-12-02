@@ -1,4 +1,4 @@
-"""The eight deterministic rules, in evaluation order."""
+"""The nine deterministic rules, in evaluation order."""
 
 from . import (
     r1_unbilled_won,
@@ -9,6 +9,7 @@ from . import (
     r6_fx_rate_discrepancy,
     r7_unapplied_cash,
     r8_duplicate_invoice,
+    r9_billing_gap,
 )
 
 RULES = (
@@ -20,4 +21,5 @@ RULES = (
     r6_fx_rate_discrepancy,
     r7_unapplied_cash,
     r8_duplicate_invoice,
+    r9_billing_gap,
 )

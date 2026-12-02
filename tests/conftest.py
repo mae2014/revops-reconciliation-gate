@@ -180,3 +180,10 @@ def sample_copy(tmp_path: Path) -> Path:
     for name in INPUTS:
         shutil.copy(SAMPLE / name, dst / name)
     return dst
+
+
+def sample_manifest() -> dict:
+    """Counts and decoys of the development set, so tests follow the generator instead of copying numbers."""
+    import json  # noqa: PLC0415
+
+    return json.loads((ROOT / "sample_data" / "manifest.json").read_text(encoding="utf-8"))

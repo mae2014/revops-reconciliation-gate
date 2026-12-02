@@ -11,7 +11,7 @@ from engine.benchmark import score
 from engine.cli import main
 from engine.report import build
 
-from .conftest import AS_OF, ROOT, SAMPLE, make_dataset, run
+from .conftest import AS_OF, ROOT, SAMPLE, make_dataset, run, sample_manifest
 
 BLIND = ROOT / "blind_test_data"
 
@@ -51,21 +51,22 @@ def test_ground_truth_exact_match_on_sample():
     doc = build(SAMPLE, AS_OF)
     assert doc["status"] == "ok"
     expected = _expected(SAMPLE)
-    assert len(expected) == 24
+    assert len(expected) == sample_manifest()["counts"]["expected_findings"]
     assert _got(doc) - expected == set(), "false positives"
     assert expected - _got(doc) == set(), "missed findings"
-    assert len(doc["findings"]) == 24
+    assert len(doc["findings"]) == sample_manifest()["counts"]["expected_findings"]
 
 
 def test_no_decoy_fires_on_sample():
     decoys = json.loads((SAMPLE / "manifest.json").read_text(encoding="utf-8"))["decoys"]
-    assert len(decoys) == 13
+    assert len(decoys) == len(sample_manifest()["decoys"]) >= 13
     flagged = {k for f in build(SAMPLE, AS_OF)["findings"] for k in (f["deal_id"], f["entity_id"])}
     assert flagged.isdisjoint(decoys)
 
 
 def test_benchmark_sample_and_blind_pass():
-    for folder, n in ((SAMPLE, 24), (BLIND, 29)):
+    for folder in (SAMPLE, BLIND):
+        n = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["counts"]["expected_findings"]
         s = score(folder)
         assert s["passed"], s
         assert (s["recall"]["found"], s["recall"]["expected"]) == (n, n)
@@ -77,11 +78,13 @@ def test_benchmark_sample_and_blind_pass():
 
 def test_blind_set_uses_other_thresholds_and_as_of():
     manifest = json.loads((BLIND / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["as_of_date"] == "2026-12-31"
+    assert manifest["as_of_date"] == "2027-01-31"
     with (BLIND / "revops_policy.csv").open(encoding="utf-8") as f:
         pol = {r["policy_key"]: r["value"] for r in csv.DictReader(f)}
-    assert pol["max_discount_pct_without_approval"] == "12"
-    assert pol["fx_tolerance_pct"] == "1.50"
+    with (ROOT / "sample_data" / "revops_policy.csv").open(encoding="utf-8") as f:
+        sample = {r["policy_key"]: r["value"] for r in csv.DictReader(f)}
+    assert all(pol[k] != sample[k] for k in sample), "every threshold differs from the development set"
+    assert len(manifest["decoys"]) >= 20
 
 
 def test_run_is_byte_identical_across_runs(in_tmp):
@@ -99,16 +102,9 @@ def test_run_json_contract():
     assert doc["banner"].startswith("Synthetic Demo Data")
     assert set(doc["kpis"]["by_currency"]) == {"EUR", "USD", "GBP"}
     assert doc["kpis"]["reporting_currency"] == "EUR"
-    assert doc["summary"]["by_rule"] == {
-        "R1_UNBILLED_WON": 3,
-        "R2_CONTRACT_INVOICE_MISMATCH": 4,
-        "R3_UNAUTHORIZED_DISCOUNT": 3,
-        "R4_FAILED_PAYMENT_DUNNING": 4,
-        "R5_INVOICE_CASH_GAP": 4,
-        "R6_FX_RATE_DISCREPANCY": 2,
-        "R7_UNAPPLIED_CASH": 2,
-        "R8_DUPLICATE_INVOICE": 2,
-    }
+    manifest = sample_manifest()["expected_findings_by_rule"]
+    assert doc["summary"]["by_rule"] == {rule: manifest.get(rule, 0) for rule in doc["summary"]["by_rule"]}
+    assert len(doc["summary"]["by_rule"]) == 9
     text = json.dumps(doc)
     json.loads(text, parse_float=lambda s: (_ for _ in ()).throw(AssertionError(f"float {s}")))
     assert str(ROOT) not in text

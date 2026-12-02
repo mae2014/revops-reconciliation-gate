@@ -1,11 +1,20 @@
-"""R4 — failed or past-due invoices, as a prioritized dunning queue."""
+"""R4 — unpaid invoices that are due: failed, past due, or open after the due date, as a dunning queue.
+
+The billing status is not trusted alone: the amount is what is still outstanding after the cash
+actually received, and an `open` invoice past its due date is caught too.
+"""
 
 from __future__ import annotations
 
-from .common import Context, Finding, source
+from decimal import Decimal
+
+from ..schema import Row
+from .common import Context, Finding, money, source
+from .r5_invoice_cash_gap import instructed
 
 OWNER = "Billing Support"
 RULE_ID = "R4_FAILED_PAYMENT_DUNNING"
+ZERO = Decimal(0)
 
 ACTIONS = {
     "card_declined": "Ask the customer for another card or a bank transfer; retry after confirmation.",
@@ -15,12 +24,32 @@ ACTIONS = {
 }
 
 
+def cash_received(inv: Row, moves: list[Row]) -> Decimal:
+    """Settled cash in the invoice currency, by effective instructed amount."""
+    return sum(
+        (instructed(s)[1] for s in moves if s["status"] == "settled" and instructed(s)[0] == inv["currency"]),
+        ZERO,
+    )
+
+
 def evaluate(ctx: Context) -> list[Finding]:
     ds, policy, as_of = ctx.ds, ctx.policy, ctx.as_of
     deals = ds.deals_by_id
+    by_invoice: dict[str, list[Row]] = {}
+    for s in ds.settlements.rows:
+        if s["invoice_id"]:
+            by_invoice.setdefault(s["invoice_id"], []).append(s)
     out = []
     for inv in ds.invoices.rows:
-        if inv["status"] not in ("failed", "past_due"):
+        status = inv["status"]
+        overdue_open = status == "open" and inv["due_date"] < as_of
+        if status not in ("failed", "past_due") and not overdue_open:
+            continue
+        moves = by_invoice.get(inv["invoice_id"], [])
+        total = inv["billed_amount"] + inv["tax_amount"]
+        received = cash_received(inv, moves)
+        outstanding = total - received
+        if outstanding <= policy.amount_tolerance:
             continue
         d = deals[inv["deal_id"]]
         days = max(0, (as_of - inv["due_date"]).days)
@@ -36,12 +65,15 @@ def evaluate(ctx: Context) -> list[Finding]:
                 inv["invoice_id"],
                 d,
                 "High" if critical else "Medium",
-                inv["billed_amount"] + inv["tax_amount"],
+                outstanding,
                 inv["currency"],
                 compared={
-                    "status": inv["status"],
+                    "status": status,
                     "due_date": inv["due_date"],
                     "days_past_due": days,
+                    "invoice_total": money(total),
+                    "cash_received": money(received),
+                    "outstanding": money(outstanding),
                     "attempt_count": inv["attempt_count"],
                     "last_failure_reason": inv["last_failure_reason"],
                     "critical_attempts": policy.dunning_critical_attempts,
@@ -51,7 +83,8 @@ def evaluate(ctx: Context) -> list[Finding]:
                 sources=[
                     source("billing_invoices.csv", inv["invoice_id"], inv),
                     source("crm_deals.csv", d["deal_id"], d),
-                ],
+                ]
+                + [source("bank_settlements.csv", s["settlement_id"], s) for s in moves],
                 recommended_action=("Escalate today. " + action) if critical else action,
                 extra={
                     "ticket": {
@@ -60,6 +93,7 @@ def evaluate(ctx: Context) -> list[Finding]:
                         "mrr_impact": d["contracted_mrr"],
                     }
                 },
+                exposure="collections",
             )
         )
     return out

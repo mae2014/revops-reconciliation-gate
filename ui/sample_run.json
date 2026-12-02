@@ -13,7 +13,12 @@
     "files_checked": 5,
     "files_passed": 5,
     "label": "Data checks: 5 of 5 passed",
-    "anomalies": []
+    "anomalies": [],
+    "point_in_time": {
+      "invoices_issued_after_as_of": 1,
+      "settlements_after_as_of": 1,
+      "deals_won_after_as_of": 1
+    }
   },
   "policy": {
     "max_discount_pct_without_approval": "15",
@@ -24,9 +29,9 @@
     "fx_tolerance_pct": "1.00"
   },
   "row_counts": {
-    "crm_deals": 64,
-    "billing_invoices": 91,
-    "bank_settlements": 56,
+    "crm_deals": 77,
+    "billing_invoices": 108,
+    "bank_settlements": 70,
     "revops_policy": 6,
     "fx_rates": 244
   },
@@ -39,112 +44,132 @@
     },
     "by_currency": {
       "EUR": {
-        "contracted_arr": "647640.00",
-        "billed_arr": "594240.00",
-        "arr_gap": "53400.00",
-        "collected_cash": "329921.81",
-        "billed_due_to_date": "332568.00",
-        "collected_on_due_to_date": "300456.00",
-        "collection_gap_to_date": "32112.00",
-        "revenue_leakage_at_risk": "57600.00",
-        "collections_at_risk": "12672.00",
+        "contracted_arr": "713640.00",
+        "billed_arr": "631440.00",
+        "arr_gap": "82200.00",
+        "collected_cash": "333761.81",
+        "billed_due_to_date": "339648.00",
+        "collected_on_due_to_date": "304296.00",
+        "collection_gap_to_date": "35352.00",
+        "revenue_leakage_at_risk": "61650.00",
+        "customer_liability_at_risk": "0.00",
+        "to_verify_amount": "1800.00",
+        "collections_at_risk": "13512.00",
         "unapplied_cash_amount": "1476.00",
         "billing_integrity_at_risk": "1536.00",
-        "net_collection_rate_pct": "90.34",
+        "net_collection_rate_pct": "89.59",
         "unapplied_cash_count": 1,
         "invoices_excluded_currency_mismatch": 1
       },
       "USD": {
-        "contracted_arr": "340719.96",
-        "billed_arr": "261939.96",
+        "contracted_arr": "347919.96",
+        "billed_arr": "269139.96",
         "arr_gap": "78780.00",
-        "collected_cash": "42279.96",
-        "billed_due_to_date": "55259.96",
-        "collected_on_due_to_date": "44379.96",
+        "collected_cash": "46769.01",
+        "billed_due_to_date": "57809.96",
+        "collected_on_due_to_date": "46929.96",
         "collection_gap_to_date": "10880.00",
-        "revenue_leakage_at_risk": "17564.44",
+        "revenue_leakage_at_risk": "13714.44",
+        "customer_liability_at_risk": "750.00",
+        "to_verify_amount": "4450.00",
         "collections_at_risk": "10880.00",
         "unapplied_cash_amount": "85.00",
         "billing_integrity_at_risk": "0.00",
-        "net_collection_rate_pct": "80.31",
+        "net_collection_rate_pct": "81.18",
         "unapplied_cash_count": 1,
         "invoices_excluded_currency_mismatch": 0
       },
       "GBP": {
-        "contracted_arr": "253920.00",
-        "billed_arr": "233760.00",
-        "arr_gap": "20160.00",
-        "collected_cash": "107286.00",
-        "billed_due_to_date": "153942.00",
-        "collected_on_due_to_date": "128886.00",
-        "collection_gap_to_date": "25056.00",
-        "revenue_leakage_at_risk": "19305.00",
-        "collections_at_risk": "9216.00",
-        "unapplied_cash_amount": "0.00",
+        "contracted_arr": "275520.00",
+        "billed_arr": "249360.00",
+        "arr_gap": "26160.00",
+        "collected_cash": "115906.00",
+        "billed_due_to_date": "162342.00",
+        "collected_on_due_to_date": "136786.00",
+        "collection_gap_to_date": "25556.00",
+        "revenue_leakage_at_risk": "25260.00",
+        "customer_liability_at_risk": "45.00",
+        "to_verify_amount": "0.00",
+        "collections_at_risk": "9716.00",
+        "unapplied_cash_amount": "360.00",
         "billing_integrity_at_risk": "0.00",
-        "net_collection_rate_pct": "83.72",
-        "unapplied_cash_count": 0,
+        "net_collection_rate_pct": "84.26",
+        "unapplied_cash_count": 1,
         "invoices_excluded_currency_mismatch": 0
       }
     },
     "consolidated_eur": {
-      "contracted_arr": "1262717.59",
-      "billed_arr": "1112497.82",
-      "arr_gap": "150219.77",
-      "collected_cash": "495480.28",
-      "billed_due_to_date": "565108.41",
-      "collected_on_due_to_date": "493398.23",
-      "collection_gap_to_date": "71710.18",
-      "revenue_leakage_at_risk": "96626.68",
-      "collections_at_risk": "33617.34",
-      "unapplied_cash_amount": "1554.85",
+      "contracted_arr": "1360832.33",
+      "billed_arr": "1174747.09",
+      "arr_gap": "186085.24",
+      "collected_cash": "513635.25",
+      "billed_due_to_date": "584445.56",
+      "collected_on_due_to_date": "508906.59",
+      "collection_gap_to_date": "75538.97",
+      "revenue_leakage_at_risk": "104117.74",
+      "customer_liability_at_risk": "748.72",
+      "to_verify_amount": "5928.01",
+      "collections_at_risk": "35046.13",
+      "unapplied_cash_amount": "1978.78",
       "billing_integrity_at_risk": "1536.00",
-      "net_collection_rate_pct": "87.31",
-      "unapplied_cash_count": 2,
+      "net_collection_rate_pct": "87.08",
+      "unapplied_cash_count": 3,
       "invoices_excluded_currency_mismatch": 1
     }
   },
   "kpi_definitions": {
-    "contracted_arr": "Sum of contracted_mrr x 12 over closed_won deals.",
-    "billed_arr": "Latest non-void invoice of each closed_won deal, annualized (x12 if monthly, x1 if annual). Invoices whose currency differs from the contract are excluded.",
+    "contracted_arr": "Sum of contracted_mrr x 12 over deals won on as_of_date.",
+    "billed_arr": "Latest non-void invoice of each won deal, annualized (x12 if monthly, x1 if annual), counted only if its billing period is still running on as_of_date. Invoices whose currency differs from the contract are excluded.",
     "arr_gap": "contracted_arr - billed_arr.",
     "collected_cash": "Settled movements tied to an invoice, by currency credited.",
     "billed_due_to_date": "Totals incl. tax of non-void invoices due on or before as_of_date, in the contract currency.",
     "collected_on_due_to_date": "Cash received on invoices due to date, by instructed amount in the invoice currency.",
     "collection_gap_to_date": "billed_due_to_date - collected_on_due_to_date.",
     "net_collection_rate_pct": "Cash received on those invoices (instructed amount, invoice currency) / billed_due_to_date x 100. Null when nothing is due.",
-    "revenue_leakage_at_risk": "Sum of amount_at_risk for R1, R2, R3, R5 and R6. An exposure to verify, not a loss.",
-    "collections_at_risk": "Sum of amount_at_risk for R4 (failed or past-due invoices).",
-    "unapplied_cash_amount": "Sum of amount_at_risk for R7 (settled cash with no invoice).",
-    "billing_integrity_at_risk": "Sum of amount_at_risk for R8 (duplicate invoices: customer over-billing risk).",
+    "revenue_leakage_at_risk": "Findings with exposure revenue_leakage: money the company should have billed or collected (R1, R9, R3, R2 underbilled, R5 no_cash and partial, R6 below reference). To verify, not a loss.",
+    "customer_liability_at_risk": "Findings with exposure customer_liability: money the company may owe back (R2 overbilled or without obligation, R5 overpaid, R6 above reference).",
+    "to_verify_amount": "Findings with exposure to_verify: incomplete reconciliations whose direction is not known yet (R2 wrong currency, R5 pending or paid in another currency).",
+    "collections_at_risk": "Findings with exposure collections: outstanding amounts of unpaid due invoices (R4).",
+    "unapplied_cash_amount": "Findings with exposure unapplied_cash: settled cash not applied to a valid invoice (R7).",
+    "billing_integrity_at_risk": "Findings with exposure duplicate_billing: periods billed twice (R8).",
     "consolidated_eur": "Each currency converted at the fx_rates closing rate on as_of_date, then summed. At-risk totals are the sum of the findings' own EUR amounts, so they match the register to the cent."
   },
   "summary": {
-    "findings": 24,
+    "findings": 34,
     "by_rule": {
-      "R1_UNBILLED_WON": 3,
-      "R2_CONTRACT_INVOICE_MISMATCH": 4,
+      "R1_UNBILLED_WON": 4,
+      "R2_CONTRACT_INVOICE_MISMATCH": 5,
       "R3_UNAUTHORIZED_DISCOUNT": 3,
-      "R4_FAILED_PAYMENT_DUNNING": 4,
-      "R5_INVOICE_CASH_GAP": 4,
+      "R4_FAILED_PAYMENT_DUNNING": 6,
+      "R5_INVOICE_CASH_GAP": 6,
       "R6_FX_RATE_DISCREPANCY": 2,
-      "R7_UNAPPLIED_CASH": 2,
-      "R8_DUPLICATE_INVOICE": 2
+      "R7_UNAPPLIED_CASH": 3,
+      "R8_DUPLICATE_INVOICE": 2,
+      "R9_BILLING_GAP": 3
     },
     "by_severity": {
-      "High": 12,
-      "Medium": 8,
-      "Low": 4
+      "High": 18,
+      "Medium": 11,
+      "Low": 5
+    },
+    "at_risk_eur_by_exposure": {
+      "revenue_leakage": "104117.74",
+      "customer_liability": "748.72",
+      "to_verify": "5928.01",
+      "collections": "35046.13",
+      "unapplied_cash": "1978.78",
+      "duplicate_billing": "1536.00"
     },
     "at_risk_eur_by_rule": {
-      "R1_UNBILLED_WON": "39456.25",
-      "R2_CONTRACT_INVOICE_MISMATCH": "12405.12",
+      "R1_UNBILLED_WON": "40356.25",
+      "R2_CONTRACT_INVOICE_MISMATCH": "13100.85",
       "R3_UNAUTHORIZED_DISCOUNT": "4624.70",
-      "R4_FAILED_PAYMENT_DUNNING": "33617.34",
-      "R5_INVOICE_CASH_GAP": "39437.93",
+      "R4_FAILED_PAYMENT_DUNNING": "35046.13",
+      "R5_INVOICE_CASH_GAP": "41837.93",
       "R6_FX_RATE_DISCREPANCY": "702.68",
-      "R7_UNAPPLIED_CASH": "1554.85",
-      "R8_DUPLICATE_INVOICE": "1536.00"
+      "R7_UNAPPLIED_CASH": "1978.78",
+      "R8_DUPLICATE_INVOICE": "1536.00",
+      "R9_BILLING_GAP": "10172.06"
     }
   },
   "known_limits": [
@@ -155,6 +180,10 @@
     {
       "id": "no_dunning_history",
       "description": "R4 sees the current invoice status only, not the dunning history."
+    },
+    {
+      "id": "no_contract_end_date",
+      "description": "The CRM export has no end date: a won contract is expected to bill until as_of_date (R1, R9)."
     },
     {
       "id": "no_revenue_recognition",
@@ -178,6 +207,7 @@
       "amount_at_risk": "35400.00",
       "currency": "EUR",
       "amount_at_risk_reporting_eur": "35400.00",
+      "exposure": "revenue_leakage",
       "evidence": {
         "compared": {
           "close_date": "2026-10-20",
@@ -186,7 +216,10 @@
           "max_days_close_to_invoice": 3,
           "non_void_invoices": 0,
           "billing_cycle": "annual",
-          "first_period_amount": "35400.00"
+          "due_periods": 1,
+          "first_due_period": "2026-10-20",
+          "last_due_period": "2026-10-20",
+          "amount_per_period": "35400.00"
         },
         "sources": [
           {
@@ -196,7 +229,7 @@
           }
         ]
       },
-      "recommended_action": "Issue the first annual invoice for D-1032 or record why billing is on hold."
+      "recommended_action": "Invoice the 1 due annual period(s) of D-1032 or record why billing is on hold."
     },
     {
       "rule_id": "R5_INVOICE_CASH_GAP",
@@ -210,6 +243,7 @@
       "amount_at_risk": "19440.00",
       "currency": "EUR",
       "amount_at_risk_reporting_eur": "19440.00",
+      "exposure": "revenue_leakage",
       "evidence": {
         "compared": {
           "situation": "no_cash",
@@ -217,8 +251,10 @@
           "settled_cash": "0.00",
           "pending_cash": "0.00",
           "gap": "19440.00",
+          "other_currency_cash_converted": "0.00",
+          "remaining_gap": "19440.00",
           "reversed_cash": "0.00",
-          "ignored_other_currency_movements": 0,
+          "other_currency_movements": 0,
           "amount_tolerance": "0.01"
         },
         "sources": [
@@ -243,6 +279,7 @@
       "amount_at_risk": "15840.00",
       "currency": "GBP",
       "amount_at_risk_reporting_eur": "18652.85",
+      "exposure": "revenue_leakage",
       "evidence": {
         "compared": {
           "situation": "no_cash",
@@ -250,8 +287,10 @@
           "settled_cash": "0.00",
           "pending_cash": "0.00",
           "gap": "15840.00",
+          "other_currency_cash_converted": "0.00",
+          "remaining_gap": "15840.00",
           "reversed_cash": "15840.00",
-          "ignored_other_currency_movements": 0,
+          "other_currency_movements": 0,
           "amount_tolerance": "0.01"
         },
         "sources": [
@@ -281,11 +320,15 @@
       "amount_at_risk": "9216.00",
       "currency": "GBP",
       "amount_at_risk_reporting_eur": "10852.57",
+      "exposure": "collections",
       "evidence": {
         "compared": {
           "status": "past_due",
           "due_date": "2026-11-18",
           "days_past_due": 12,
+          "invoice_total": "9216.00",
+          "cash_received": "0.00",
+          "outstanding": "9216.00",
           "attempt_count": 1,
           "last_failure_reason": "insufficient_funds",
           "critical_attempts": 2,
@@ -324,9 +367,12 @@
       "amount_at_risk": "9900.00",
       "currency": "USD",
       "amount_at_risk_reporting_eur": "9183.67",
+      "exposure": "revenue_leakage",
       "evidence": {
         "compared": {
           "issue": "underbilled",
+          "deal_stage": "closed_won",
+          "deal_close_date": "2026-10-12",
           "billed_amount": "900.00",
           "invoice_currency": "USD",
           "expected_amount": "10800.00",
@@ -362,11 +408,15 @@
       "amount_at_risk": "9360.00",
       "currency": "USD",
       "amount_at_risk_reporting_eur": "8682.75",
+      "exposure": "collections",
       "evidence": {
         "compared": {
           "status": "failed",
           "due_date": "2026-11-12",
           "days_past_due": 18,
+          "invoice_total": "9360.00",
+          "cash_received": "0.00",
+          "outstanding": "9360.00",
           "attempt_count": 3,
           "last_failure_reason": "card_declined",
           "critical_attempts": 2,
@@ -394,6 +444,48 @@
       }
     },
     {
+      "rule_id": "R9_BILLING_GAP",
+      "entity_type": "deal",
+      "entity_id": "D-1072",
+      "deal_id": "D-1072",
+      "account_name": "Elder Archives Ltd",
+      "owner": "Billing Lead",
+      "account_executive": "A. Kamau",
+      "severity": "High",
+      "amount_at_risk": "6000.00",
+      "currency": "GBP",
+      "amount_at_risk_reporting_eur": "7065.47",
+      "exposure": "revenue_leakage",
+      "evidence": {
+        "compared": {
+          "close_date": "2025-11-20",
+          "as_of_date": "2026-11-30",
+          "billing_cycle": "annual",
+          "due_periods": 2,
+          "billed_periods": 1,
+          "unbilled_periods": 1,
+          "unbilled_period_starts": [
+            "2026-11-20"
+          ],
+          "amount_per_period": "6000.00",
+          "max_days_close_to_invoice": 3
+        },
+        "sources": [
+          {
+            "file": "crm_deals.csv",
+            "key": "D-1072",
+            "line": 68
+          },
+          {
+            "file": "billing_invoices.csv",
+            "key": "INV-10096",
+            "line": 97
+          }
+        ]
+      },
+      "recommended_action": "Invoice the 1 unbilled period(s) of D-1072, or record the cancellation or pause in the CRM."
+    },
+    {
       "rule_id": "R2_CONTRACT_INVOICE_MISMATCH",
       "entity_type": "invoice",
       "entity_id": "INV-10084",
@@ -405,9 +497,12 @@
       "amount_at_risk": "3200.00",
       "currency": "USD",
       "amount_at_risk_reporting_eur": "2968.46",
+      "exposure": "to_verify",
       "evidence": {
         "compared": {
           "issue": "currency",
+          "deal_stage": "closed_won",
+          "deal_close_date": "2026-11-03",
           "billed_amount": "3200.00",
           "invoice_currency": "EUR",
           "expected_amount": "3200.00",
@@ -443,6 +538,7 @@
       "amount_at_risk": "2560.00",
       "currency": "EUR",
       "amount_at_risk_reporting_eur": "2560.00",
+      "exposure": "revenue_leakage",
       "evidence": {
         "compared": {
           "discount_pct": "25.00",
@@ -463,6 +559,50 @@
       "recommended_action": "Discount was rejected but the deal was signed: escalate to the VP Sales and decide whether to amend the contract."
     },
     {
+      "rule_id": "R9_BILLING_GAP",
+      "entity_type": "deal",
+      "entity_id": "D-1070",
+      "deal_id": "D-1070",
+      "account_name": "Copper Sails Ltd",
+      "owner": "Billing Lead",
+      "account_executive": "A. Kamau",
+      "severity": "High",
+      "amount_at_risk": "2550.00",
+      "currency": "EUR",
+      "amount_at_risk_reporting_eur": "2550.00",
+      "exposure": "revenue_leakage",
+      "evidence": {
+        "compared": {
+          "close_date": "2026-08-05",
+          "as_of_date": "2026-11-30",
+          "billing_cycle": "monthly",
+          "due_periods": 4,
+          "billed_periods": 1,
+          "unbilled_periods": 3,
+          "unbilled_period_starts": [
+            "2026-09-05",
+            "2026-10-05",
+            "2026-11-05"
+          ],
+          "amount_per_period": "850.00",
+          "max_days_close_to_invoice": 3
+        },
+        "sources": [
+          {
+            "file": "crm_deals.csv",
+            "key": "D-1070",
+            "line": 66
+          },
+          {
+            "file": "billing_invoices.csv",
+            "key": "INV-10092",
+            "line": 93
+          }
+        ]
+      },
+      "recommended_action": "Invoice the 3 unbilled period(s) of D-1070, or record the cancellation or pause in the CRM."
+    },
+    {
       "rule_id": "R1_UNBILLED_WON",
       "entity_type": "deal",
       "entity_id": "D-1033",
@@ -474,6 +614,7 @@
       "amount_at_risk": "2240.00",
       "currency": "USD",
       "amount_at_risk_reporting_eur": "2077.92",
+      "exposure": "revenue_leakage",
       "evidence": {
         "compared": {
           "close_date": "2026-11-20",
@@ -482,7 +623,10 @@
           "max_days_close_to_invoice": 3,
           "non_void_invoices": 0,
           "billing_cycle": "monthly",
-          "first_period_amount": "2240.00"
+          "due_periods": 1,
+          "first_due_period": "2026-11-20",
+          "last_due_period": "2026-11-20",
+          "amount_per_period": "2240.00"
         },
         "sources": [
           {
@@ -492,7 +636,7 @@
           }
         ]
       },
-      "recommended_action": "Issue the first monthly invoice for D-1033 or record why billing is on hold."
+      "recommended_action": "Invoice the 1 due monthly period(s) of D-1033 or record why billing is on hold."
     },
     {
       "rule_id": "R1_UNBILLED_WON",
@@ -506,6 +650,7 @@
       "amount_at_risk": "1680.00",
       "currency": "GBP",
       "amount_at_risk_reporting_eur": "1978.33",
+      "exposure": "revenue_leakage",
       "evidence": {
         "compared": {
           "close_date": "2026-11-10",
@@ -514,7 +659,10 @@
           "max_days_close_to_invoice": 3,
           "non_void_invoices": 0,
           "billing_cycle": "monthly",
-          "first_period_amount": "1680.00"
+          "due_periods": 1,
+          "first_due_period": "2026-11-10",
+          "last_due_period": "2026-11-10",
+          "amount_per_period": "1680.00"
         },
         "sources": [
           {
@@ -524,7 +672,7 @@
           }
         ]
       },
-      "recommended_action": "Issue the first monthly invoice for D-1031 or record why billing is on hold."
+      "recommended_action": "Invoice the 1 due monthly period(s) of D-1031 or record why billing is on hold."
     },
     {
       "rule_id": "R7_UNAPPLIED_CASH",
@@ -538,8 +686,11 @@
       "amount_at_risk": "1476.00",
       "currency": "EUR",
       "amount_at_risk_reporting_eur": "1476.00",
+      "exposure": "unapplied_cash",
       "evidence": {
         "compared": {
+          "reason": "no_invoice",
+          "invoice_id": null,
           "settlement_date": "2026-11-23",
           "settled_amount": "1476.00",
           "currency": "EUR",
@@ -568,6 +719,7 @@
       "amount_at_risk": "1152.00",
       "currency": "EUR",
       "amount_at_risk_reporting_eur": "1152.00",
+      "exposure": "duplicate_billing",
       "evidence": {
         "compared": {
           "original_invoice": "INV-10088",
@@ -593,6 +745,177 @@
       "recommended_action": "Void the duplicate before the customer pays it."
     },
     {
+      "rule_id": "R1_UNBILLED_WON",
+      "entity_type": "deal",
+      "entity_id": "D-1079",
+      "deal_id": "D-1079",
+      "account_name": "Maple Analytics SAS",
+      "owner": "Billing Lead",
+      "account_executive": "A. Kamau",
+      "severity": "High",
+      "amount_at_risk": "900.00",
+      "currency": "EUR",
+      "amount_at_risk_reporting_eur": "900.00",
+      "exposure": "revenue_leakage",
+      "evidence": {
+        "compared": {
+          "close_date": "2026-11-10",
+          "as_of_date": "2026-11-30",
+          "days_since_close": 20,
+          "max_days_close_to_invoice": 3,
+          "non_void_invoices": 0,
+          "billing_cycle": "monthly",
+          "due_periods": 1,
+          "first_due_period": "2026-11-10",
+          "last_due_period": "2026-11-10",
+          "amount_per_period": "900.00"
+        },
+        "sources": [
+          {
+            "file": "crm_deals.csv",
+            "key": "D-1079",
+            "line": 75
+          }
+        ]
+      },
+      "recommended_action": "Invoice the 1 due monthly period(s) of D-1079 or record why billing is on hold."
+    },
+    {
+      "rule_id": "R4_FAILED_PAYMENT_DUNNING",
+      "entity_type": "invoice",
+      "entity_id": "INV-10100",
+      "deal_id": "D-1073",
+      "account_name": "Garnet Studios SAS",
+      "owner": "Billing Support",
+      "account_executive": "A. Kamau",
+      "severity": "High",
+      "amount_at_risk": "840.00",
+      "currency": "EUR",
+      "amount_at_risk_reporting_eur": "840.00",
+      "exposure": "collections",
+      "evidence": {
+        "compared": {
+          "status": "open",
+          "due_date": "2026-11-04",
+          "days_past_due": 26,
+          "invoice_total": "840.00",
+          "cash_received": "0.00",
+          "outstanding": "840.00",
+          "attempt_count": 0,
+          "last_failure_reason": null,
+          "critical_attempts": 2,
+          "critical_days_past_due": 7,
+          "contracted_mrr": "700.00"
+        },
+        "sources": [
+          {
+            "file": "billing_invoices.csv",
+            "key": "INV-10100",
+            "line": 101
+          },
+          {
+            "file": "crm_deals.csv",
+            "key": "D-1073",
+            "line": 69
+          }
+        ]
+      },
+      "recommended_action": "Escalate today. Check the bank remittance with the customer and send a reminder with the payment details.",
+      "ticket": {
+        "queue": "billing_support",
+        "failure_reason": null,
+        "mrr_impact": "700.00"
+      }
+    },
+    {
+      "rule_id": "R5_INVOICE_CASH_GAP",
+      "entity_type": "invoice",
+      "entity_id": "INV-10109",
+      "deal_id": "D-1080",
+      "account_name": "Nectar Juices SAS",
+      "owner": "AR / Billing Ops",
+      "account_executive": "A. Kamau",
+      "severity": "High",
+      "amount_at_risk": "600.00",
+      "currency": "EUR",
+      "amount_at_risk_reporting_eur": "600.00",
+      "exposure": "revenue_leakage",
+      "evidence": {
+        "compared": {
+          "situation": "no_cash",
+          "invoice_total": "600.00",
+          "settled_cash": "0.00",
+          "pending_cash": "0.00",
+          "gap": "600.00",
+          "other_currency_cash_converted": "0.00",
+          "remaining_gap": "600.00",
+          "reversed_cash": "0.00",
+          "other_currency_movements": 0,
+          "amount_tolerance": "0.01"
+        },
+        "sources": [
+          {
+            "file": "billing_invoices.csv",
+            "key": "INV-10109",
+            "line": 110
+          }
+        ]
+      },
+      "recommended_action": "Reopen the invoice and trace the payment with the bank; chase the customer if none."
+    },
+    {
+      "rule_id": "R9_BILLING_GAP",
+      "entity_type": "deal",
+      "entity_id": "D-1071",
+      "deal_id": "D-1071",
+      "account_name": "Delta Ferries Inc",
+      "owner": "Billing Lead",
+      "account_executive": "A. Kamau",
+      "severity": "High",
+      "amount_at_risk": "600.00",
+      "currency": "USD",
+      "amount_at_risk_reporting_eur": "556.59",
+      "exposure": "revenue_leakage",
+      "evidence": {
+        "compared": {
+          "close_date": "2026-08-12",
+          "as_of_date": "2026-11-30",
+          "billing_cycle": "monthly",
+          "due_periods": 4,
+          "billed_periods": 3,
+          "unbilled_periods": 1,
+          "unbilled_period_starts": [
+            "2026-09-12"
+          ],
+          "amount_per_period": "600.00",
+          "max_days_close_to_invoice": 3
+        },
+        "sources": [
+          {
+            "file": "crm_deals.csv",
+            "key": "D-1071",
+            "line": 67
+          },
+          {
+            "file": "billing_invoices.csv",
+            "key": "INV-10093",
+            "line": 94
+          },
+          {
+            "file": "billing_invoices.csv",
+            "key": "INV-10094",
+            "line": 95
+          },
+          {
+            "file": "billing_invoices.csv",
+            "key": "INV-10095",
+            "line": 96
+          }
+        ]
+      },
+      "recommended_action": "Invoice the 1 unbilled period(s) of D-1071, or record the cancellation or pause in the CRM."
+    },
+    {
       "rule_id": "R4_FAILED_PAYMENT_DUNNING",
       "entity_type": "invoice",
       "entity_id": "INV-10076",
@@ -604,11 +927,15 @@
       "amount_at_risk": "12672.00",
       "currency": "EUR",
       "amount_at_risk_reporting_eur": "12672.00",
+      "exposure": "collections",
       "evidence": {
         "compared": {
           "status": "failed",
           "due_date": "2026-11-27",
           "days_past_due": 3,
+          "invoice_total": "12672.00",
+          "cash_received": "0.00",
+          "outstanding": "12672.00",
           "attempt_count": 1,
           "last_failure_reason": "expired_card",
           "critical_attempts": 2,
@@ -647,6 +974,7 @@
       "amount_at_risk": "1200.00",
       "currency": "GBP",
       "amount_at_risk_reporting_eur": "1413.09",
+      "exposure": "revenue_leakage",
       "evidence": {
         "compared": {
           "discount_pct": "20.00",
@@ -678,11 +1006,15 @@
       "amount_at_risk": "1520.00",
       "currency": "USD",
       "amount_at_risk_reporting_eur": "1410.02",
+      "exposure": "collections",
       "evidence": {
         "compared": {
           "status": "past_due",
           "due_date": "2026-11-26",
           "days_past_due": 4,
+          "invoice_total": "1520.00",
+          "cash_received": "0.00",
+          "outstanding": "1520.00",
           "attempt_count": 0,
           "last_failure_reason": null,
           "critical_attempts": 2,
@@ -710,6 +1042,47 @@
       }
     },
     {
+      "rule_id": "R2_CONTRACT_INVOICE_MISMATCH",
+      "entity_type": "invoice",
+      "entity_id": "INV-10104",
+      "deal_id": "D-1076",
+      "account_name": "Jasper Outdoor Inc",
+      "owner": "Billing Lead",
+      "account_executive": "A. Kamau",
+      "severity": "Medium",
+      "amount_at_risk": "750.00",
+      "currency": "USD",
+      "amount_at_risk_reporting_eur": "695.73",
+      "exposure": "customer_liability",
+      "evidence": {
+        "compared": {
+          "issue": "no_billing_obligation",
+          "deal_stage": "closed_lost",
+          "deal_close_date": "2026-10-15",
+          "billed_amount": "750.00",
+          "invoice_currency": "USD",
+          "expected_amount": "750.00",
+          "contract_currency": "USD",
+          "contracted_mrr": "750.00",
+          "billing_cycle": "monthly",
+          "amount_tolerance": "0.01"
+        },
+        "sources": [
+          {
+            "file": "billing_invoices.csv",
+            "key": "INV-10104",
+            "line": 105
+          },
+          {
+            "file": "crm_deals.csv",
+            "key": "D-1076",
+            "line": 72
+          }
+        ]
+      },
+      "recommended_action": "Check the deal stage with Sales; if the deal is not won, void or credit the invoice."
+    },
+    {
       "rule_id": "R3_UNAUTHORIZED_DISCOUNT",
       "entity_type": "deal",
       "entity_id": "D-1045",
@@ -721,6 +1094,7 @@
       "amount_at_risk": "702.44",
       "currency": "USD",
       "amount_at_risk_reporting_eur": "651.61",
+      "exposure": "revenue_leakage",
       "evidence": {
         "compared": {
           "discount_pct": "18.00",
@@ -752,6 +1126,7 @@
       "amount_at_risk": "540.00",
       "currency": "GBP",
       "amount_at_risk_reporting_eur": "635.89",
+      "exposure": "revenue_leakage",
       "evidence": {
         "compared": {
           "settlement_date": "2026-11-05",
@@ -784,6 +1159,96 @@
       "recommended_action": "Ask the bank for the conversion details and claim the difference, or agree the rate source with the customer."
     },
     {
+      "rule_id": "R4_FAILED_PAYMENT_DUNNING",
+      "entity_type": "invoice",
+      "entity_id": "INV-10102",
+      "deal_id": "D-1074",
+      "account_name": "Hazel Opticians Ltd",
+      "owner": "Billing Support",
+      "account_executive": "A. Kamau",
+      "severity": "Medium",
+      "amount_at_risk": "500.00",
+      "currency": "GBP",
+      "amount_at_risk_reporting_eur": "588.79",
+      "exposure": "collections",
+      "evidence": {
+        "compared": {
+          "status": "failed",
+          "due_date": "2026-11-25",
+          "days_past_due": 5,
+          "invoice_total": "1200.00",
+          "cash_received": "700.00",
+          "outstanding": "500.00",
+          "attempt_count": 1,
+          "last_failure_reason": "card_declined",
+          "critical_attempts": 2,
+          "critical_days_past_due": 7,
+          "contracted_mrr": "1000.00"
+        },
+        "sources": [
+          {
+            "file": "billing_invoices.csv",
+            "key": "INV-10102",
+            "line": 103
+          },
+          {
+            "file": "crm_deals.csv",
+            "key": "D-1074",
+            "line": 70
+          },
+          {
+            "file": "bank_settlements.csv",
+            "key": "STL-50065",
+            "line": 66
+          }
+        ]
+      },
+      "recommended_action": "Ask the customer for another card or a bank transfer; retry after confirmation.",
+      "ticket": {
+        "queue": "billing_support",
+        "failure_reason": "card_declined",
+        "mrr_impact": "1000.00"
+      }
+    },
+    {
+      "rule_id": "R7_UNAPPLIED_CASH",
+      "entity_type": "settlement",
+      "entity_id": "STL-50070",
+      "deal_id": "D-1078",
+      "account_name": "Lark Bookshops Ltd",
+      "owner": "AR / Billing Ops",
+      "account_executive": "A. Kamau",
+      "severity": "Medium",
+      "amount_at_risk": "360.00",
+      "currency": "GBP",
+      "amount_at_risk_reporting_eur": "423.93",
+      "exposure": "unapplied_cash",
+      "evidence": {
+        "compared": {
+          "reason": "void_invoice",
+          "invoice_id": "INV-10106",
+          "settlement_date": "2026-11-15",
+          "settled_amount": "360.00",
+          "currency": "GBP",
+          "payment_method": "card",
+          "days_unapplied": 15
+        },
+        "sources": [
+          {
+            "file": "bank_settlements.csv",
+            "key": "STL-50070",
+            "line": 71
+          },
+          {
+            "file": "billing_invoices.csv",
+            "key": "INV-10106",
+            "line": 107
+          }
+        ]
+      },
+      "recommended_action": "The cash was applied to a void invoice: apply it to the live invoice or refund it."
+    },
+    {
       "rule_id": "R8_DUPLICATE_INVOICE",
       "entity_type": "invoice",
       "entity_id": "INV-10091",
@@ -795,6 +1260,7 @@
       "amount_at_risk": "384.00",
       "currency": "EUR",
       "amount_at_risk_reporting_eur": "384.00",
+      "exposure": "duplicate_billing",
       "evidence": {
         "compared": {
           "original_invoice": "INV-10090",
@@ -831,9 +1297,12 @@
       "amount_at_risk": "200.00",
       "currency": "EUR",
       "amount_at_risk_reporting_eur": "200.00",
+      "exposure": "revenue_leakage",
       "evidence": {
         "compared": {
           "issue": "underbilled",
+          "deal_stage": "closed_won",
+          "deal_close_date": "2026-11-05",
           "billed_amount": "1000.00",
           "invoice_currency": "EUR",
           "expected_amount": "1200.00",
@@ -869,6 +1338,7 @@
       "amount_at_risk": "200.00",
       "currency": "USD",
       "amount_at_risk_reporting_eur": "185.53",
+      "exposure": "revenue_leakage",
       "evidence": {
         "compared": {
           "situation": "partial",
@@ -876,8 +1346,10 @@
           "settled_cash": "1800.00",
           "pending_cash": "0.00",
           "gap": "200.00",
+          "other_currency_cash_converted": "0.00",
+          "remaining_gap": "200.00",
           "reversed_cash": "0.00",
-          "ignored_other_currency_movements": 0,
+          "other_currency_movements": 0,
           "amount_tolerance": "0.01"
         },
         "sources": [
@@ -898,6 +1370,47 @@
     {
       "rule_id": "R5_INVOICE_CASH_GAP",
       "entity_type": "invoice",
+      "entity_id": "INV-10105",
+      "deal_id": "D-1077",
+      "account_name": "Kelp Aquaculture AS",
+      "owner": "AR / Billing Ops",
+      "account_executive": "A. Kamau",
+      "severity": "Low",
+      "amount_at_risk": "1800.00",
+      "currency": "EUR",
+      "amount_at_risk_reporting_eur": "1800.00",
+      "exposure": "to_verify",
+      "evidence": {
+        "compared": {
+          "situation": "paid_in_other_currency",
+          "invoice_total": "1800.00",
+          "settled_cash": "0.00",
+          "pending_cash": "0.00",
+          "gap": "1800.00",
+          "other_currency_cash_converted": "1800.00",
+          "remaining_gap": "0.00",
+          "reversed_cash": "0.00",
+          "other_currency_movements": 1,
+          "amount_tolerance": "0.01"
+        },
+        "sources": [
+          {
+            "file": "billing_invoices.csv",
+            "key": "INV-10105",
+            "line": 106
+          },
+          {
+            "file": "bank_settlements.csv",
+            "key": "STL-50068",
+            "line": 69
+          }
+        ]
+      },
+      "recommended_action": "Record the payment currency on the settlement and confirm the conversion with the customer; then close the invoice."
+    },
+    {
+      "rule_id": "R5_INVOICE_CASH_GAP",
+      "entity_type": "invoice",
       "entity_id": "INV-10083",
       "deal_id": "D-1058",
       "account_name": "Fern Logistics Inc",
@@ -907,6 +1420,7 @@
       "amount_at_risk": "1250.00",
       "currency": "USD",
       "amount_at_risk_reporting_eur": "1159.55",
+      "exposure": "to_verify",
       "evidence": {
         "compared": {
           "situation": "pending_only",
@@ -914,8 +1428,10 @@
           "settled_cash": "0.00",
           "pending_cash": "1250.00",
           "gap": "1250.00",
+          "other_currency_cash_converted": "0.00",
+          "remaining_gap": "1250.00",
           "reversed_cash": "0.00",
-          "ignored_other_currency_movements": 0,
+          "other_currency_movements": 0,
           "amount_tolerance": "0.01"
         },
         "sources": [
@@ -945,8 +1461,11 @@
       "amount_at_risk": "85.00",
       "currency": "USD",
       "amount_at_risk_reporting_eur": "78.85",
+      "exposure": "unapplied_cash",
       "evidence": {
         "compared": {
+          "reason": "no_invoice",
+          "invoice_id": null,
           "settlement_date": "2026-11-26",
           "settled_amount": "85.00",
           "currency": "USD",
@@ -975,6 +1494,7 @@
       "amount_at_risk": "72.00",
       "currency": "USD",
       "amount_at_risk_reporting_eur": "66.79",
+      "exposure": "revenue_leakage",
       "evidence": {
         "compared": {
           "settlement_date": "2026-11-17",
@@ -1018,9 +1538,12 @@
       "amount_at_risk": "45.00",
       "currency": "GBP",
       "amount_at_risk_reporting_eur": "52.99",
+      "exposure": "customer_liability",
       "evidence": {
         "compared": {
           "issue": "overbilled",
+          "deal_stage": "closed_won",
+          "deal_close_date": "2026-10-26",
           "billed_amount": "495.00",
           "invoice_currency": "GBP",
           "expected_amount": "450.00",
@@ -1048,9 +1571,9 @@
   "audit_trail": {
     "algorithm": "sha256",
     "inputs": {
-      "crm_deals.csv": "ce4cc1a85ab7d3c37c49d61066a47d13a63f7b7f35b572281246d4ae3994d06f",
-      "billing_invoices.csv": "127d6e230e6eef9741927270f9a520a071578bcd721223fe2e704254cb837700",
-      "bank_settlements.csv": "890bdb00c08a080b24da6d10e9a0b92d931d1fc1f411ba99e1ac0ff7eefef1c5",
+      "crm_deals.csv": "ec37ba48b29029e39fe7bf443cf2ecf3f1eea3ddecdca2a736bc7459e82aa98a",
+      "billing_invoices.csv": "e81edfe4223eaba840b515fd6b8801e952975a6354c94fa24f336d081127edab",
+      "bank_settlements.csv": "f481e2ff796ed989b09b9e31ae13dbee0976a87ac82e8e263306bcdc6640655a",
       "revops_policy.csv": "47c9f1e3acdb141ec63ad9ffe1218e42a6362cb3c56072828d8cfffd0a5e35bb",
       "fx_rates.csv": "1f33a0761f61746730902846653a7b8ecbfe28811f7aaa13a9a2d879d4c5fc10"
     },
@@ -1061,8 +1584,8 @@
       "fx_rates.contract.json": "33aacaa47cb00b794b8a763fe5c5b616adfbb0da90aa50a8bb2892096ea79e6b",
       "revops_policy.contract.json": "8d92df0860e5ec905bff31e50cd07da452a3ffdefa89df443c7f138954113c41"
     },
-    "engine_source": "f0f9cf5a5814e03600071ba2c2dc526ec83df18beaecec510ad66f6817a8ea9f",
-    "report_body_sha256": "615e5804cb7f63475c630be619e547d689e03d6ad11817cb80636a51da79c576",
+    "engine_source": "b98ef20f1eb199248d91a61173795063b96a97c17255c6cf77b665aa59b91892",
+    "report_body_sha256": "f747d72f53f28901c213c6ab525d3b0ac12fadac69b137719b5a47e424dc120a",
     "note": "report_body_sha256 covers this document with that field blank; run.json.sha256 covers the file as written."
   }
 }

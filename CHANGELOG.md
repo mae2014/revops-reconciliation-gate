@@ -6,6 +6,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed (step 7, part B: rules v2, after the independent review)
+These change results, so the first blind benchmark (29 of 29, scored before the change) no longer
+applies. It stays in the Git history, and a new blind set was written for the new rules (see README).
+- **Point in time:** invoices, cash and wins dated after `as_of_date` are left out and counted in
+  `data_checks.point_in_time`.
+- **R9 Billing gap (new):** won deals whose billing stopped, skipped a period or missed an annual
+  renewal; every unbilled due period is priced.
+- **R1** prices every due period, not only the first.
+- **R4** works from the due date and the cash received: an `open` invoice past due is caught, and
+  partial payments are netted.
+- **R5** converts cash received in another currency (`paid_in_other_currency`, `partial`).
+- **R2** reports an invoice with no won deal behind it (`no_billing_obligation`).
+- **R7** reports cash on a void invoice, or on an invoice not issued yet.
+- **Exposure:** every finding is classed as `revenue_leakage`, `customer_liability`, `to_verify`,
+  `collections`, `unapplied_cash` or `duplicate_billing`, and the KPIs total each one separately.
+  Revenue leakage no longer includes overpayments, overbilling or pending cash.
+- **Billed ARR** counts an invoice only while its billing period is still running.
+- The development set has 13 new scenarios and 3 new decoys.
+- **Blind set v2:** written by an independent author from `contracts/README.md` only, committed
+  before the engine ran on it (`9a6444f`), and scored once: 58 of 58 findings, amounts exact to the
+  cent, 0 of 25 decoys fired. Its generator is kept as written: excluded from lint, and pinned by a test.
+- `contracts/README.md` states eight clarifications the blind-set author raised; the engine already
+  behaved that way.
+
 ### Fixed (step 7, independent review)
 - A valid dataset in one currency no longer crashes: rates are required, and used, only for the
   currencies the data contains (was `RRG-E900` on an EUR-only file).
