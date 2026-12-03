@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- **Viewer redesign, second pass**, after the author's review ("too generic"). Rules drawn from her reference
+  dashboards are written down in `docs/design-system.md` (tokens, components, motion, what is not copied) and
+  the stylesheet follows them; a test keeps the core tokens in step. Rounded window, pill navigation, a blue
+  hero card with one bar per finding, a collection ring, a metric row with dot histograms, Growly-style
+  ribbons, notched cards, a node-link evidence chain. Motion: staged entrance, counters that end on the
+  exact figure, drawn charts, tilt and parallax on the hero; none of it under reduced motion.
+
+### Changed
 - **Viewer redesign.** Left navigation; an exposure strip (one card per exposure, its share of the total and
   its number of findings; a card opens the register filtered on it); a flow band showing where the money
   stops between signed and billed (ARR) and between billed and collected (due to date), as two stages
