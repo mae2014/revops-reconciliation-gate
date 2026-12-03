@@ -108,3 +108,55 @@ def test_every_known_limit_and_situation_is_labelled_in_both_languages() -> None
             assert f"{key}:" in situations, key
     assert js.count("banner: ") == 2
     assert js.count("close: ") == 2
+
+
+# ---- redesign (v1.1): font, exposure strip, evidence chain ------------------------------------------
+def test_every_english_string_has_a_french_one() -> None:
+    """A key added to T.en and forgotten in T.fr would show English, or nothing, in the French view."""
+    js = (UI / "app.js").read_text(encoding="utf-8")
+    en = js[js.index("    en: {") : js.index("    fr: {")]
+    fr = js[js.index("    fr: {") : js.index("  const RULE_NAMES")]
+    top = re.compile(r"(?m)^      (\w+):|,\s(\w+):\s")
+    keys = lambda text: {a or b for a, b in top.findall(text)}  # noqa: E731
+    missing = keys(en) - keys(fr)
+    assert not missing, f"French strings missing: {sorted(missing)}"
+
+
+def test_font_is_self_hosted_with_its_licence() -> None:
+    from ops.integrity import PUBLISHED  # noqa: PLC0415
+
+    css = (UI / "styles.css").read_text(encoding="utf-8")
+    assert 'url("fonts/urbanist-latin.woff")' in css
+    assert (UI / "fonts" / "urbanist-latin.woff").read_bytes()[:4] == b"wOFF"
+    assert "SIL Open Font License" in (UI / "fonts" / "OFL.txt").read_text(encoding="utf-8")
+    assert {"fonts/urbanist-latin.woff", "fonts/OFL.txt"} <= set(PUBLISHED)
+    # Amounts never use the display face: it has no tabular figures.
+    assert re.search(r"\.num, \.amt, \.ratio, \.kpi-value \{ font-family: var\(--figures\)", css)
+
+
+def test_every_file_in_ui_is_published_and_checked() -> None:
+    from ops.integrity import PUBLISHED  # noqa: PLC0415
+
+    served = {p.relative_to(UI).as_posix() for p in UI.rglob("*") if p.is_file() and p.name != "vercel.json"}
+    assert served == set(PUBLISHED)
+
+
+def test_every_exposure_has_a_card() -> None:
+    from engine.rules.common import EXPOSURES  # noqa: PLC0415
+
+    js = (UI / "app.js").read_text(encoding="utf-8")
+    block = js[js.index("const EXPOSURES = [") : js.index("];", js.index("const EXPOSURES = ["))]
+    pairs = dict(re.findall(r'\["(\w+)", "(\w+)"\]', block))
+    assert set(pairs) == set(EXPOSURES)
+    run = build(SAMPLE, AS_OF)
+    for kpi in pairs.values():
+        assert kpi in run["kpis"]["consolidated_eur"], kpi
+
+
+def test_every_evidence_source_has_a_node_kind() -> None:
+    """Regression: the chain labelled billing_invoices.csv by its raw name (the map used invoices.csv)."""
+    js = (UI / "app.js").read_text(encoding="utf-8")
+    block = js[js.index("const SOURCE_KIND = {") : js.index("};", js.index("const SOURCE_KIND = {"))]
+    mapped = set(re.findall(r'"([\w.]+\.csv)":', block))
+    cited = {src["file"] for f in build(SAMPLE, AS_OF)["findings"] for src in f["evidence"]["sources"]}
+    assert cited <= mapped, cited - mapped
