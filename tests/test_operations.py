@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import shutil
+import sys
 import threading
 from collections.abc import Iterator
 from functools import partial
@@ -265,8 +266,21 @@ def served(repo_copy: Path) -> Iterator[tuple[str, Path]]:
     yield from _serve(partial(Handler, directory=str(repo_copy / "ui")), repo_copy)
 
 
+class _QuietServer(ThreadingHTTPServer):
+    """A client that stops reading (the integrity size cap does) resets the connection mid-write.
+
+    That is the expected outcome, not a server fault: socketserver would print a traceback to stderr,
+    which these tests read as JSON log lines. Every other error is still reported.
+    """
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        if isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def _serve(handler: Any, root: Path) -> Iterator[tuple[str, Path]]:
-    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    server = _QuietServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
