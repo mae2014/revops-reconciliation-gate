@@ -65,7 +65,13 @@
       pitInvoices: "Invoices issued after the as-of date", pitCash: "Cash received after the as-of date",
       pitWins: "Deals won after the as-of date", ccyExcluded: "Invoices in another currency than the contract",
       excludedNote: "Rows after the as-of date are left out of this run, not lost: they belong to a later control.",
-      byCurrency: "All figures by currency", chain: "Evidence chain", source: { crm: "CRM", billing: "Billing", bank: "Bank", fx: "FX rates" },
+      byCurrency: "All figures by currency", chain: "Evidence chain",
+      heroTitle: "Exposure to review", heroBars: "Each bar is one finding, grouped by rule, height by amount in EUR",
+      rulesN: (n) => `${n} rules fired`, openRegister: "Open the register",
+      ringTitle: "Collection", ringSub: "Cash received on invoices due by the as-of date", ringLabel: "collected",
+      flowSub: "Consolidated in EUR at the closing rate; two stages, two bases, never chained.",
+      workTitle: "To work today", workSub: "Failed payments and cash gaps, largest first", seeAll: "See the queue",
+      ofSource: "of the start", source: { crm: "CRM", billing: "Billing", bank: "Bank", fx: "FX rates" },
       situations: { no_cash: "No cash received", partial: "Partial payment", pending_only: "Covered by pending cash",
         overpaid: "Overpaid", paid_in_other_currency: "Paid in another currency" },
     },
@@ -117,7 +123,13 @@
       pitInvoices: "Factures émises après la date de référence", pitCash: "Encaissements reçus après la date de référence",
       pitWins: "Deals gagnés après la date de référence", ccyExcluded: "Factures dans une autre devise que le contrat",
       excludedNote: "Les lignes postérieures à la date de référence sont écartées de ce contrôle, pas perdues : elles relèvent d'un contrôle ultérieur.",
-      byCurrency: "Tous les chiffres par devise", chain: "Chaîne de preuves", source: { crm: "CRM", billing: "Facturation", bank: "Banque", fx: "Taux de change" },
+      byCurrency: "Tous les chiffres par devise", chain: "Chaîne de preuves",
+      heroTitle: "Exposition à vérifier", heroBars: "Chaque barre est un constat, groupé par règle, hauteur selon le montant en EUR",
+      rulesN: (n) => `${n} règles déclenchées`, openRegister: "Ouvrir le registre",
+      ringTitle: "Encaissement", ringSub: "Cash reçu sur les factures échues à la date de référence", ringLabel: "encaissé",
+      flowSub: "Consolidé en EUR au taux de clôture ; deux étapes, deux bases, jamais enchaînées.",
+      workTitle: "À traiter aujourd'hui", workSub: "Paiements en échec et écarts d'encaissement, les plus gros d'abord", seeAll: "Voir la file",
+      ofSource: "du départ", source: { crm: "CRM", billing: "Facturation", bank: "Banque", fx: "Taux de change" },
       situations: { no_cash: "Aucun encaissement", partial: "Paiement partiel", pending_only: "Couvert par un encaissement en attente",
         overpaid: "Trop-perçu", paid_in_other_currency: "Payé dans une autre devise" },
       limits: { fx_closing_rate: "La consolidation en EUR utilise le seul taux de clôture de la date de référence, pas les taux des dates de transaction.",
@@ -205,9 +217,11 @@
   const EXPOSURES = [["revenue_leakage", "revenue_leakage_at_risk"], ["collections", "collections_at_risk"],
     ["to_verify", "to_verify_amount"], ["unapplied_cash", "unapplied_cash_amount"],
     ["duplicate_billing", "billing_integrity_at_risk"], ["customer_liability", "customer_liability_at_risk"]];
+  const EXPOSURE_HUE = { revenue_leakage: "#076cfc", collections: "#f26b1d", to_verify: "#7b5cf0", unapplied_cash: "#14a38b",
+    duplicate_billing: "#e0483e", customer_liability: "#e8a33a" };
   const SOURCE_KIND = { "crm_deals.csv": "crm", "billing_invoices.csv": "billing", "bank_settlements.csv": "bank", "fx_rates.csv": "fx" };
 
-  const state = { lang: "en", view: "overview", run: null, source: null, benchmarks: null,
+  const state = { animate: true, lang: "en", view: "overview", run: null, source: null, benchmarks: null,
     filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" }, demoError: null, fileError: null };
 
   // ------------------------------------------------------------------ safe DOM helpers
@@ -229,7 +243,7 @@
   }
   function svg(tag, attrs) {
     const node = document.createElementNS(SVG, tag);
-    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));
+    for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined) node.setAttribute(k, String(v));
     return node;
   }
   const t = () => T[state.lang];
@@ -302,7 +316,7 @@
         getJSON("benchmark_sample.json")]);
       const bad = isRun(run);
       if (bad) throw new Error(bad);
-      Object.assign(state, { run, source: "demo", benchmarks: { blind, sample }, demoError: null, fileError: null });
+      Object.assign(state, { run, source: "demo", benchmarks: { blind, sample }, demoError: null, fileError: null, animate: true });
     } catch (e) {
       Object.assign(state, { run: null, source: null, benchmarks: null, demoError: t().fetchFail });
     }
@@ -356,6 +370,10 @@
     if (!state.run) { main.append(emptyState()); return; }
     const views = { overview: viewOverview, exceptions: viewExceptions, queue: viewQueue, benchmark: viewBenchmark, audit: viewAudit };
     main.append(...[].concat(views[state.view]()).filter((n) => n !== null && n !== undefined));
+    hideTip();
+    if (state.animate && !still()) { main.classList.remove("swap"); void main.offsetWidth; main.classList.add("swap"); }
+    stagger(main);
+    state.animate = false;
   }
 
   function emptyState() {
@@ -364,89 +382,241 @@
     return box;
   }
 
-  function header(title, lead) {
+  function header(title, lead, extra) {
     const run = state.run;
     const checks = run.data_checks || {};
     const ok = run.status === "ok";
     return [
-      el("h2", null, title),
-      el("p", { class: "lead" }, lead),
-      el("div", { class: "status-row" },
-        el("span", { class: "status" + (checks.files_passed === checks.files_checked ? "" : " blocked") },
-          t().checks(checks.files_passed, checks.files_checked)),
-        el("span", { class: "status" + (ok ? "" : " blocked") },
-          ok ? t().findingsN(run.summary ? run.summary.findings : 0) : t().blocked)),
+      el("div", { class: "head" },
+        el("div", null, el("p", { class: "lead" }, lead), el("h2", null, title)),
+        el("div", { class: "head-side" },
+          el("span", { class: "status" + (checks.files_passed === checks.files_checked ? "" : " blocked") },
+            t().checks(checks.files_passed, checks.files_checked)),
+          el("span", { class: "status" + (ok ? "" : " blocked") },
+            ok ? t().findingsN(run.summary ? run.summary.findings : 0) : t().blocked),
+          extra || null)),
       state.fileError ? el("p", { class: "status blocked", role: "alert" }, state.fileError) : null,
     ];
   }
 
+  // ------------------------------------------------------------------ motion
+  // Motion is decoration, never data: every figure ends on the exact text from run.json, and nothing moves
+  // when the reader asks for reduced motion. Styles are set through the CSSOM, which the CSP allows.
+  const still = () => !state.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function tween(ms, step, done) {
+    if (still()) { step(1); if (done) done(); return; }
+    const start = performance.now();
+    const frame = (now) => {
+      const k = Math.min(1, (now - start) / ms);
+      step(1 - Math.pow(1 - k, 3));
+      if (k < 1) requestAnimationFrame(frame); else if (done) done();
+    };
+    requestAnimationFrame(frame);
+  }
+  // A figure that counts up to its value, then is replaced by the exact amount node.
+  function counter(v, ccy, cls, delay) {
+    const final = () => amount(v, ccy, cls);
+    if (still() || v === null || v === undefined) return final();
+    const node = el("span", { class: "amt " + (cls || "") }, money("0.00", ccy));
+    const target = num(v);
+    setTimeout(() => tween(1200, (k) => { node.textContent = money((target * k).toFixed(2), ccy); },
+      () => node.replaceWith(final())), delay || 0);
+    return node;
+  }
+  function stagger(root) {
+    const items = root.querySelectorAll(".reveal");
+    if (still()) { items.forEach((n) => n.classList.add("in")); return; }
+    items.forEach((n, i) => {
+      n.style.transitionDelay = `${i * 90}ms`;
+      requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add("in")));
+    });
+  }
+  function delayed(node, cls, ms) {
+    if (still()) return node;
+    node.classList.add(cls);
+    node.style.animationDelay = `${ms}ms`;
+    return node;
+  }
+  // Depth: the hero tilts toward the pointer and its layers drift at different speeds, also on scroll.
+  function depth(card) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    card.addEventListener("pointermove", (e) => {
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      card.style.setProperty("--px", x.toFixed(3));
+      card.style.setProperty("--py", y.toFixed(3));
+      card.style.setProperty("--tilt-y", `${(x * 4).toFixed(2)}deg`);
+      card.style.setProperty("--tilt-x", `${(-y * 3).toFixed(2)}deg`);
+    });
+    card.addEventListener("pointerleave", () => ["--px", "--py", "--tilt-x", "--tilt-y"].forEach((k) => card.style.removeProperty(k)));
+  }
+  window.addEventListener("scroll", () => {
+    const hero = document.querySelector(".hero");
+    if (hero) hero.style.setProperty("--scroll", Math.min(40, window.scrollY * 0.12).toFixed(1));
+  }, { passive: true });
+  function showTip(target, title, value) {
+    const tip = document.getElementById("tip");
+    tip.replaceChildren(el("span", null, title), el("strong", null, value));
+    const r = target.getBoundingClientRect();
+    tip.style.left = `${r.left + r.width / 2}px`;
+    tip.style.top = `${r.top}px`;
+    tip.hidden = false;
+  }
+  const hideTip = () => { document.getElementById("tip").hidden = true; };
+  // A card whose top-right corner is cut out to hold a round button (design-system.md, "Notched card").
+  function notched(span, button, ...content) {
+    return el("div", { class: `notch-wrap ${span} reveal` }, el("section", { class: "card notch" }, ...content), button);
+  }
+  const arrow = () => { const s0 = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }); s0.append(svg("path", { d: "M7 17L17 7M9 7h8v8" })); return s0; };
+
   // ------------------------------------------------------------------ overview
-  function exposureStrip(run) {
+  // Hero: the total, and one bar per finding grouped by rule (orange-banking density, real rows only).
+  function heroCard(run) {
     const by = run.summary.at_risk_eur_by_exposure || {};
     const total = sumCents(EXPOSURES.map(([e]) => by[e] || "0.00"));
-    const counts = {};
-    for (const f of run.findings) counts[f.exposure] = (counts[f.exposure] || 0) + 1;
-    const totalN = num(total) || 1;
-    const cards = EXPOSURES.map(([e, kpi]) => {
-      const v = by[e] || "0.00";
-      const n = counts[e] || 0;
-      const share = (num(v) / totalN) * 100;
-      const bar = svg("svg", { viewBox: "0 0 100 6", preserveAspectRatio: "none", "aria-hidden": "true" });
-      bar.append(svg("rect", { x: 0, y: 0, width: Math.max(0, Math.min(100, share)), height: 6 }));
-      const shareText = money(share.toFixed(1).replace(/^0\.0$/, "0"));
-      const body = [el("span", { class: "name" }, KPI_NAMES[state.lang][kpi]),
-        amount(v, "EUR", "kpi-value"), el("div", { class: "share" }, bar),
-        el("span", { class: "meta" }, `${t().findingsN(n)} · ${t().shareOf(shareText)}`)];
-      return n ? el("button", { type: "button", class: "exposure", on: { click: () => goFiltered({ exposure: e }) } }, ...body)
-        : el("div", { class: "exposure zero" }, ...body);
-    });
-    return [el("div", { class: "headline" }, amount(total, "EUR", "kpi-value"), el("span", { class: "label" }, t().exposureTotal)),
-      el("div", { class: "exposures" }, ...cards)];
-  }
-  // One stage of the flow: the start amount, what reached the next system, and the gap between them.
-  function stage(title, base, fromLabel, from, toLabel, to, gapLabel, gap, extra) {
-    // A ribbon: what reached the next system flows right; the gap peels off downwards, in amber.
-    const W = 600, H = 130, bar = 80, nodeW = 10;
-    const max = Math.max(num(from), num(to), 1);
-    const hFrom = Math.max(2, (num(from) / max) * bar), hTo = Math.max(2, (num(to) / max) * bar);
-    const hGap = Math.max(0, hFrom - hTo);
-    const s = svg("svg", { class: "funnel", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img",
-      "aria-label": `${fromLabel} ${money(from, "EUR")}, ${toLabel} ${money(to, "EUR")}, ${gapLabel} ${money(gap, "EUR")}` });
-    const x0 = nodeW, x1 = W - nodeW, mid = W * 0.5;
-    s.append(svg("rect", { class: "from", x: 0, y: 0, width: nodeW, height: hFrom, rx: 2 }));
-    s.append(svg("path", { class: "band", d: `M${x0},0 L${x1},0 L${x1},${hTo} L${x0},${hTo} Z` }));
-    s.append(svg("rect", { class: "to", x: x1, y: 0, width: nodeW, height: hTo, rx: 2 }));
-    if (hGap > 0) {
-      const yA = hTo, yB = hFrom, drop = H - hGap;
-      s.append(svg("path", { class: "leak", d: `M${x0},${yA} C${mid},${yA} ${mid},${drop} ${x1 - 40},${drop}`
-        + ` L${x1 - 40},${H} C${mid - 30},${H} ${mid - 30},${yB} ${x0},${yB} Z` }));
+    const fired = RULES.filter((r) => (run.summary.by_rule || {})[r]);
+    const W = 1000, H = 170, base = 168, gap = 4, groupGap = 18;
+    const labels = el("div", { class: "bar-labels", "aria-hidden": "true" });
+    const items = [];
+    for (const r of fired) {
+      const list = run.findings.filter((f) => f.rule_id === r).sort((a2, b2) => num(b2.amount_at_risk_reporting_eur) - num(a2.amount_at_risk_reporting_eur));
+      items.push({ r, list });
     }
-    const legend = el("dl", { class: "stage-legend" },
-      el("dt", null, el("span", { class: "swatch from" }), fromLabel), el("dd", null, amount(from, "EUR")),
-      el("dt", null, el("span", { class: "swatch to" }), toLabel), el("dd", null, amount(to, "EUR")),
-      el("dt", { class: "leakrow" }, el("span", { class: "swatch leak" }), gapLabel),
-      el("dd", { class: "leakrow" }, amount(gap, "EUR")));
-    return el("section", null, el("p", { class: "stage-title" }, title), el("p", { class: "stage-base" }, base), s, legend,
-      extra ? el("p", { class: "note" }, extra) : null);
+    const n = run.findings.length;
+    const bw = Math.max(4, (W - groupGap * (items.length - 1) - gap * (n - items.length)) / Math.max(1, n));
+    const max = Math.max(1, ...run.findings.map((f) => Math.sqrt(num(f.amount_at_risk_reporting_eur))));
+    const chart = svg("svg", { class: "bars", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img", "aria-label": t().heroBars });
+    for (const y of [0.25, 0.5, 0.75]) chart.append(svg("line", { x1: 0, x2: W, y1: base * y, y2: base * y }));
+    let x = 0, i = 0;
+    const top = run.findings.reduce((m, f) => (num(f.amount_at_risk_reporting_eur) > num(m.amount_at_risk_reporting_eur) ? f : m), run.findings[0]);
+    for (const { r, list } of items) {
+      const start = x;
+      for (const f of list) {
+        const h = Math.max(6, (Math.sqrt(num(f.amount_at_risk_reporting_eur)) / max) * (base - 8));
+        const bar = svg("rect", { x: x.toFixed(1), y: (base - h).toFixed(1), width: bw.toFixed(1), height: h.toFixed(1), rx: Math.min(4, bw / 2),
+          class: f === top ? "hi" : null });
+        if (!still()) { bar.classList.add("grow"); bar.style.animationDelay = `${300 + i * 25}ms`; }
+        bar.addEventListener("pointerenter", () => showTip(bar, `${ruleCode(r)} · ${f.entity_id}`, money(f.amount_at_risk_reporting_eur, "EUR")));
+        bar.addEventListener("pointerleave", hideTip);
+        bar.addEventListener("click", () => { hideTip(); openDrawer(f); });
+        chart.append(bar);
+        x += bw + gap; i += 1;
+      }
+      x += groupGap - gap;
+      const label = el("span", null, ruleCode(r));
+      label.style.left = `${(((start + x - groupGap) / 2) / W * 100).toFixed(2)}%`;
+      labels.append(label);
+    }
+    const card = el("section", { class: "hero span-8 reveal" },
+      el("div", { class: "layer-front" },
+        el("div", { class: "hero-top" }, el("h3", null, t().heroTitle),
+          el("button", { type: "button", class: "round", "aria-label": t().openRegister, on: { click: () => goFiltered({}) } }, arrow())),
+        el("span", { class: "figure" }, counter(total, "EUR", "", 200)),
+        el("div", { class: "chips" }, el("span", { class: "chip" }, t().findingsN(n)), el("span", { class: "chip" }, t().rulesN(fired.length)))),
+      el("div", { class: "layer-back" }, chart, labels));
+    depth(card);
+    return card;
   }
-  function flowPanel(k) {
-    const stages = [stage(t().stageSigned, t().stageSignedBase, t().contracted, k.contracted_arr, t().billed, k.billed_arr,
-      t().notBilled, k.arr_gap)];
-    if (k.net_collection_rate_pct === null) stages.push(el("section", null, el("p", { class: "stage-title" }, t().stageBilled),
-      el("p", { class: "muted" }, t().nothingDue)));
-    else stages.push(stage(t().stageBilled, t().stageBilledBase, t().billedDue, k.billed_due_to_date, t().collected,
-      k.collected_on_due_to_date, t().notCollected, k.collection_gap_to_date, `${t().rate} ${pct(k.net_collection_rate_pct)}`));
-    return el("section", { class: "panel flow" },
-      el("div", { class: "flow-head" }, el("h3", null, t().flowTitle)),
-      el("p", { class: "note" }, t().flowNote),
+  // Dark card: net collection rate as a ring (Growly).
+  function ringCard(k) {
+    const card = el("section", { class: "card dark span-4 reveal" },
+      el("div", { class: "card-head" }, el("div", null, el("h3", null, t().ringTitle), el("p", null, t().ringSub))));
+    if (k.net_collection_rate_pct === null) { card.append(el("p", null, t().nothingDue)); return card; }
+    const R = 52, C = 2 * Math.PI * R, rate = Math.max(0, Math.min(100, num(k.net_collection_rate_pct)));
+    const ring = svg("svg", { class: "ring", viewBox: "0 0 120 120", "aria-hidden": "true" });
+    const defs = svg("defs"); const g = svg("linearGradient", { id: "ringGrad", x1: 0, y1: 0, x2: 1, y2: 1 });
+    g.append(svg("stop", { offset: "0%", "stop-color": "#76b2ff" }), svg("stop", { offset: "100%", "stop-color": "#076cfc" }));
+    defs.append(g); ring.append(defs, svg("circle", { class: "track", cx: 60, cy: 60, r: R }));
+    const arc = svg("circle", { class: "val", cx: 60, cy: 60, r: R, "stroke-dasharray": C.toFixed(2), "stroke-dashoffset": C.toFixed(2) });
+    ring.append(arc);
+    setTimeout(() => tween(1400, (q) => arc.setAttribute("stroke-dashoffset", (C * (1 - (rate / 100) * q)).toFixed(2))), still() ? 0 : 450);
+    const label = el("div", { class: "ring-label" },
+      el("span", { class: "figure" }, still() ? pct(k.net_collection_rate_pct) : (() => {
+        const s0 = el("span", null, pct("0.00"));
+        setTimeout(() => tween(1400, (q) => { s0.textContent = pct((rate * q).toFixed(2)); }, () => { s0.textContent = pct(k.net_collection_rate_pct); }), 450);
+        return s0; })()),
+      el("span", null, t().ringLabel));
+    card.append(el("div", { class: "ring-wrap" }, ring, label),
+      el("dl", { class: "pairs" },
+        el("div", null, el("dt", null, t().billedDue), el("dd", null, amount(k.billed_due_to_date, "EUR"))),
+        el("div", null, el("dt", null, t().collected), el("dd", null, amount(k.collected_on_due_to_date, "EUR"))),
+        el("div", null, el("dt", null, t().notCollected), el("dd", null, amount(k.collection_gap_to_date, "EUR")))));
+    return card;
+  }
+  // Kindstep metric row: one column per exposure, with a dot histogram of its own findings.
+  function stripCard(run) {
+    const by = run.summary.at_risk_eur_by_exposure || {};
+    const total = num(sumCents(EXPOSURES.map(([e]) => by[e] || "0.00"))) || 1;
+    const strip = el("div", { class: "strip" });
+    EXPOSURES.forEach(([e, kpi], idx) => {
+      const own = run.findings.filter((f) => f.exposure === e).map((f) => num(f.amount_at_risk_reporting_eur)).sort((a2, b2) => b2 - a2);
+      const cols = 16, rows = 5, dots = svg("svg", { class: "dots", viewBox: `0 0 ${cols * 10} ${rows * 7}`, preserveAspectRatio: "xMinYMid meet", "aria-hidden": "true" });
+      const maxOwn = Math.max(1, ...own);
+      for (let c = 0; c < cols; c++) {
+        const v = own[c];
+        const lit = v === undefined ? 0 : Math.max(1, Math.round((Math.sqrt(v) / Math.sqrt(maxOwn)) * rows));
+        for (let rr = 0; rr < rows; rr++) {
+          const on = rows - rr <= lit;
+          const dot = svg("circle", { cx: c * 10 + 4, cy: rr * 7 + 3, r: 2.3 });
+          if (on) dot.style.fill = EXPOSURE_HUE[e];
+          if (on && !still()) { dot.classList.add("pop"); dot.style.animationDelay = `${500 + idx * 80 + c * 30 + (rows - rr) * 25}ms`; }
+          dots.append(dot);
+        }
+      }
+      const v = by[e] || "0.00";
+      const share = money(((num(v) / total) * 100).toFixed(1));
+      const body = [el("span", { class: "name" }, el("span", { class: "dot", "data-x": e }), KPI_NAMES[state.lang][kpi]),
+        el("span", { class: "figure" }, counter(v, "EUR", "", 300 + idx * 80)), dots,
+        el("span", { class: "meta" }, el("b", null, t().findingsN(own.length)), ` · ${t().shareOf(share)}`)];
+      strip.append(own.length ? el("button", { type: "button", class: "metric", on: { click: () => goFiltered({ exposure: e }) } }, ...body)
+        : el("div", { class: "metric zero" }, ...body));
+    });
+    for (const d of strip.querySelectorAll("[data-x]")) { d.style.background = EXPOSURE_HUE[d.dataset.x]; }
+    return el("section", { class: "card span-12 reveal" }, strip);
+  }
+  // Growly ribbons: a source block, the share that reached the next system, and the share that stopped.
+  function ribbons(fromLabel, from, toLabel, to, gapLabel, gap) {
+    const W = 560, H = 200, bx = 104, ex = W - 8;
+    const f = Math.max(num(from), 1), shareTo = Math.max(0, Math.min(1, num(to) / f));
+    const hTo = Math.max(6, (H - 20) * shareTo), hGap = Math.max(6, (H - 20) - hTo);
+    const s0 = svg("svg", { class: "ribbons", viewBox: `0 0 ${W} ${H + 64}`, role: "img",
+      "aria-label": `${fromLabel} ${money(from, "EUR")}; ${toLabel} ${money(to, "EUR")}; ${gapLabel} ${money(gap, "EUR")}` });
+    const p = (v) => money((v * 100).toFixed(1)) + " %";
+    // source block
+    s0.append(svg("rect", { class: "src", x: 0, y: 0, width: bx, height: H, rx: 16 }));
+    const st = svg("text", { class: "src-text", x: bx / 2, y: H / 2 - 4, "text-anchor": "middle" }); st.textContent = "100 %";
+    const ss = svg("text", { class: "src-sub", x: bx / 2, y: H / 2 + 14, "text-anchor": "middle" }); ss.textContent = fromLabel;
+    s0.append(st, ss);
+    // ribbons: pass goes up and right, stop curves down
+    const y1 = 0, y2 = hTo, y3 = H;
+    const tY1 = 10, tY2 = 10 + hTo, sY1 = H - hGap + 10, sY2 = H + 10;
+    const mid = (bx + ex) / 2;
+    const pass = svg("path", { class: "pass", d: `M${bx},${y1} C${mid},${y1} ${mid},${tY1} ${ex - 6},${tY1} L${ex - 6},${tY2} C${mid},${tY2} ${mid},${y2} ${bx},${y2} Z` });
+    const stop = svg("path", { class: "stop", d: `M${bx},${y2} C${mid},${y2} ${mid},${sY1} ${ex - 6},${sY1} L${ex - 6},${sY2} C${mid},${sY2} ${mid},${y3} ${bx},${y3} Z` });
+    s0.append(delayed(pass, "draw", 500), delayed(stop, "draw", 650));
+    s0.append(svg("rect", { class: "end-pass", x: ex - 6, y: tY1, width: 6, height: hTo, rx: 3 }),
+      svg("rect", { class: "end-stop", x: ex - 6, y: sY1, width: 6, height: hGap, rx: 3 }));
+    const lab = (cls, x, y, text, anchor) => { const n0 = svg("text", { class: cls, x, y, "text-anchor": anchor || "end" }); n0.textContent = text; return n0; };
+    s0.append(lab("lbl", ex - 18, tY1 + 26, `${toLabel} · ${p(shareTo)}`), lab("val", ex - 18, tY1 + 52, money(to, "EUR")),
+      lab("lbl", ex, sY2 + 26, `${gapLabel} · ${p(1 - shareTo)}`), lab("val", ex, sY2 + 52, money(gap, "EUR")),
+      lab("val", 0, H + 36, money(from, "EUR"), "start"));
+    return s0;
+  }
+  function flowCard(k) {
+    const stages = [el("section", null, el("p", { class: "stage-title" }, t().stageSigned), el("p", { class: "stage-base" }, t().stageSignedBase),
+      ribbons(t().contracted, k.contracted_arr, t().billed, k.billed_arr, t().notBilled, k.arr_gap))];
+    if (k.net_collection_rate_pct === null) stages.push(el("section", null, el("p", { class: "stage-title" }, t().stageBilled), el("p", { class: "muted" }, t().nothingDue)));
+    else stages.push(el("section", null, el("p", { class: "stage-title" }, t().stageBilled), el("p", { class: "stage-base" }, t().stageBilledBase),
+      ribbons(t().billedDue, k.billed_due_to_date, t().collected, k.collected_on_due_to_date, t().notCollected, k.collection_gap_to_date)));
+    return el("section", { class: "card span-8 reveal" },
+      el("div", { class: "card-head" }, el("div", null, el("h3", null, t().flowTitle), el("p", null, t().flowSub))),
       el("div", { class: "flow-stages" }, ...stages));
   }
-  function checksPanel(run) {
+  function checksCard(run) {
     const d = run.data_checks || {};
     const pit = d.point_in_time || {};
     const list = el("ul", { class: "checks" });
-    const item = (label, value, good) => list.append(el("li", null, el("span", null, label),
-      el("span", { class: "num " + (good ? "ok" : "ko") }, value)));
+    const item = (label, value, good) => list.append(el("li", null, el("span", null, label), el("span", { class: "num " + (good ? "ok" : "ko") }, value)));
     item(t().filesValid, `${d.files_passed} / ${d.files_checked}`, d.files_passed === d.files_checked);
     item(t().anomaliesN, String((d.anomalies || []).length), !(d.anomalies || []).length);
     item(t().pitInvoices, String(pit.invoices_issued_after_as_of ?? 0), true);
@@ -454,34 +624,49 @@
     item(t().pitWins, String(pit.deals_won_after_as_of ?? 0), true);
     const excluded = ((run.kpis || {}).consolidated_eur || {}).invoices_excluded_currency_mismatch;
     if (excluded !== undefined) item(t().ccyExcluded, String(excluded), true);
-    return el("section", { class: "panel" }, el("h3", null, t().checksTitle), list, el("p", { class: "note" }, t().excludedNote));
+    return el("section", { class: "card span-4 reveal" }, el("div", { class: "card-head" }, el("h3", null, t().checksTitle)), list,
+      el("p", { class: "note" }, t().excludedNote));
   }
-  function viewOverview() {
-    const run = state.run;
-    const out = header(t().views.overview, t().overviewLead);
-    if (run.status !== "ok") return out.concat(anomalyTable(run.data_checks.anomalies));
-    const k = run.kpis;
-    out.push(...exposureStrip(run), flowPanel(k.consolidated_eur));
-
+  function rulesCard(run) {
     const eurBy = {};  // bar geometry only; the amount shown is the engine's per-rule total
     for (const f of run.findings) eurBy[f.rule_id] = (eurBy[f.rule_id] || 0) + num(f.amount_at_risk_reporting_eur);
     const eurText = (run.summary && run.summary.at_risk_eur_by_rule) || {};
     const maxEur = Math.max(1, ...Object.values(eurBy));
     const rb = el("tbody");
-    for (const r of RULES) {
+    RULES.forEach((r, i) => {
       const n = (run.summary.by_rule || {})[r] || 0;
-      const bar = svg("svg", { viewBox: "0 0 100 6", preserveAspectRatio: "none", "aria-hidden": "true" });
-      bar.append(svg("rect", { x: 0, y: 0, width: ((eurBy[r] || 0) / maxEur) * 100, height: 6 }));
+      const bar = el("i", null);
+      bar.style.width = `${(((eurBy[r] || 0) / maxEur) * 100).toFixed(1)}%`;
+      delayed(bar, "fill", 700 + i * 60);
       rb.append(el("tr", { class: "clickable", tabindex: 0, on: { click: () => goFiltered({ rule: r }), keydown: (e) => { if (e.key === "Enter") goFiltered({ rule: r }); } } },
-        el("td", null, ...ruleLabel(r), el("div", { class: "rulebar" }, bar)),
+        el("td", null, ...ruleLabel(r), el("div", { class: "track" }, bar)),
         el("td", { class: "num" }, n),
         el("td", { class: "num" }, amount(eurText[r] || "0.00", "EUR"))));
-    }
-    out.push(el("div", { class: "split" },
-      el("section", null, el("h3", null, t().byRule), table(el("thead", null, el("tr", null, el("th", null, t().rule),
-        el("th", { class: "num" }, t().count), el("th", { class: "num" }, t().atRiskEur))), rb)),
-      checksPanel(run)));
-
+    });
+    return notched("span-8", el("button", { type: "button", class: "round", "aria-label": t().openRegister, on: { click: () => goFiltered({}) } }, arrow()),
+      el("div", { class: "card-head" }, el("h3", null, t().byRule)),
+      table(el("thead", null, el("tr", null, el("th", null, t().rule), el("th", { class: "num" }, t().count), el("th", { class: "num" }, t().atRiskEur))), rb));
+  }
+  function workCard(run) {
+    const items = run.findings.filter((f) => f.rule_id === "R4_FAILED_PAYMENT_DUNNING" || f.rule_id === "R5_INVOICE_CASH_GAP")
+      .sort((a2, b2) => num(b2.amount_at_risk_reporting_eur) - num(a2.amount_at_risk_reporting_eur)).slice(0, 6);
+    const list = el("ul", { class: "worklist" });
+    for (const f of items) list.append(el("li", { class: f === items[0] ? "focus" : null, tabindex: 0, on: { click: () => openDrawer(f), keydown: (e) => { if (e.key === "Enter") openDrawer(f); } } },
+      el("span", { class: "icon " + f.severity }, ruleCode(f.rule_id)),
+      el("span", null, el("span", { class: "who" }, f.account_name || f.entity_id), el("span", { class: "what" }, `${f.entity_id} · ${ownerLabel(f.owner)}`)),
+      el("span", { class: "num" }, amount(f.amount_at_risk, f.currency))));
+    return notched("span-4", el("button", { type: "button", class: "round", "aria-label": t().seeAll, on: { click: () => setView("queue") } }, arrow()),
+      el("div", { class: "card-head" }, el("div", null, el("h3", null, t().workTitle), el("p", null, t().workSub))),
+      items.length ? list : el("p", { class: "muted" }, t().queueEmpty));
+  }
+  function viewOverview() {
+    const run = state.run;
+    const cta = el("button", { type: "button", class: "cta", on: { click: () => goFiltered({}) } }, t().openRegister);
+    const out = header(t().views.overview, t().overviewLead, run.status === "ok" ? cta : null);
+    if (run.status !== "ok") return out.concat(anomalyTable(run.data_checks.anomalies));
+    const k = run.kpis;
+    out.push(el("div", { class: "grid" }, heroCard(run), ringCard(k.consolidated_eur), stripCard(run), flowCard(k.consolidated_eur),
+      checksCard(run), rulesCard(run), workCard(run)));
     const defs = run.kpi_definitions || {};
     const tbody = el("tbody");
     for (const key of KPI_ORDER) {
@@ -569,12 +754,14 @@
     body.append(meta, el("h3", null, t().action), el("p", { class: "action" }, action(x.recommended_action)));
     // The evidence chain: each source row, in the order the engine cites them, from CRM to billing to bank.
     const chain = el("ol", { class: "chain", "aria-label": t().chain });
+    const initials = { crm: "CRM", billing: "INV", bank: "BNK", fx: "FX" };
     for (const src of (x.evidence || {}).sources || []) {
       const kind = SOURCE_KIND[src.file] || "";
-      chain.append(el("li", null, el("div", { class: "node " + kind },
-        el("span", { class: "kind" }, (t().source || {})[kind] || src.file),
-        el("span", { class: "key" }, src.key),
-        el("span", { class: "where" }, `${src.file}, ${state.lang === "fr" ? "ligne" : "line"} ${src.line}`))));
+      chain.append(el("li", null, el("span", { class: "rail" }, el("span", { class: "pin" })),
+        el("div", { class: "node " + kind },
+          el("span", { class: "badge-k" }, initials[kind] || "CSV"),
+          el("span", { class: "key" }, `${(t().source || {})[kind] || src.file} · ${src.key}`),
+          el("span", { class: "where" }, `${src.file}, ${state.lang === "fr" ? "ligne" : "line"} ${src.line}`))));
     }
     const cmp = el("dl", { class: "compare" });
     for (const [k, v] of Object.entries((x.evidence || {}).compared || {})) cmp.append(el("dt", null, k), el("dd", null, v === null ? "—" : String(v)));
@@ -647,7 +834,7 @@
       table(el("thead", null, el("tr", null, el("th", null, t().perRule), el("th", { class: "num" }, t().found), el("th", { class: "num" }, t().falsePos))), tb));
   }
   function viewBenchmark() {
-    const out = [el("h2", null, t().views.benchmark), el("p", { class: "lead" }, t().benchLead)];
+    const out = [el("div", { class: "head" }, el("div", null, el("p", { class: "lead" }, t().benchLead), el("h2", null, t().views.benchmark)))];
     if (!state.benchmarks) { out.push(el("p", { class: "empty" }, t().benchMissing)); return out; }
     out.push(el("div", { class: "score" }, scoreCard(t().blind, state.benchmarks.blind), scoreCard(t().sample, state.benchmarks.sample)));
     return out;
@@ -685,6 +872,7 @@
   // ------------------------------------------------------------------ wiring
   function setView(v) {
     state.view = v;
+    state.animate = true;
     closeDrawer();
     render();
     document.getElementById("main").focus();

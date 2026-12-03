@@ -12,10 +12,10 @@
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="shell">
-    <aside class="side">
+  <div class="window">
+    <header class="top">
       <div class="brand">
-        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M7 12.5l3.2 3.2L17 8.8"/></svg>
+        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="7"/><path d="M7 12.5l3.2 3.2L17 8.8"/></svg>
         <div>
           <h1 id="title">Reconciliation Gate</h1>
           <p class="sub" id="subtitle"></p>
@@ -28,7 +28,7 @@
         <button type="button" data-view="benchmark">Benchmark</button>
         <button type="button" data-view="audit">Audit and governance</button>
       </nav>
-      <div class="side-foot">
+      <div class="tools">
         <div class="lang" role="group" aria-label="Language">
           <button type="button" data-lang="en" aria-pressed="true">EN</button>
           <button type="button" data-lang="fr" aria-pressed="false">FR</button>
@@ -40,16 +40,15 @@
         <button type="button" id="demo-btn" class="ghost">Open demo</button>
         <button type="button" id="purge-btn" class="ghost">Clear session</button>
       </div>
-    </aside>
-    <div class="work">
-      <p class="banner" id="banner">Synthetic Demo Data · Deterministic Rule Engine · Amount at risk = unverified exposure requiring human review.</p>
-      <div class="context">
-        <span class="badge" id="source-badge" hidden></span>
-        <span class="context-date" id="context-date"></span>
-      </div>
-      <main id="main" tabindex="-1"></main>
+    </header>
+    <p class="banner" id="banner">Synthetic Demo Data · Deterministic Rule Engine · Amount at risk = unverified exposure requiring human review.</p>
+    <div class="context">
+      <span class="badge" id="source-badge" hidden></span>
+      <span class="context-date" id="context-date"></span>
     </div>
+    <main id="main" tabindex="-1"></main>
   </div>
+  <div class="tip" id="tip" role="status" hidden></div>
   <aside class="drawer" id="drawer" hidden aria-labelledby="drawer-title">
     <div class="drawer-head">
       <h2 id="drawer-title"></h2>

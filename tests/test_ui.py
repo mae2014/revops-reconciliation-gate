@@ -131,7 +131,7 @@ def test_font_is_self_hosted_with_its_licence() -> None:
     assert "SIL Open Font License" in (UI / "fonts" / "OFL.txt").read_text(encoding="utf-8")
     assert {"fonts/urbanist-latin.woff", "fonts/OFL.txt"} <= set(PUBLISHED)
     # Amounts never use the display face: it has no tabular figures.
-    assert re.search(r"\.num, \.amt, \.ratio, \.kpi-value \{ font-family: var\(--figures\)", css)
+    assert re.search(r"\.num, \.amt, \.figure \{ font-family: var\(--figures\)", css)
 
 
 def test_every_file_in_ui_is_published_and_checked() -> None:
@@ -160,3 +160,21 @@ def test_every_evidence_source_has_a_node_kind() -> None:
     mapped = set(re.findall(r'"([\w.]+\.csv)":', block))
     cited = {src["file"] for f in build(SAMPLE, AS_OF)["findings"] for src in f["evidence"]["sources"]}
     assert cited <= mapped, cited - mapped
+
+
+def test_stylesheet_follows_the_design_system() -> None:
+    """docs/design-system.md is the source of the look; its core tokens must be the ones the CSS uses."""
+    doc = (ROOT / "docs" / "design-system.md").read_text(encoding="utf-8").lower()
+    css = (UI / "styles.css").read_text(encoding="utf-8").lower()
+    for token, value in (
+        ("--blue", "#076cfc"),
+        ("--focus", "#c8f169"),
+        ("--line", "#e1e1e0"),
+        ("--canvas", "#f2f2f1"),
+        ("--backdrop", "#e5e5e5"),
+        ("--graphite", "#333333"),
+    ):
+        assert f"`{token}` | `{value}`" in doc, token
+        assert f"{token}: {value};" in css, token
+    assert "prefers-reduced-motion" in css
+    assert ' style="' not in (UI / "index.html").read_text(encoding="utf-8")
