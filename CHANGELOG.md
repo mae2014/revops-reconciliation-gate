@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Viewer redesign.** Left navigation; an exposure strip (one card per exposure, its share of the total and
+  its number of findings; a card opens the register filtered on it); a flow band showing where the money
+  stops between signed and billed (ARR) and between billed and collected (due to date), as two stages
+  because their bases differ; findings by rule next to the data checks; an evidence chain in each finding
+  (CRM, billing, bank rows). The headline total is summed in integer cents, never in floating point.
+- **Typography.** Urbanist (SIL Open Font License 1.1), Latin subset, served from the demo's own origin
+  (`ui/fonts/`, with its licence). It has no tabular figures, so every amount uses a system face that has
+  them. The register gains an exposure filter; French dates read 30/11/2026.
+- `ops/integrity.py` checks the two font files on the live demo too.
+
 ### Fixed
 - Release notes are the tagged version's `CHANGELOG.md` section only (`tools/release_notes.py`); the
   v1.0.0 release carried the whole file. The script fails closed when the section is missing, empty or

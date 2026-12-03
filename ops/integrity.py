@@ -49,6 +49,8 @@ PUBLISHED = (
     "sample_run.json.sha256",
     "benchmark_sample.json",
     "benchmark_blind.json",
+    "fonts/urbanist-latin.woff",
+    "fonts/OFL.txt",
 )
 TIMEOUT_SECONDS = 15
 MAX_RESPONSE_BYTES = 5 * 1024 * 1024

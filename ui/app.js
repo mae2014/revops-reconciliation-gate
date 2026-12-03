@@ -56,6 +56,16 @@
       badFile: "This file is not a run.json from the engine: ", fetchFail: "The demo could not be read. Serve the ui folder over HTTP, for example: python -m http.server 8000 --directory ui",
       sev: { High: "High", Medium: "Medium", Low: "Low" },
       colon: ": ", checks: (p, n) => `Data checks: ${p} of ${n} passed`,
+      exposureTotal: "exposure to review, in EUR", findingsN: (n) => `${n} ${n === 1 ? "finding" : "findings"}`,
+      shareOf: (p) => `${p} % of total`, exposure: "Exposure",
+      flowTitle: "Where the money stops", flowNote: "Consolidated in EUR at the closing rate. The two stages use different bases, so they are shown side by side, not chained.",
+      stageSigned: "Signed → billed", stageSignedBase: "Annualized recurring revenue (ARR)",
+      stageBilled: "Billed → collected", stageBilledBase: "Invoices due by the as-of date",
+      checksTitle: "Data checks", filesValid: "Files valid", anomaliesN: "Validation anomalies",
+      pitInvoices: "Invoices issued after the as-of date", pitCash: "Cash received after the as-of date",
+      pitWins: "Deals won after the as-of date", ccyExcluded: "Invoices in another currency than the contract",
+      excludedNote: "Rows after the as-of date are left out of this run, not lost: they belong to a later control.",
+      byCurrency: "All figures by currency", chain: "Evidence chain", source: { crm: "CRM", billing: "Billing", bank: "Bank", fx: "FX rates" },
       situations: { no_cash: "No cash received", partial: "Partial payment", pending_only: "Covered by pending cash",
         overpaid: "Overpaid", paid_in_other_currency: "Paid in another currency" },
     },
@@ -98,6 +108,16 @@
       badFile: "Ce fichier n'est pas un run.json du moteur : ", fetchFail: "La démo n'a pas pu être lue. Servez le dossier ui en HTTP, par exemple : python -m http.server 8000 --directory ui",
       sev: { High: "Élevée", Medium: "Moyenne", Low: "Faible" },
       colon: " : ", checks: (p, n) => `Contrôles des données : ${p} sur ${n} réussis`,
+      exposureTotal: "d'exposition à vérifier, en EUR", findingsN: (n) => `${n} constat${n > 1 ? "s" : ""}`,
+      shareOf: (p) => `${p} % du total`, exposure: "Exposition",
+      flowTitle: "Où l'argent s'arrête", flowNote: "Consolidé en EUR au taux de clôture. Les deux étapes n'ont pas la même base : elles sont montrées côte à côte, pas enchaînées.",
+      stageSigned: "Signé → facturé", stageSignedBase: "Revenu récurrent annualisé (ARR)",
+      stageBilled: "Facturé → encaissé", stageBilledBase: "Factures échues à la date de référence",
+      checksTitle: "Contrôles des données", filesValid: "Fichiers valides", anomaliesN: "Anomalies de validation",
+      pitInvoices: "Factures émises après la date de référence", pitCash: "Encaissements reçus après la date de référence",
+      pitWins: "Deals gagnés après la date de référence", ccyExcluded: "Factures dans une autre devise que le contrat",
+      excludedNote: "Les lignes postérieures à la date de référence sont écartées de ce contrôle, pas perdues : elles relèvent d'un contrôle ultérieur.",
+      byCurrency: "Tous les chiffres par devise", chain: "Chaîne de preuves", source: { crm: "CRM", billing: "Facturation", bank: "Banque", fx: "Taux de change" },
       situations: { no_cash: "Aucun encaissement", partial: "Paiement partiel", pending_only: "Couvert par un encaissement en attente",
         overpaid: "Trop-perçu", paid_in_other_currency: "Payé dans une autre devise" },
       limits: { fx_closing_rate: "La consolidation en EUR utilise le seul taux de clôture de la date de référence, pas les taux des dates de transaction.",
@@ -181,8 +201,14 @@
     [/^Refund or credit the duplicate payment and void the duplicate\.$/, () => "Rembourser ou créditer le paiement en double et annuler le doublon."],
   ];
 
+  // Exposure -> its KPI key in run.json (labels come from KPI_NAMES).
+  const EXPOSURES = [["revenue_leakage", "revenue_leakage_at_risk"], ["collections", "collections_at_risk"],
+    ["to_verify", "to_verify_amount"], ["unapplied_cash", "unapplied_cash_amount"],
+    ["duplicate_billing", "billing_integrity_at_risk"], ["customer_liability", "customer_liability_at_risk"]];
+  const SOURCE_KIND = { "crm_deals.csv": "crm", "billing_invoices.csv": "billing", "bank_settlements.csv": "bank", "fx_rates.csv": "fx" };
+
   const state = { lang: "en", view: "overview", run: null, source: null, benchmarks: null,
-    filters: { severity: "", rule: "", currency: "", owner: "" }, demoError: null, fileError: null };
+    filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" }, demoError: null, fileError: null };
 
   // ------------------------------------------------------------------ safe DOM helpers
   function el(tag, opts, ...children) {
@@ -228,8 +254,34 @@
     const dec = d !== undefined ? (state.lang === "fr" ? "," : ".") + d : "";
     return `${neg ? "−" : ""}${grouped}${dec}${ccy ? " " + ccy : ""}`;
   }
+  // ISO date as the reader writes it: 30/11/2026 in French, 2026-11-30 (unambiguous) in English.
+  const date = (iso) => (state.lang === "fr" && /^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso.split("-").reverse().join("/") : iso);
   const pct = (v) => (v === null || v === undefined ? "—" : money(v) + " %");
   const num = (v) => Number(v); // bar geometry only: every displayed amount comes from run.json as text
+  // An amount with its cents set apart; the text stays exactly the one money() writes.
+  function amount(v, ccy, cls) {
+    const text = money(v, ccy);
+    const sep = state.lang === "fr" ? "," : ".";
+    const at = text.lastIndexOf(sep);
+    if (v === null || v === undefined || at < 0) return el("span", { class: "amt" + (cls ? " " + cls : "") }, text);
+    const end = ccy ? text.length - ccy.length - 1 : text.length;
+    return el("span", { class: "amt" + (cls ? " " + cls : "") }, text.slice(0, at),
+      el("span", { class: "cents" }, text.slice(at, end)), ccy ? text.slice(end) : "");
+  }
+  // Exact sum of decimal strings with two places (integer cents), so a total never drifts by a cent.
+  function sumCents(values) {
+    let cents = 0n;
+    for (const v of values) {
+      const m = /^(-?)(\d+)\.(\d{2})$/.exec(String(v));
+      if (!m) return null;
+      const c = BigInt(m[2]) * 100n + BigInt(m[3]);
+      cents += m[1] ? -c : c;
+    }
+    const neg = cents < 0n, a = neg ? -cents : cents;
+    return `${neg ? "-" : ""}${a / 100n}.${String(a % 100n).padStart(2, "0")}`;
+  }
+  const table = (...parts) => el("div", { class: "tablewrap" }, el("table", null, ...parts));
+  const ruleLabel = (r) => [el("span", { class: "code" }, ruleCode(r)), ruleName(r)];
 
   // ------------------------------------------------------------------ loading
   function isRun(doc) {
@@ -263,14 +315,14 @@
       try { doc = JSON.parse(String(reader.result)); err = isRun(doc); } catch (e) { err = "invalid JSON"; }
       if (err) { Object.assign(state, { fileError: t().badFile + err }); render(); return; }
       Object.assign(state, { run: doc, source: "local", benchmarks: null, fileError: null, demoError: null,
-        filters: { severity: "", rule: "", currency: "", owner: "" } });
+        filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" } });
       render();
     };
     reader.readAsText(file);
   }
   function purge() {
     Object.assign(state, { run: null, source: null, benchmarks: null, demoError: null, fileError: null,
-      filters: { severity: "", rule: "", currency: "", owner: "" } });
+      filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" } });
     document.getElementById("file-input").value = "";
     closeDrawer();
     render();
@@ -279,8 +331,8 @@
   // ------------------------------------------------------------------ chrome
   function renderChrome() {
     document.documentElement.lang = state.lang;
-    document.getElementById("subtitle").textContent = t().subtitle +
-      (state.run ? ` · ${t().asOf} ${state.run.as_of_date}` : "");
+    document.getElementById("subtitle").textContent = t().subtitle;
+    document.getElementById("context-date").textContent = state.run ? `${t().asOf} ${date(state.run.as_of_date)}` : "";
     const badge = document.getElementById("source-badge");
     badge.hidden = !state.source;
     badge.textContent = state.source === "demo" ? t().demo : state.source === "local" ? t().local : "";
@@ -319,63 +371,98 @@
     return [
       el("h2", null, title),
       el("p", { class: "lead" }, lead),
-      el("p", { class: "status" + (ok ? "" : " blocked") },
-        `${t().checks(checks.files_passed, checks.files_checked)} · ` +
-        (ok ? `${run.summary ? run.summary.findings : 0} ${t().findings}` : t().blocked)),
+      el("div", { class: "status-row" },
+        el("span", { class: "status" + (checks.files_passed === checks.files_checked ? "" : " blocked") },
+          t().checks(checks.files_passed, checks.files_checked)),
+        el("span", { class: "status" + (ok ? "" : " blocked") },
+          ok ? t().findingsN(run.summary ? run.summary.findings : 0) : t().blocked)),
       state.fileError ? el("p", { class: "status blocked", role: "alert" }, state.fileError) : null,
     ];
   }
 
   // ------------------------------------------------------------------ overview
-  function pairRow(label, value, ccy, max, kind) {
-    const w = max > 0 ? Math.max(0, Math.min(100, (num(value) / max) * 100)) : 0;
-    const s = svg("svg", { viewBox: "0 0 100 10", preserveAspectRatio: "none", role: "img", "aria-label": `${label} ${money(value, ccy)}` });
-    s.append(svg("rect", { x: 0, y: 0, width: w, height: 10, class: kind }));
-    return el("div", { class: "row" }, el("span", { class: "label" }, label), s, el("span", { class: "val" }, money(value, ccy)));
+  function exposureStrip(run) {
+    const by = run.summary.at_risk_eur_by_exposure || {};
+    const total = sumCents(EXPOSURES.map(([e]) => by[e] || "0.00"));
+    const counts = {};
+    for (const f of run.findings) counts[f.exposure] = (counts[f.exposure] || 0) + 1;
+    const totalN = num(total) || 1;
+    const cards = EXPOSURES.map(([e, kpi]) => {
+      const v = by[e] || "0.00";
+      const n = counts[e] || 0;
+      const share = (num(v) / totalN) * 100;
+      const bar = svg("svg", { viewBox: "0 0 100 6", preserveAspectRatio: "none", "aria-hidden": "true" });
+      bar.append(svg("rect", { x: 0, y: 0, width: Math.max(0, Math.min(100, share)), height: 6 }));
+      const shareText = money(share.toFixed(1).replace(/^0\.0$/, "0"));
+      const body = [el("span", { class: "name" }, KPI_NAMES[state.lang][kpi]),
+        amount(v, "EUR", "kpi-value"), el("div", { class: "share" }, bar),
+        el("span", { class: "meta" }, `${t().findingsN(n)} · ${t().shareOf(shareText)}`)];
+      return n ? el("button", { type: "button", class: "exposure", on: { click: () => goFiltered({ exposure: e }) } }, ...body)
+        : el("div", { class: "exposure zero" }, ...body);
+    });
+    return [el("div", { class: "headline" }, amount(total, "EUR", "kpi-value"), el("span", { class: "label" }, t().exposureTotal)),
+      el("div", { class: "exposures" }, ...cards)];
   }
-  function gapRow(gap, ccy, word) {
-    return el("span", { class: "gapnote" }, `${money(gap, ccy)} ${word}`);
-  }
-  function bridge(title, k, ccy, main) {
-    const max = Math.max(num(k.contracted_arr), num(k.billed_arr), 1);
-    const maxDue = Math.max(num(k.billed_due_to_date), 1);
-    const box = el("section", { class: "bridge" + (main ? " main" : "") },
-      el("h3", null, title, el("span", null, ccy === "EUR" && main ? `${t().closing} ${state.run.as_of_date}` : "")));
-    const p1 = el("div", { class: "pair", role: "group", "aria-label": t().signedBilled },
-      pairRow(t().contracted, k.contracted_arr, ccy, max, "bar-a"), pairRow(t().billed, k.billed_arr, ccy, max, "bar-b"),
-      gapRow(k.arr_gap, ccy, t().notBilled));
-    box.append(el("p", { class: "muted" }, t().signedBilled), p1);
-    if (k.net_collection_rate_pct === null) box.append(el("p", { class: "muted" }, t().nothingDue));
-    else {
-      box.append(el("p", { class: "muted" }, t().billedCollected), el("div", { class: "pair", role: "group", "aria-label": t().billedCollected },
-        pairRow(t().billedDue, k.billed_due_to_date, ccy, maxDue, "bar-a"),
-        pairRow(t().collected, k.collected_on_due_to_date, ccy, maxDue, "bar-b"),
-        gapRow(k.collection_gap_to_date, ccy, `${t().notCollected} · ${t().rate} ${pct(k.net_collection_rate_pct)}`)));
+  // One stage of the flow: the start amount, what reached the next system, and the gap between them.
+  function stage(title, base, fromLabel, from, toLabel, to, gapLabel, gap, extra) {
+    // A ribbon: what reached the next system flows right; the gap peels off downwards, in amber.
+    const W = 600, H = 130, bar = 80, nodeW = 10;
+    const max = Math.max(num(from), num(to), 1);
+    const hFrom = Math.max(2, (num(from) / max) * bar), hTo = Math.max(2, (num(to) / max) * bar);
+    const hGap = Math.max(0, hFrom - hTo);
+    const s = svg("svg", { class: "funnel", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img",
+      "aria-label": `${fromLabel} ${money(from, "EUR")}, ${toLabel} ${money(to, "EUR")}, ${gapLabel} ${money(gap, "EUR")}` });
+    const x0 = nodeW, x1 = W - nodeW, mid = W * 0.5;
+    s.append(svg("rect", { class: "from", x: 0, y: 0, width: nodeW, height: hFrom, rx: 2 }));
+    s.append(svg("path", { class: "band", d: `M${x0},0 L${x1},0 L${x1},${hTo} L${x0},${hTo} Z` }));
+    s.append(svg("rect", { class: "to", x: x1, y: 0, width: nodeW, height: hTo, rx: 2 }));
+    if (hGap > 0) {
+      const yA = hTo, yB = hFrom, drop = H - hGap;
+      s.append(svg("path", { class: "leak", d: `M${x0},${yA} C${mid},${yA} ${mid},${drop} ${x1 - 40},${drop}`
+        + ` L${x1 - 40},${H} C${mid - 30},${H} ${mid - 30},${yB} ${x0},${yB} Z` }));
     }
-    return box;
+    const legend = el("dl", { class: "stage-legend" },
+      el("dt", null, el("span", { class: "swatch from" }), fromLabel), el("dd", null, amount(from, "EUR")),
+      el("dt", null, el("span", { class: "swatch to" }), toLabel), el("dd", null, amount(to, "EUR")),
+      el("dt", { class: "leakrow" }, el("span", { class: "swatch leak" }), gapLabel),
+      el("dd", { class: "leakrow" }, amount(gap, "EUR")));
+    return el("section", null, el("p", { class: "stage-title" }, title), el("p", { class: "stage-base" }, base), s, legend,
+      extra ? el("p", { class: "note" }, extra) : null);
+  }
+  function flowPanel(k) {
+    const stages = [stage(t().stageSigned, t().stageSignedBase, t().contracted, k.contracted_arr, t().billed, k.billed_arr,
+      t().notBilled, k.arr_gap)];
+    if (k.net_collection_rate_pct === null) stages.push(el("section", null, el("p", { class: "stage-title" }, t().stageBilled),
+      el("p", { class: "muted" }, t().nothingDue)));
+    else stages.push(stage(t().stageBilled, t().stageBilledBase, t().billedDue, k.billed_due_to_date, t().collected,
+      k.collected_on_due_to_date, t().notCollected, k.collection_gap_to_date, `${t().rate} ${pct(k.net_collection_rate_pct)}`));
+    return el("section", { class: "panel flow" },
+      el("div", { class: "flow-head" }, el("h3", null, t().flowTitle)),
+      el("p", { class: "note" }, t().flowNote),
+      el("div", { class: "flow-stages" }, ...stages));
+  }
+  function checksPanel(run) {
+    const d = run.data_checks || {};
+    const pit = d.point_in_time || {};
+    const list = el("ul", { class: "checks" });
+    const item = (label, value, good) => list.append(el("li", null, el("span", null, label),
+      el("span", { class: "num " + (good ? "ok" : "ko") }, value)));
+    item(t().filesValid, `${d.files_passed} / ${d.files_checked}`, d.files_passed === d.files_checked);
+    item(t().anomaliesN, String((d.anomalies || []).length), !(d.anomalies || []).length);
+    item(t().pitInvoices, String(pit.invoices_issued_after_as_of ?? 0), true);
+    item(t().pitCash, String(pit.settlements_after_as_of ?? 0), true);
+    item(t().pitWins, String(pit.deals_won_after_as_of ?? 0), true);
+    const excluded = ((run.kpis || {}).consolidated_eur || {}).invoices_excluded_currency_mismatch;
+    if (excluded !== undefined) item(t().ccyExcluded, String(excluded), true);
+    return el("section", { class: "panel" }, el("h3", null, t().checksTitle), list, el("p", { class: "note" }, t().excludedNote));
   }
   function viewOverview() {
     const run = state.run;
     const out = header(t().views.overview, t().overviewLead);
     if (run.status !== "ok") return out.concat(anomalyTable(run.data_checks.anomalies));
     const k = run.kpis;
-    out.push(el("div", { class: "bridges" }, bridge(t().consolidated, k.consolidated_eur, "EUR", true),
-      ...CURRENCIES.map((c) => bridge(c, k.by_currency[c], c, false))));
+    out.push(...exposureStrip(run), flowPanel(k.consolidated_eur));
 
-    out.push(el("h3", null, t().kpis));
-    const defs = run.kpi_definitions || {};
-    const tbody = el("tbody");
-    for (const key of KPI_ORDER) {
-      const fmt = (block, ccy) => key === "net_collection_rate_pct" ? pct(block[key]) : money(block[key], ccy);
-      tbody.append(el("tr", null,
-        el("td", null, KPI_NAMES[state.lang][key], el("span", { class: "def" }, state.lang === "fr" ? KPI_DEFS_FR[key] : (defs[key] || ""))),
-        ...CURRENCIES.map((c) => el("td", { class: "num" }, fmt(k.by_currency[c], c))),
-        el("td", { class: "num" }, fmt(k.consolidated_eur, "EUR"))));
-    }
-    out.push(el("table", null, el("thead", null, el("tr", null, el("th", null, t().kpi), ...CURRENCIES.map((c) => el("th", { class: "num" }, c)),
-      el("th", { class: "num" }, t().consolidated))), tbody));
-
-    out.push(el("h3", null, t().byRule));
     const eurBy = {};  // bar geometry only; the amount shown is the engine's per-rule total
     for (const f of run.findings) eurBy[f.rule_id] = (eurBy[f.rule_id] || 0) + num(f.amount_at_risk_reporting_eur);
     const eurText = (run.summary && run.summary.at_risk_eur_by_rule) || {};
@@ -385,25 +472,40 @@
       const n = (run.summary.by_rule || {})[r] || 0;
       const bar = svg("svg", { viewBox: "0 0 100 6", preserveAspectRatio: "none", "aria-hidden": "true" });
       bar.append(svg("rect", { x: 0, y: 0, width: ((eurBy[r] || 0) / maxEur) * 100, height: 6 }));
-      rb.append(el("tr", { class: "clickable", tabindex: 0, on: { click: () => goFiltered(r), keydown: (e) => { if (e.key === "Enter") goFiltered(r); } } },
-        el("td", null, `${ruleCode(r)} · ${ruleName(r)}`, el("div", { class: "rulebar" }, bar)),
+      rb.append(el("tr", { class: "clickable", tabindex: 0, on: { click: () => goFiltered({ rule: r }), keydown: (e) => { if (e.key === "Enter") goFiltered({ rule: r }); } } },
+        el("td", null, ...ruleLabel(r), el("div", { class: "rulebar" }, bar)),
         el("td", { class: "num" }, n),
-        el("td", { class: "num" }, money(eurText[r] || "0.00", "EUR"))));
+        el("td", { class: "num" }, amount(eurText[r] || "0.00", "EUR"))));
     }
-    out.push(el("table", null, el("thead", null, el("tr", null, el("th", null, t().rule), el("th", { class: "num" }, t().count),
-      el("th", { class: "num" }, t().atRiskEur))), rb));
+    out.push(el("div", { class: "split" },
+      el("section", null, el("h3", null, t().byRule), table(el("thead", null, el("tr", null, el("th", null, t().rule),
+        el("th", { class: "num" }, t().count), el("th", { class: "num" }, t().atRiskEur))), rb)),
+      checksPanel(run)));
+
+    const defs = run.kpi_definitions || {};
+    const tbody = el("tbody");
+    for (const key of KPI_ORDER) {
+      const fmt = (block, ccy) => key === "net_collection_rate_pct" ? pct(block[key]) : amount(block[key], ccy);
+      tbody.append(el("tr", null,
+        el("td", null, KPI_NAMES[state.lang][key], el("span", { class: "def" }, state.lang === "fr" ? KPI_DEFS_FR[key] : (defs[key] || ""))),
+        ...CURRENCIES.map((c) => el("td", { class: "num" }, fmt(k.by_currency[c], c))),
+        el("td", { class: "num" }, fmt(k.consolidated_eur, "EUR"))));
+    }
+    out.push(el("details", { class: "more" }, el("summary", null, t().byCurrency),
+      table(el("thead", null, el("tr", null, el("th", null, t().kpi), ...CURRENCIES.map((c) => el("th", { class: "num" }, c)),
+        el("th", { class: "num" }, t().consolidated))), tbody)));
     out.push(el("p", { class: "note" }, (run.disclaimer || {})[state.lang] || ""));
     return out;
   }
-  function goFiltered(rule) {
-    state.filters = { severity: "", rule, currency: "", owner: "" };
+  function goFiltered(only) {
+    state.filters = Object.assign({ severity: "", rule: "", currency: "", owner: "", exposure: "" }, only);
     setView("exceptions");
   }
   function anomalyTable(list) {
     const tb = el("tbody");
     for (const a of list || []) tb.append(el("tr", null, el("td", null, a.file), el("td", { class: "num" }, a.row ?? "—"),
       el("td", null, a.column ?? "—"), el("td", null, a.value ?? "—"), el("td", null, a.expected)));
-    return [el("h3", null, t().anomalies), el("table", null, el("thead", null, el("tr", null, ...[t().file, t().row, t().column, t().value, t().expected].map((h) => el("th", null, h)))), tb)];
+    return [el("h3", null, t().anomalies), table(el("thead", null, el("tr", null, ...[t().file, t().row, t().column, t().value, t().expected].map((h) => el("th", null, h)))), tb)];
   }
 
   // ------------------------------------------------------------------ exceptions
@@ -418,8 +520,11 @@
         ...values.map((v) => { const o = el("option", { value: v }, fmt(v)); if (state.filters[name] === v) o.selected = true; return o; })));
     const f = state.filters;
     const rows = all.filter((x) => (!f.severity || x.severity === f.severity) && (!f.rule || x.rule_id === f.rule)
-      && (!f.currency || x.currency === f.currency) && (!f.owner || x.owner === f.owner));
+      && (!f.currency || x.currency === f.currency) && (!f.owner || x.owner === f.owner)
+      && (!f.exposure || x.exposure === f.exposure));
+    const exposureName = (e) => KPI_NAMES[state.lang][(EXPOSURES.find(([x]) => x === e) || [e, e])[1]] || e;
     out.push(el("div", { class: "filters" },
+      select("exposure", t().exposure, EXPOSURES.map(([e]) => e), exposureName),
       select("severity", t().severity, SEVERITIES, sevLabel),
       select("rule", t().rule, RULES, (r) => `${ruleCode(r)} · ${ruleName(r)}`),
       select("currency", t().currency, CURRENCIES, (c) => c),
@@ -431,13 +536,14 @@
       const open = () => openDrawer(x);
       tb.append(el("tr", { class: "clickable", tabindex: 0, on: { click: open, keydown: (e) => { if (e.key === "Enter") open(); } } },
         el("td", null, el("span", { class: "sev " + x.severity }, sevLabel(x.severity))),
-        el("td", null, `${ruleCode(x.rule_id)} · ${ruleName(x.rule_id)}`),
+        el("td", null, ...ruleLabel(x.rule_id)),
         el("td", null, x.entity_id, x.deal_id && x.deal_id !== x.entity_id ? el("span", { class: "def" }, x.deal_id) : null),
         el("td", null, x.account_name ?? "—"),
         el("td", null, ownerLabel(x.owner)),
-        el("td", { class: "num" }, money(x.amount_at_risk, x.currency), el("span", { class: "def" }, money(x.amount_at_risk_reporting_eur, "EUR")))));
+        el("td", { class: "num" }, amount(x.amount_at_risk, x.currency),
+          x.currency === "EUR" ? null : el("span", { class: "def" }, amount(x.amount_at_risk_reporting_eur, "EUR")))));
     }
-    out.push(el("table", null, el("thead", null, el("tr", null, ...[t().severity, t().rule, t().entity, t().account, t().owner].map((h) => el("th", null, h)),
+    out.push(table(el("thead", null, el("tr", null, ...[t().severity, t().rule, t().entity, t().account, t().owner].map((h) => el("th", null, h)),
       el("th", { class: "num" }, t().amount))), tb));
     return out;
   }
@@ -450,23 +556,29 @@
     document.getElementById("drawer-title").textContent = `${ruleCode(x.rule_id)} · ${x.entity_id}`;
     const body = document.getElementById("drawer-body");
     body.replaceChildren();
-    const meta = el("dl", null);
+    const meta = el("dl", { class: "facts" });
     const add = (k, v) => meta.append(el("dt", null, k), el("dd", null, v ?? "—"));
     add(t().rule, ruleName(x.rule_id));
-    add(t().severity, sevLabel(x.severity));
+    add(t().severity, el("span", { class: "sev " + x.severity }, sevLabel(x.severity)));
     add(t().owner, ownerLabel(x.owner));
     add(t().deal, x.deal_id);
     add(t().account, x.account_name);
     add(t().accountExec, x.account_executive);
-    add(t().amount, x.currency === "EUR" ? money(x.amount_at_risk, "EUR")
-      : `${money(x.amount_at_risk, x.currency)} (${money(x.amount_at_risk_reporting_eur, "EUR")})`);
+    add(t().amount, x.currency === "EUR" ? amount(x.amount_at_risk, "EUR")
+      : el("span", null, amount(x.amount_at_risk, x.currency), ` (${money(x.amount_at_risk_reporting_eur, "EUR")})`));
     body.append(meta, el("h3", null, t().action), el("p", { class: "action" }, action(x.recommended_action)));
-    const cmp = el("dl", null);
+    // The evidence chain: each source row, in the order the engine cites them, from CRM to billing to bank.
+    const chain = el("ol", { class: "chain", "aria-label": t().chain });
+    for (const src of (x.evidence || {}).sources || []) {
+      const kind = SOURCE_KIND[src.file] || "";
+      chain.append(el("li", null, el("div", { class: "node " + kind },
+        el("span", { class: "kind" }, (t().source || {})[kind] || src.file),
+        el("span", { class: "key" }, src.key),
+        el("span", { class: "where" }, `${src.file}, ${state.lang === "fr" ? "ligne" : "line"} ${src.line}`))));
+    }
+    const cmp = el("dl", { class: "compare" });
     for (const [k, v] of Object.entries((x.evidence || {}).compared || {})) cmp.append(el("dt", null, k), el("dd", null, v === null ? "—" : String(v)));
-    body.append(el("h3", null, t().evidence), cmp, el("h3", null, t().sources));
-    const tb = el("tbody");
-    for (const s of (x.evidence || {}).sources || []) tb.append(el("tr", null, el("td", null, s.file), el("td", null, s.key), el("td", { class: "num" }, s.line)));
-    body.append(el("table", null, el("thead", null, el("tr", null, el("th", null, t().file), el("th", null, t().key), el("th", { class: "num" }, t().line))), tb));
+    body.append(el("h3", null, t().chain), chain, el("h3", null, t().evidence), cmp);
     body.append(el("p", { class: "note" }, (state.run.disclaimer || {})[state.lang] || ""));
     d.hidden = false;
     document.getElementById("drawer-close").focus();
@@ -486,19 +598,19 @@
       const c = (x.evidence || {}).compared || {};
       const facts = el("dl", null);
       const fact = (k, v) => facts.append(el("div", null, el("dt", null, k), el("dd", null, v ?? "—")));
-      fact(t().amount, money(x.amount_at_risk, x.currency));
+      fact(t().amount, amount(x.amount_at_risk, x.currency));
       if (x.rule_id === "R4_FAILED_PAYMENT_DUNNING") {
         fact(t().failure, c.last_failure_reason || "—");
         fact(t().daysPastDue, c.days_past_due);
-        fact(t().outstanding, money(c.outstanding, x.currency));
+        fact(t().outstanding, amount(c.outstanding, x.currency));
         fact(t().attempts, c.attempt_count);
-        fact(t().mrr, money(c.contracted_mrr, x.currency));
+        fact(t().mrr, amount(c.contracted_mrr, x.currency));
       } else {
         fact(t().situation, t().situations[c.situation] || c.situation);
-        fact(t().invoiceTotal, money(c.invoice_total, x.currency));
-        fact(t().settled, money(c.settled_cash, x.currency));
-        fact(t().pending, money(c.pending_cash, x.currency));
-        if (c.other_currency_movements) fact(t().converted, money(c.other_currency_cash_converted, x.currency));
+        fact(t().invoiceTotal, amount(c.invoice_total, x.currency));
+        fact(t().settled, amount(c.settled_cash, x.currency));
+        fact(t().pending, amount(c.pending_cash, x.currency));
+        if (c.other_currency_movements) fact(t().converted, amount(c.other_currency_cash_converted, x.currency));
       }
       const copyBtn = el("button", { type: "button", class: "ghost" }, t().copy);
       copyBtn.addEventListener("click", async () => {
@@ -520,7 +632,7 @@
   function scoreCard(title, s) {
     if (!s || s.status !== "ok") return el("section", null, el("h3", null, title), el("p", null, "—"));
     const tb = el("tbody");
-    for (const [r, v] of Object.entries(s.per_rule)) tb.append(el("tr", null, el("td", null, `${ruleCode(r)} · ${ruleName(r)}`),
+    for (const [r, v] of Object.entries(s.per_rule)) tb.append(el("tr", null, el("td", null, ...ruleLabel(r)),
       el("td", { class: "num" }, `${v.found} / ${v.expected}`), el("td", { class: "num" }, v.false_positives)));
     return el("section", null,
       el("h3", null, `${title} · ${t().asOf} ${s.as_of_date}`),
@@ -532,7 +644,7 @@
         el("div", null, `${t().eurGap}${t().colon}${money(s.financial.abs_gap_eur, "EUR")}`),
         el("div", null, `${t().decoys}${t().colon}${s.decoys.fired.length} / ${s.decoys.count}`)),
       el("p", { class: "status" + (s.passed ? "" : " blocked") }, s.passed ? t().passed : t().failed),
-      el("table", null, el("thead", null, el("tr", null, el("th", null, t().perRule), el("th", { class: "num" }, t().found), el("th", { class: "num" }, t().falsePos))), tb));
+      table(el("thead", null, el("tr", null, el("th", null, t().perRule), el("th", { class: "num" }, t().found), el("th", { class: "num" }, t().falsePos))), tb));
   }
   function viewBenchmark() {
     const out = [el("h2", null, t().views.benchmark), el("p", { class: "lead" }, t().benchLead)];
@@ -548,7 +660,7 @@
     if (run.policy) {
       const tb = el("tbody");
       for (const [k, v] of Object.entries(run.policy)) tb.append(el("tr", null, el("td", null, k), el("td", { class: "num" }, v)));
-      out.push(el("h3", null, t().thresholds), el("table", null, el("thead", null, el("tr", null, el("th", null, t().key2), el("th", { class: "num" }, t().value))), tb));
+      out.push(el("h3", null, t().thresholds), table(el("thead", null, el("tr", null, el("th", null, t().key2), el("th", { class: "num" }, t().value))), tb));
     }
     const trail = run.audit_trail || {};
     const tb = el("tbody");
@@ -557,7 +669,7 @@
     for (const [n, h] of Object.entries(trail.contracts || {})) row(t().contracts, n, h);
     row(t().engineSrc, "engine/**/*.py", trail.engine_source);
     row(t().reportBody, "run.json", trail.report_body_sha256);
-    out.push(el("h3", null, t().fingerprints), el("table", null, el("thead", null, el("tr", null, el("th", null, ""), el("th", null, t().file), el("th", null, "SHA-256"))), tb));
+    out.push(el("h3", null, t().fingerprints), table(el("thead", null, el("tr", null, el("th", null, ""), el("th", null, t().file), el("th", null, "SHA-256"))), tb));
     if (trail.note) out.push(el("p", { class: "note" }, state.lang === "fr" ? t().trailNote : trail.note));
     out.push(el("h3", null, t().privacy), el("p", null, run.privacy && run.privacy.pii_redaction
       ? `${t().redacted} ${run.privacy.salt_fingerprint}).` : t().notRedacted));
@@ -566,7 +678,7 @@
       const text = state.lang === "fr" && t().limits[l.id] ? t().limits[l.id] : l.description;
       lim.append(el("tr", null, el("td", null, l.id), el("td", null, text)));
     }
-    out.push(el("h3", null, t().limits), el("table", null, lim), el("p", { class: "note" }, (run.disclaimer || {})[state.lang] || ""));
+    out.push(el("h3", null, t().limits), table(lim), el("p", { class: "note" }, (run.disclaimer || {})[state.lang] || ""));
     return out;
   }
 
