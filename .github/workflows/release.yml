@@ -66,4 +66,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "${TAG}" dist/* --title "${TAG}" --notes-file CHANGELOG.md --verify-tag
+        # Notes are the tagged version's CHANGELOG section only; the script fails if it is missing.
+        run: |
+          python tools/release_notes.py "${TAG}" > "${RUNNER_TEMP}/release-notes.md"
+          gh release create "${TAG}" dist/* --title "${TAG}" --notes-file "${RUNNER_TEMP}/release-notes.md" --verify-tag

@@ -32,7 +32,7 @@ this repository every day).
 <!-- /figures:insights -->
 
 Every figure in this README is generated from the files it describes and checked by a test
-(`tools/readme_figures.py`). CI runs 327 tests on every pull request, on three Python versions.
+(`tools/readme_figures.py`). CI runs 339 tests on every pull request, on three Python versions.
 
 ## Review it in five minutes
 

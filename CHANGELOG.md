@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Release notes are the tagged version's `CHANGELOG.md` section only (`tools/release_notes.py`); the
+  v1.0.0 release carried the whole file. The script fails closed when the section is missing, empty or
+  duplicated.
+
 ## [1.0.0] - 2026-12-03
 
 First public release.
