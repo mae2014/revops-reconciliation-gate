@@ -7,12 +7,14 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
-- **Viewer redesign, second pass**, after the author's review ("too generic"). Rules drawn from her reference
-  dashboards are written down in `docs/design-system.md` (tokens, components, motion, what is not copied) and
-  the stylesheet follows them; a test keeps the core tokens in step. Rounded window, pill navigation, a blue
-  hero card with one bar per finding, a collection ring, a metric row with dot histograms, Growly-style
-  ribbons, notched cards, a node-link evidence chain. Motion: staged entrance, counters that end on the
-  exact figure, drawn charts, tilt and parallax on the hero; none of it under reduced motion.
+- **Viewer in the CIO Control grammar**, after the author's review of two passes ("use the same UI as CIO
+  Control"). Studio canvas, sidebar with the control in view and grouped navigation, breadcrumb and attention
+  pill, light Urbanist titles, one ultramarine panel that says what needs human review with the four largest
+  items, a figures row with "To do" links, exposure by type on a tick scale, flow bars for signed -> billed and
+  billed -> collected, a two-pane findings register (search, filters, arrow keys; tiles, next step, evidence
+  rows, values compared). Fonts: Urbanist, Geist and Geist Mono, the files CIO Control ships (SIL OFL 1.1).
+  Motion: one sequence on arrival, page changes that follow the menu, presses; no figure animates and nothing
+  follows the pointer (a test keeps it so). `docs/design-system.md` records the grammar.
 
 ### Changed
 - **Viewer redesign.** Left navigation; an exposure strip (one card per exposure, its share of the total and

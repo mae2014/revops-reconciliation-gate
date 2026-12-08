@@ -72,6 +72,16 @@
       flowSub: "Consolidated in EUR at the closing rate; two stages, two bases, never chained.",
       workTitle: "To work today", workSub: "Failed payments and cash gaps, largest first", seeAll: "See the queue",
       ofSource: "of the start", source: { crm: "CRM", billing: "Billing", bank: "Bank", fx: "FX rates" },
+      navMonitor: "Monitor", navProof: "Proof", attn: "Human review required",
+      decideHead: (total, n, share, high) => `${total} EUR to review across ${n} findings. Revenue leakage is ${share} % of it; ${high} rated high.`,
+      largest: "Largest items, in EUR", openFinding: "Open finding", statExposure: "Exposure to review", statFindings: "Findings",
+      statRate: "Collection rate", todo: "To do", todoLargest: "Review the largest", todoRegister: "Open the register", todoQueue: "Work the queue",
+      exposureT: "Exposure by type", exposureS: "Share of the total, one tick per 5 %. Select a row to open it in the register.",
+      toReview: "To review", toReviewS: "The largest findings, by amount in EUR", viewAll: "View all",
+      done: "Done", checksPassed: (p, n) => `${p} of ${n} data checks passed`, readLimits: "Read the known limits",
+      searchPh: "Search a finding, an account or an owner", filter: "Filter", nOfM: (n, m) => `${n} of ${m} findings`,
+      selectOne: "Select a finding on the left.", nextStep: "Next step", inEur: "In EUR, at the closing rate", entityT: "Entity",
+      details: "Details", runTitle: (d) => `Control as of ${d}`, keys: "Use ↑ ↓ to move through the list.",
       situations: { no_cash: "No cash received", partial: "Partial payment", pending_only: "Covered by pending cash",
         overpaid: "Overpaid", paid_in_other_currency: "Paid in another currency" },
     },
@@ -130,6 +140,16 @@
       flowSub: "Consolidé en EUR au taux de clôture ; deux étapes, deux bases, jamais enchaînées.",
       workTitle: "À traiter aujourd'hui", workSub: "Paiements en échec et écarts d'encaissement, les plus gros d'abord", seeAll: "Voir la file",
       ofSource: "du départ", source: { crm: "CRM", billing: "Facturation", bank: "Banque", fx: "Taux de change" },
+      navMonitor: "Suivi", navProof: "Preuves", attn: "Revue humaine requise",
+      decideHead: (total, n, share, high) => `${total} EUR à vérifier sur ${n} constats. La fuite de revenus en représente ${share} % ; ${high} sont de gravité élevée.`,
+      largest: "Plus gros montants, en EUR", openFinding: "Ouvrir le constat", statExposure: "Exposition à vérifier", statFindings: "Constats",
+      statRate: "Taux d'encaissement", todo: "À faire", todoLargest: "Revoir les plus gros", todoRegister: "Ouvrir le registre", todoQueue: "Traiter la file",
+      exposureT: "Exposition par type", exposureS: "Part du total, un trait par tranche de 5 %. Choisissez une ligne pour l'ouvrir dans le registre.",
+      toReview: "À vérifier", toReviewS: "Les plus gros constats, par montant en EUR", viewAll: "Tout voir",
+      done: "Fait", checksPassed: (p, n) => `${p} contrôles des données sur ${n} réussis`, readLimits: "Lire les limites connues",
+      searchPh: "Chercher un constat, un compte ou un responsable", filter: "Filtrer", nOfM: (n, m) => `${n} constats sur ${m}`,
+      selectOne: "Choisissez un constat à gauche.", nextStep: "Prochaine étape", inEur: "En EUR, au taux de clôture", entityT: "Entité",
+      details: "Détails", runTitle: (d) => `Contrôle au ${d}`, keys: "Utilisez ↑ ↓ pour parcourir la liste.",
       situations: { no_cash: "Aucun encaissement", partial: "Paiement partiel", pending_only: "Couvert par un encaissement en attente",
         overpaid: "Trop-perçu", paid_in_other_currency: "Payé dans une autre devise" },
       limits: { fx_closing_rate: "La consolidation en EUR utilise le seul taux de clôture de la date de référence, pas les taux des dates de transaction.",
@@ -217,11 +237,9 @@
   const EXPOSURES = [["revenue_leakage", "revenue_leakage_at_risk"], ["collections", "collections_at_risk"],
     ["to_verify", "to_verify_amount"], ["unapplied_cash", "unapplied_cash_amount"],
     ["duplicate_billing", "billing_integrity_at_risk"], ["customer_liability", "customer_liability_at_risk"]];
-  const EXPOSURE_HUE = { revenue_leakage: "#076cfc", collections: "#f26b1d", to_verify: "#7b5cf0", unapplied_cash: "#14a38b",
-    duplicate_billing: "#e0483e", customer_liability: "#e8a33a" };
   const SOURCE_KIND = { "crm_deals.csv": "crm", "billing_invoices.csv": "billing", "bank_settlements.csv": "bank", "fx_rates.csv": "fx" };
 
-  const state = { animate: true, lang: "en", view: "overview", run: null, source: null, benchmarks: null,
+  const state = { arrival: "first", q: "", sel: null, showFilters: false, lang: "en", view: "overview", run: null, source: null, benchmarks: null,
     filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" }, demoError: null, fileError: null };
 
   // ------------------------------------------------------------------ safe DOM helpers
@@ -294,8 +312,19 @@
     const neg = cents < 0n, a = neg ? -cents : cents;
     return `${neg ? "-" : ""}${a / 100n}.${String(a % 100n).padStart(2, "0")}`;
   }
-  const table = (...parts) => el("div", { class: "tablewrap" }, el("table", null, ...parts));
-  const ruleLabel = (r) => [el("span", { class: "code" }, ruleCode(r)), ruleName(r)];
+  const table = (...parts) => el("div", { class: "wrap" }, el("table", { class: "tbl" }, ...parts));
+  // Share of a total in percent, one decimal, from exact cents (half up): never a float sum.
+  function shareOf(part, total) {
+    const c = (v) => { const m = /^(\d+)\.(\d{2})$/.exec(String(v)); return m ? BigInt(m[1]) * 100n + BigInt(m[2]) : 0n; };
+    const a = c(part), b = c(total);
+    if (b === 0n) return "0.0";
+    const tenths = (a * 2000n + b) / (2n * b);
+    return `${tenths / 10n}.${tenths % 10n}`;
+  }
+  const ruleLabel = (r) => [el("span", { class: "mono" }, ruleCode(r)), " ", ruleName(r)];
+  const sevTag = (s0) => el("span", { class: "tag fill " + ({ High: "crit", Medium: "warn", Low: "" }[s0] || "") }, sevLabel(s0));
+  const exposureName = (e) => KPI_NAMES[state.lang][(EXPOSURES.find(([x]) => x === e) || [e, e])[1]] || e;
+  const ico = (d) => { const s0 = svg("svg", { class: "ico", viewBox: "0 0 16 16", "aria-hidden": "true" }); s0.append(svg("path", { d })); return s0; };
 
   // ------------------------------------------------------------------ loading
   function isRun(doc) {
@@ -316,7 +345,7 @@
         getJSON("benchmark_sample.json")]);
       const bad = isRun(run);
       if (bad) throw new Error(bad);
-      Object.assign(state, { run, source: "demo", benchmarks: { blind, sample }, demoError: null, fileError: null, animate: true });
+      Object.assign(state, { run, source: "demo", benchmarks: { blind, sample }, demoError: null, fileError: null, arrival: "first" });
     } catch (e) {
       Object.assign(state, { run: null, source: null, benchmarks: null, demoError: t().fetchFail });
     }
@@ -328,7 +357,7 @@
       let doc = null, err = null;
       try { doc = JSON.parse(String(reader.result)); err = isRun(doc); } catch (e) { err = "invalid JSON"; }
       if (err) { Object.assign(state, { fileError: t().badFile + err }); render(); return; }
-      Object.assign(state, { run: doc, source: "local", benchmarks: null, fileError: null, demoError: null,
+      Object.assign(state, { run: doc, source: "local", benchmarks: null, fileError: null, demoError: null, arrival: "first", sel: null, q: "",
         filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" } });
       render();
     };
@@ -338,478 +367,333 @@
     Object.assign(state, { run: null, source: null, benchmarks: null, demoError: null, fileError: null,
       filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" } });
     document.getElementById("file-input").value = "";
-    closeDrawer();
+    state.sel = null; state.q = "";
     render();
   }
 
   // ------------------------------------------------------------------ chrome
+  const VIEW_ORDER = ["overview", "exceptions", "queue", "benchmark", "audit"];
+  const total = (run) => sumCents(EXPOSURES.map(([e]) => (run.summary.at_risk_eur_by_exposure || {})[e] || "0.00"));
+  const byEur = (a, b) => num(b.amount_at_risk_reporting_eur) - num(a.amount_at_risk_reporting_eur);
   function renderChrome() {
     document.documentElement.lang = state.lang;
     document.getElementById("subtitle").textContent = t().subtitle;
-    document.getElementById("context-date").textContent = state.run ? `${t().asOf} ${date(state.run.as_of_date)}` : "";
-    const badge = document.getElementById("source-badge");
-    badge.hidden = !state.source;
-    badge.textContent = state.source === "demo" ? t().demo : state.source === "local" ? t().local : "";
-    badge.className = "badge" + (state.source === "local" ? " local" : "");
+    const run = state.run;
+    const card = document.getElementById("run-card");
+    card.hidden = !run;
+    if (run) {
+      document.getElementById("run-title").textContent = t().runTitle(date(run.as_of_date));
+      const badge = document.getElementById("source-badge");
+      badge.textContent = state.source === "demo" ? t().demo : t().local;
+      badge.className = "run-s" + (state.source === "local" ? " local" : "");
+    }
+    document.getElementById("nav-monitor").textContent = t().navMonitor;
+    document.getElementById("nav-proof").textContent = t().navProof;
     document.getElementById("load-label").textContent = t().load;
     document.getElementById("demo-btn").textContent = t().openDemo;
     document.getElementById("purge-btn").textContent = t().purge;
     document.getElementById("banner").textContent = t().banner;
-    document.getElementById("drawer-close").textContent = t().close;
+    const attn = document.getElementById("attn");
+    attn.hidden = !(run && run.status === "ok" && run.findings.length);
+    document.getElementById("attn-label").textContent = t().attn;
     for (const b of document.querySelectorAll("[data-lang]")) b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang));
     for (const b of document.querySelectorAll("[data-view]")) {
-      b.textContent = t().views[b.dataset.view];
+      b.replaceChildren(t().views[b.dataset.view]);
+      if (b.dataset.view === "exceptions" && run) b.append(el("span", { class: "count" }, run.findings.length));
       if (b.dataset.view === state.view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     }
+    const group = ["benchmark", "audit"].includes(state.view) ? t().navProof : t().navMonitor;
+    document.getElementById("crumbs").replaceChildren(group, el("span", { "aria-hidden": "true" }, "/"), el("b", null, t().views[state.view]));
   }
 
   function render() {
     renderChrome();
     const main = document.getElementById("main");
-    main.replaceChildren();
-    if (!state.run) { main.append(emptyState()); return; }
-    const views = { overview: viewOverview, exceptions: viewExceptions, queue: viewQueue, benchmark: viewBenchmark, audit: viewAudit };
-    main.append(...[].concat(views[state.view]()).filter((n) => n !== null && n !== undefined));
+    const page = el("div", { class: "page" });
+    if (!state.run) page.append(emptyState());
+    else {
+      const views = { overview: viewOverview, exceptions: viewExceptions, queue: viewQueue, benchmark: viewBenchmark, audit: viewAudit };
+      page.append(...[].concat(views[state.view]()).filter((n) => n !== null && n !== undefined));
+    }
+    main.replaceChildren(page);
     hideTip();
-    if (state.animate && !still()) { main.classList.remove("swap"); void main.offsetWidth; main.classList.add("swap"); }
-    stagger(main);
-    state.animate = false;
+    arrive(page);
+  }
+  // One sequence on arrival; a page change slides the way the menu is laid out; a refresh moves nothing.
+  function arrive(page) {
+    const kind = state.arrival;
+    state.arrival = null;
+    if (!kind || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (kind === "first") {
+      page.classList.add("first");
+      page.querySelectorAll(".rv").forEach((n, i) => n.style.setProperty("--rv", `${i * 80}ms`));
+      page.querySelectorAll(".ticks").forEach((tk) => tk.querySelectorAll("i.on").forEach((n, i) => n.style.setProperty("--tk", `${350 + i * 22}ms`)));
+    } else page.classList.add("enter", ...(kind === "up" ? ["up"] : []));
   }
 
   function emptyState() {
     const box = el("section", { class: "empty" }, el("h2", null, t().emptyTitle), el("p", null, t().emptyBody));
-    for (const msg of [state.demoError, state.fileError]) if (msg) box.append(el("p", { class: "status blocked", role: "alert" }, msg));
+    for (const msg of [state.demoError, state.fileError]) if (msg) box.append(el("p", { class: "alert", role: "alert" }, msg));
     return box;
   }
 
-  function header(title, lead, extra) {
+  function head(title, lead, ...actions) {
     const run = state.run;
     const checks = run.data_checks || {};
-    const ok = run.status === "ok";
     return [
-      el("div", { class: "head" },
-        el("div", null, el("p", { class: "lead" }, lead), el("h2", null, title)),
-        el("div", { class: "head-side" },
-          el("span", { class: "status" + (checks.files_passed === checks.files_checked ? "" : " blocked") },
-            t().checks(checks.files_passed, checks.files_checked)),
-          el("span", { class: "status" + (ok ? "" : " blocked") },
-            ok ? t().findingsN(run.summary ? run.summary.findings : 0) : t().blocked),
-          extra || null)),
-      state.fileError ? el("p", { class: "status blocked", role: "alert" }, state.fileError) : null,
+      el("div", { class: "meta" },
+        el("span", { class: "tag fill " + (state.source === "demo" ? "warn" : "info") }, state.source === "demo" ? t().demo : t().local),
+        `${t().asOf} ${date(run.as_of_date)}`,
+        el("span", { class: "tag " + (checks.files_passed === checks.files_checked ? "ok" : "crit") }, t().checks(checks.files_passed, checks.files_checked))),
+      el("div", { class: "head" }, el("div", null, el("h2", null, title), el("p", { class: "lead" }, lead)),
+        actions.length ? el("div", { class: "head-a" }, ...actions) : null),
+      run.status !== "ok" ? el("p", { class: "alert", role: "alert" }, t().blocked) : null,
+      state.fileError ? el("p", { class: "alert", role: "alert" }, state.fileError) : null,
     ];
   }
-
-  // ------------------------------------------------------------------ motion
-  // Motion is decoration, never data: every figure ends on the exact text from run.json, and nothing moves
-  // when the reader asks for reduced motion. Styles are set through the CSSOM, which the CSP allows.
-  const still = () => !state.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function tween(ms, step, done) {
-    if (still()) { step(1); if (done) done(); return; }
-    const start = performance.now();
-    const frame = (now) => {
-      const k = Math.min(1, (now - start) / ms);
-      step(1 - Math.pow(1 - k, 3));
-      if (k < 1) requestAnimationFrame(frame); else if (done) done();
-    };
-    requestAnimationFrame(frame);
+  const button = (label, cls, fn) => el("button", { type: "button", class: "btn " + cls, on: { click: fn } }, label);
+  function openFinding(f) {
+    state.sel = f ? f.id || f.entity_id + f.rule_id : null;
+    state.q = "";
+    state.filters = { severity: "", rule: "", currency: "", owner: "", exposure: "" };
+    setView("exceptions");
   }
-  // A figure that counts up to its value, then is replaced by the exact amount node.
-  function counter(v, ccy, cls, delay) {
-    const final = () => amount(v, ccy, cls);
-    if (still() || v === null || v === undefined) return final();
-    const node = el("span", { class: "amt " + (cls || "") }, money("0.00", ccy));
-    const target = num(v);
-    setTimeout(() => tween(1200, (k) => { node.textContent = money((target * k).toFixed(2), ccy); },
-      () => node.replaceWith(final())), delay || 0);
-    return node;
-  }
-  function stagger(root) {
-    const items = root.querySelectorAll(".reveal");
-    if (still()) { items.forEach((n) => n.classList.add("in")); return; }
-    items.forEach((n, i) => {
-      n.style.transitionDelay = `${i * 90}ms`;
-      requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add("in")));
-    });
-  }
-  function delayed(node, cls, ms) {
-    if (still()) return node;
-    node.classList.add(cls);
-    node.style.animationDelay = `${ms}ms`;
-    return node;
-  }
-  // Depth: the hero tilts toward the pointer and its layers drift at different speeds, also on scroll.
-  function depth(card) {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    card.addEventListener("pointermove", (e) => {
-      const r = card.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      card.style.setProperty("--px", x.toFixed(3));
-      card.style.setProperty("--py", y.toFixed(3));
-      card.style.setProperty("--tilt-y", `${(x * 4).toFixed(2)}deg`);
-      card.style.setProperty("--tilt-x", `${(-y * 3).toFixed(2)}deg`);
-    });
-    card.addEventListener("pointerleave", () => ["--px", "--py", "--tilt-x", "--tilt-y"].forEach((k) => card.style.removeProperty(k)));
-  }
-  window.addEventListener("scroll", () => {
-    const hero = document.querySelector(".hero");
-    if (hero) hero.style.setProperty("--scroll", Math.min(40, window.scrollY * 0.12).toFixed(1));
-  }, { passive: true });
-  function showTip(target, title, value) {
-    const tip = document.getElementById("tip");
-    tip.replaceChildren(el("span", null, title), el("strong", null, value));
-    const r = target.getBoundingClientRect();
-    tip.style.left = `${r.left + r.width / 2}px`;
-    tip.style.top = `${r.top}px`;
-    tip.hidden = false;
-  }
-  const hideTip = () => { document.getElementById("tip").hidden = true; };
-  // A card whose top-right corner is cut out to hold a round button (design-system.md, "Notched card").
-  function notched(span, button, ...content) {
-    return el("div", { class: `notch-wrap ${span} reveal` }, el("section", { class: "card notch" }, ...content), button);
-  }
-  const arrow = () => { const s0 = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }); s0.append(svg("path", { d: "M7 17L17 7M9 7h8v8" })); return s0; };
+  const fid = (f) => f.id || f.entity_id + f.rule_id;
 
   // ------------------------------------------------------------------ overview
-  // Hero: the total, and one bar per finding grouped by rule (orange-banking density, real rows only).
-  function heroCard(run) {
-    const by = run.summary.at_risk_eur_by_exposure || {};
-    const total = sumCents(EXPOSURES.map(([e]) => by[e] || "0.00"));
-    const fired = RULES.filter((r) => (run.summary.by_rule || {})[r]);
-    const W = 1000, H = 170, base = 168, gap = 4, groupGap = 18;
-    const labels = el("div", { class: "bar-labels", "aria-hidden": "true" });
-    const items = [];
-    for (const r of fired) {
-      const list = run.findings.filter((f) => f.rule_id === r).sort((a2, b2) => num(b2.amount_at_risk_reporting_eur) - num(a2.amount_at_risk_reporting_eur));
-      items.push({ r, list });
+  function decidePanel(run) {
+    const tot = total(run);
+    const leak = (run.summary.at_risk_eur_by_exposure || {}).revenue_leakage || "0.00";
+    const high = run.findings.filter((f) => f.severity === "High").length;
+    const top = [...run.findings].sort(byEur).slice(0, 4);
+    return el("section", { class: "decide rv" },
+      el("div", null, el("p", { class: "lbl" }, el("span", { class: "sig" }), t().attn),
+        el("h3", null, t().decideHead(money(tot), run.findings.length, money(shareOf(leak, tot)), high))),
+      el("div", null, el("p", { class: "when" }, `${t().largest} · ${t().asOf} ${date(run.as_of_date)}`),
+        el("div", { class: "items" }, ...top.map((f) => el("button", { type: "button", class: "item", on: { click: () => openFinding(f) } },
+          el("span", null, el("b", null, `${ruleName(f.rule_id)}${t().colon}${f.account_name || f.entity_id}`),
+            el("small", null, `${ownerLabel(f.owner)} · ${money(f.amount_at_risk_reporting_eur, "EUR")}`)),
+          el("span", { class: "go" }, t().openFinding))))));
+  }
+  function statsRow(run) {
+    const k = run.kpis.consolidated_eur;
+    const stat = (dot, label, value, todo, fn) => el("div", { class: "stat rv" },
+      el("span", { class: "l" }, el("i", { class: "dot-" + dot }), label), value,
+      el("span", { class: "x" }, el("b", null, t().todo), " · ", el("button", { type: "button", on: { click: fn } }, todo)));
+    const [i, d] = money(total(run)).split(state.lang === "fr" ? "," : ".");
+    return el("div", { class: "stats" },
+      stat("warn", t().statExposure, el("span", { class: "v" }, i, el("small", { class: "dec" }, `${state.lang === "fr" ? "," : "."}${d} EUR`)), t().todoLargest, () => openFinding([...run.findings].sort(byEur)[0])),
+      stat("crit", t().statFindings, el("span", { class: "v" }, String(run.findings.length)), t().todoRegister, () => openFinding(null)),
+      stat("info", t().statRate, el("span", { class: "v" }, k.net_collection_rate_pct === null ? "—" : money(k.net_collection_rate_pct), el("small", null, "%")), t().todoQueue, () => setView("queue")));
+  }
+  function ticks(share) {
+    const on = Math.round(num(share) / 5);
+    const wrap = el("span", { class: "ticks", "aria-hidden": "true" });
+    for (let i = 0; i < 20; i++) wrap.append(el("i", { class: i < on || (i === 0 && num(share) > 0) ? "on" : null }));
+    return wrap;
+  }
+  function exposureCard(run) {
+    const by = run.summary.at_risk_eur_by_exposure || {}, tot = total(run);
+    const tb = el("tbody");
+    for (const [e] of EXPOSURES) {
+      const v = by[e] || "0.00", n = run.findings.filter((f) => f.exposure === e).length, share = shareOf(v, tot);
+      const go = () => { state.filters = { severity: "", rule: "", currency: "", owner: "", exposure: e }; state.sel = null; setView("exceptions"); };
+      tb.append(el("tr", { class: n ? "go" : null, tabindex: n ? 0 : null, on: n ? { click: go, keydown: (ev) => { if (ev.key === "Enter") go(); } } : null },
+        el("td", null, el("span", { class: "t" }, exposureName(e)), el("span", { class: "sm" }, t().findingsN(n))),
+        el("td", null, ticks(share)),
+        el("td", { class: "num" }, `${money(share)} %`),
+        el("td", { class: "num" }, amount(v, "EUR"))));
     }
-    const n = run.findings.length;
-    const bw = Math.max(4, (W - groupGap * (items.length - 1) - gap * (n - items.length)) / Math.max(1, n));
-    const max = Math.max(1, ...run.findings.map((f) => Math.sqrt(num(f.amount_at_risk_reporting_eur))));
-    const chart = svg("svg", { class: "bars", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img", "aria-label": t().heroBars });
-    for (const y of [0.25, 0.5, 0.75]) chart.append(svg("line", { x1: 0, x2: W, y1: base * y, y2: base * y }));
-    let x = 0, i = 0;
-    const top = run.findings.reduce((m, f) => (num(f.amount_at_risk_reporting_eur) > num(m.amount_at_risk_reporting_eur) ? f : m), run.findings[0]);
-    for (const { r, list } of items) {
-      const start = x;
-      for (const f of list) {
-        const h = Math.max(6, (Math.sqrt(num(f.amount_at_risk_reporting_eur)) / max) * (base - 8));
-        const bar = svg("rect", { x: x.toFixed(1), y: (base - h).toFixed(1), width: bw.toFixed(1), height: h.toFixed(1), rx: Math.min(4, bw / 2),
-          class: f === top ? "hi" : null });
-        if (!still()) { bar.classList.add("grow"); bar.style.animationDelay = `${300 + i * 25}ms`; }
-        bar.addEventListener("pointerenter", () => showTip(bar, `${ruleCode(r)} · ${f.entity_id}`, money(f.amount_at_risk_reporting_eur, "EUR")));
-        bar.addEventListener("pointerleave", hideTip);
-        bar.addEventListener("click", () => { hideTip(); openDrawer(f); });
-        chart.append(bar);
-        x += bw + gap; i += 1;
-      }
-      x += groupGap - gap;
-      const label = el("span", null, ruleCode(r));
-      label.style.left = `${(((start + x - groupGap) / 2) / W * 100).toFixed(2)}%`;
-      labels.append(label);
-    }
-    const card = el("section", { class: "hero span-8 reveal" },
-      el("div", { class: "layer-front" },
-        el("div", { class: "hero-top" }, el("h3", null, t().heroTitle),
-          el("button", { type: "button", class: "round", "aria-label": t().openRegister, on: { click: () => goFiltered({}) } }, arrow())),
-        el("span", { class: "figure" }, counter(total, "EUR", "", 200)),
-        el("div", { class: "chips" }, el("span", { class: "chip" }, t().findingsN(n)), el("span", { class: "chip" }, t().rulesN(fired.length)))),
-      el("div", { class: "layer-back" }, chart, labels));
-    depth(card);
-    return card;
+    return el("section", { class: "card c-7 rv" },
+      el("div", { class: "card-h" }, el("div", null, el("div", { class: "card-t" }, t().exposureT), el("div", { class: "card-s" }, t().exposureS))),
+      table(el("thead", null, el("tr", null, el("th", null, t().exposure), el("th", null, ""), el("th", { class: "num" }, "%"), el("th", { class: "num" }, t().atRiskEur))), tb));
   }
-  // Dark card: net collection rate as a ring (Growly).
-  function ringCard(k) {
-    const card = el("section", { class: "card dark span-4 reveal" },
-      el("div", { class: "card-head" }, el("div", null, el("h3", null, t().ringTitle), el("p", null, t().ringSub))));
-    if (k.net_collection_rate_pct === null) { card.append(el("p", null, t().nothingDue)); return card; }
-    const R = 52, C = 2 * Math.PI * R, rate = Math.max(0, Math.min(100, num(k.net_collection_rate_pct)));
-    const ring = svg("svg", { class: "ring", viewBox: "0 0 120 120", "aria-hidden": "true" });
-    const defs = svg("defs"); const g = svg("linearGradient", { id: "ringGrad", x1: 0, y1: 0, x2: 1, y2: 1 });
-    g.append(svg("stop", { offset: "0%", "stop-color": "#76b2ff" }), svg("stop", { offset: "100%", "stop-color": "#076cfc" }));
-    defs.append(g); ring.append(defs, svg("circle", { class: "track", cx: 60, cy: 60, r: R }));
-    const arc = svg("circle", { class: "val", cx: 60, cy: 60, r: R, "stroke-dasharray": C.toFixed(2), "stroke-dashoffset": C.toFixed(2) });
-    ring.append(arc);
-    setTimeout(() => tween(1400, (q) => arc.setAttribute("stroke-dashoffset", (C * (1 - (rate / 100) * q)).toFixed(2))), still() ? 0 : 450);
-    const label = el("div", { class: "ring-label" },
-      el("span", { class: "figure" }, still() ? pct(k.net_collection_rate_pct) : (() => {
-        const s0 = el("span", null, pct("0.00"));
-        setTimeout(() => tween(1400, (q) => { s0.textContent = pct((rate * q).toFixed(2)); }, () => { s0.textContent = pct(k.net_collection_rate_pct); }), 450);
-        return s0; })()),
-      el("span", null, t().ringLabel));
-    card.append(el("div", { class: "ring-wrap" }, ring, label),
-      el("dl", { class: "pairs" },
-        el("div", null, el("dt", null, t().billedDue), el("dd", null, amount(k.billed_due_to_date, "EUR"))),
-        el("div", null, el("dt", null, t().collected), el("dd", null, amount(k.collected_on_due_to_date, "EUR"))),
-        el("div", null, el("dt", null, t().notCollected), el("dd", null, amount(k.collection_gap_to_date, "EUR")))));
-    return card;
-  }
-  // Kindstep metric row: one column per exposure, with a dot histogram of its own findings.
-  function stripCard(run) {
-    const by = run.summary.at_risk_eur_by_exposure || {};
-    const total = num(sumCents(EXPOSURES.map(([e]) => by[e] || "0.00"))) || 1;
-    const strip = el("div", { class: "strip" });
-    EXPOSURES.forEach(([e, kpi], idx) => {
-      const own = run.findings.filter((f) => f.exposure === e).map((f) => num(f.amount_at_risk_reporting_eur)).sort((a2, b2) => b2 - a2);
-      const cols = 16, rows = 5, dots = svg("svg", { class: "dots", viewBox: `0 0 ${cols * 10} ${rows * 7}`, preserveAspectRatio: "xMinYMid meet", "aria-hidden": "true" });
-      const maxOwn = Math.max(1, ...own);
-      for (let c = 0; c < cols; c++) {
-        const v = own[c];
-        const lit = v === undefined ? 0 : Math.max(1, Math.round((Math.sqrt(v) / Math.sqrt(maxOwn)) * rows));
-        for (let rr = 0; rr < rows; rr++) {
-          const on = rows - rr <= lit;
-          const dot = svg("circle", { cx: c * 10 + 4, cy: rr * 7 + 3, r: 2.3 });
-          if (on) dot.style.fill = EXPOSURE_HUE[e];
-          if (on && !still()) { dot.classList.add("pop"); dot.style.animationDelay = `${500 + idx * 80 + c * 30 + (rows - rr) * 25}ms`; }
-          dots.append(dot);
-        }
-      }
-      const v = by[e] || "0.00";
-      const share = money(((num(v) / total) * 100).toFixed(1));
-      const body = [el("span", { class: "name" }, el("span", { class: "dot", "data-x": e }), KPI_NAMES[state.lang][kpi]),
-        el("span", { class: "figure" }, counter(v, "EUR", "", 300 + idx * 80)), dots,
-        el("span", { class: "meta" }, el("b", null, t().findingsN(own.length)), ` · ${t().shareOf(share)}`)];
-      strip.append(own.length ? el("button", { type: "button", class: "metric", on: { click: () => goFiltered({ exposure: e }) } }, ...body)
-        : el("div", { class: "metric zero" }, ...body));
-    });
-    for (const d of strip.querySelectorAll("[data-x]")) { d.style.background = EXPOSURE_HUE[d.dataset.x]; }
-    return el("section", { class: "card span-12 reveal" }, strip);
-  }
-  // Growly ribbons: a source block, the share that reached the next system, and the share that stopped.
-  function ribbons(fromLabel, from, toLabel, to, gapLabel, gap) {
-    const W = 560, H = 200, bx = 104, ex = W - 8;
-    const f = Math.max(num(from), 1), shareTo = Math.max(0, Math.min(1, num(to) / f));
-    const hTo = Math.max(6, (H - 20) * shareTo), hGap = Math.max(6, (H - 20) - hTo);
-    const s0 = svg("svg", { class: "ribbons", viewBox: `0 0 ${W} ${H + 64}`, role: "img",
-      "aria-label": `${fromLabel} ${money(from, "EUR")}; ${toLabel} ${money(to, "EUR")}; ${gapLabel} ${money(gap, "EUR")}` });
-    const p = (v) => money((v * 100).toFixed(1)) + " %";
-    // source block
-    s0.append(svg("rect", { class: "src", x: 0, y: 0, width: bx, height: H, rx: 16 }));
-    const st = svg("text", { class: "src-text", x: bx / 2, y: H / 2 - 4, "text-anchor": "middle" }); st.textContent = "100 %";
-    const ss = svg("text", { class: "src-sub", x: bx / 2, y: H / 2 + 14, "text-anchor": "middle" }); ss.textContent = fromLabel;
-    s0.append(st, ss);
-    // ribbons: pass goes up and right, stop curves down
-    const y1 = 0, y2 = hTo, y3 = H;
-    const tY1 = 10, tY2 = 10 + hTo, sY1 = H - hGap + 10, sY2 = H + 10;
-    const mid = (bx + ex) / 2;
-    const pass = svg("path", { class: "pass", d: `M${bx},${y1} C${mid},${y1} ${mid},${tY1} ${ex - 6},${tY1} L${ex - 6},${tY2} C${mid},${tY2} ${mid},${y2} ${bx},${y2} Z` });
-    const stop = svg("path", { class: "stop", d: `M${bx},${y2} C${mid},${y2} ${mid},${sY1} ${ex - 6},${sY1} L${ex - 6},${sY2} C${mid},${sY2} ${mid},${y3} ${bx},${y3} Z` });
-    s0.append(delayed(pass, "draw", 500), delayed(stop, "draw", 650));
-    s0.append(svg("rect", { class: "end-pass", x: ex - 6, y: tY1, width: 6, height: hTo, rx: 3 }),
-      svg("rect", { class: "end-stop", x: ex - 6, y: sY1, width: 6, height: hGap, rx: 3 }));
-    const lab = (cls, x, y, text, anchor) => { const n0 = svg("text", { class: cls, x, y, "text-anchor": anchor || "end" }); n0.textContent = text; return n0; };
-    s0.append(lab("lbl", ex - 18, tY1 + 26, `${toLabel} · ${p(shareTo)}`), lab("val", ex - 18, tY1 + 52, money(to, "EUR")),
-      lab("lbl", ex, sY2 + 26, `${gapLabel} · ${p(1 - shareTo)}`), lab("val", ex, sY2 + 52, money(gap, "EUR")),
-      lab("val", 0, H + 36, money(from, "EUR"), "start"));
-    return s0;
+  function stage(title, base, fromLabel, from, toLabel, to, gapLabel, gap) {
+    const share = num(shareOf(to, from));
+    const pass = el("span", { class: "pass" }); pass.style.width = `${share}%`;
+    const stop = el("span", { class: "stop" }); stop.style.width = `${Math.max(0, 100 - share)}%`;
+    return el("div", { class: "stage" }, el("p", { class: "stage-t" }, title), el("p", { class: "stage-s" }, base),
+      el("div", { class: "flowbar", role: "img", "aria-label": `${toLabel} ${money(shareOf(to, from))} %` }, pass, stop),
+      el("dl", { class: "legend" },
+        el("dt", null, el("span", { class: "sw base" }), fromLabel), el("dd", null, amount(from, "EUR")),
+        el("dt", null, el("span", { class: "sw" }), `${toLabel} · ${money(shareOf(to, from))} %`), el("dd", null, amount(to, "EUR")),
+        el("dt", null, el("span", { class: "sw stop" }), gapLabel), el("dd", null, amount(gap, "EUR"))));
   }
   function flowCard(k) {
-    const stages = [el("section", null, el("p", { class: "stage-title" }, t().stageSigned), el("p", { class: "stage-base" }, t().stageSignedBase),
-      ribbons(t().contracted, k.contracted_arr, t().billed, k.billed_arr, t().notBilled, k.arr_gap))];
-    if (k.net_collection_rate_pct === null) stages.push(el("section", null, el("p", { class: "stage-title" }, t().stageBilled), el("p", { class: "muted" }, t().nothingDue)));
-    else stages.push(el("section", null, el("p", { class: "stage-title" }, t().stageBilled), el("p", { class: "stage-base" }, t().stageBilledBase),
-      ribbons(t().billedDue, k.billed_due_to_date, t().collected, k.collected_on_due_to_date, t().notCollected, k.collection_gap_to_date)));
-    return el("section", { class: "card span-8 reveal" },
-      el("div", { class: "card-head" }, el("div", null, el("h3", null, t().flowTitle), el("p", null, t().flowSub))),
-      el("div", { class: "flow-stages" }, ...stages));
+    const body = el("div", { class: "card-b" },
+      stage(t().stageSigned, t().stageSignedBase, t().contracted, k.contracted_arr, t().billed, k.billed_arr, t().notBilled, k.arr_gap));
+    body.append(k.net_collection_rate_pct === null ? el("div", { class: "stage" }, el("p", { class: "stage-t" }, t().stageBilled), el("p", { class: "stage-s" }, t().nothingDue))
+      : stage(t().stageBilled, t().stageBilledBase, t().billedDue, k.billed_due_to_date, t().collected, k.collected_on_due_to_date, t().notCollected, k.collection_gap_to_date));
+    return el("section", { class: "card c-5 rv" },
+      el("div", { class: "card-h" }, el("div", null, el("div", { class: "card-t" }, t().flowTitle), el("div", { class: "card-s" }, t().flowSub))), body);
   }
-  function checksCard(run) {
-    const d = run.data_checks || {};
-    const pit = d.point_in_time || {};
-    const list = el("ul", { class: "checks" });
-    const item = (label, value, good) => list.append(el("li", null, el("span", null, label), el("span", { class: "num " + (good ? "ok" : "ko") }, value)));
-    item(t().filesValid, `${d.files_passed} / ${d.files_checked}`, d.files_passed === d.files_checked);
-    item(t().anomaliesN, String((d.anomalies || []).length), !(d.anomalies || []).length);
-    item(t().pitInvoices, String(pit.invoices_issued_after_as_of ?? 0), true);
-    item(t().pitCash, String(pit.settlements_after_as_of ?? 0), true);
-    item(t().pitWins, String(pit.deals_won_after_as_of ?? 0), true);
-    const excluded = ((run.kpis || {}).consolidated_eur || {}).invoices_excluded_currency_mismatch;
-    if (excluded !== undefined) item(t().ccyExcluded, String(excluded), true);
-    return el("section", { class: "card span-4 reveal" }, el("div", { class: "card-head" }, el("h3", null, t().checksTitle)), list,
-      el("p", { class: "note" }, t().excludedNote));
+  function reviewCard(run) {
+    const tb = el("tbody");
+    for (const f of [...run.findings].sort(byEur).slice(0, 8)) {
+      const go = () => openFinding(f);
+      tb.append(el("tr", { class: "go", tabindex: 0, on: { click: go, keydown: (e) => { if (e.key === "Enter") go(); } } },
+        el("td", null, el("span", { class: "t" }, `${ruleName(f.rule_id)}${t().colon}${f.account_name || f.entity_id}`), el("span", { class: "cat" }, `${f.entity_id} · ${exposureName(f.exposure)}`)),
+        el("td", null, ownerLabel(f.owner)),
+        el("td", null, sevTag(f.severity)),
+        el("td", { class: "num" }, amount(f.amount_at_risk_reporting_eur, "EUR"))));
+    }
+    return el("section", { class: "card c-12 rv" },
+      el("div", { class: "card-h" }, el("div", null, el("div", { class: "card-t" }, t().toReview), el("div", { class: "card-s" }, t().toReviewS)),
+        button(t().viewAll, "sm light", () => openFinding(null))),
+      table(el("thead", null, el("tr", null, el("th", null, t().rule), el("th", null, t().owner), el("th", null, t().severity), el("th", { class: "num" }, t().atRiskEur))), tb));
   }
-  function rulesCard(run) {
-    const eurBy = {};  // bar geometry only; the amount shown is the engine's per-rule total
-    for (const f of run.findings) eurBy[f.rule_id] = (eurBy[f.rule_id] || 0) + num(f.amount_at_risk_reporting_eur);
-    const eurText = (run.summary && run.summary.at_risk_eur_by_rule) || {};
-    const maxEur = Math.max(1, ...Object.values(eurBy));
-    const rb = el("tbody");
-    RULES.forEach((r, i) => {
-      const n = (run.summary.by_rule || {})[r] || 0;
-      const bar = el("i", null);
-      bar.style.width = `${(((eurBy[r] || 0) / maxEur) * 100).toFixed(1)}%`;
-      delayed(bar, "fill", 700 + i * 60);
-      rb.append(el("tr", { class: "clickable", tabindex: 0, on: { click: () => goFiltered({ rule: r }), keydown: (e) => { if (e.key === "Enter") goFiltered({ rule: r }); } } },
-        el("td", null, ...ruleLabel(r), el("div", { class: "track" }, bar)),
-        el("td", { class: "num" }, n),
-        el("td", { class: "num" }, amount(eurText[r] || "0.00", "EUR"))));
-    });
-    return notched("span-8", el("button", { type: "button", class: "round", "aria-label": t().openRegister, on: { click: () => goFiltered({}) } }, arrow()),
-      el("div", { class: "card-head" }, el("h3", null, t().byRule)),
-      table(el("thead", null, el("tr", null, el("th", null, t().rule), el("th", { class: "num" }, t().count), el("th", { class: "num" }, t().atRiskEur))), rb));
-  }
-  function workCard(run) {
-    const items = run.findings.filter((f) => f.rule_id === "R4_FAILED_PAYMENT_DUNNING" || f.rule_id === "R5_INVOICE_CASH_GAP")
-      .sort((a2, b2) => num(b2.amount_at_risk_reporting_eur) - num(a2.amount_at_risk_reporting_eur)).slice(0, 6);
-    const list = el("ul", { class: "worklist" });
-    for (const f of items) list.append(el("li", { class: f === items[0] ? "focus" : null, tabindex: 0, on: { click: () => openDrawer(f), keydown: (e) => { if (e.key === "Enter") openDrawer(f); } } },
-      el("span", { class: "icon " + f.severity }, ruleCode(f.rule_id)),
-      el("span", null, el("span", { class: "who" }, f.account_name || f.entity_id), el("span", { class: "what" }, `${f.entity_id} · ${ownerLabel(f.owner)}`)),
-      el("span", { class: "num" }, amount(f.amount_at_risk, f.currency))));
-    return notched("span-4", el("button", { type: "button", class: "round", "aria-label": t().seeAll, on: { click: () => setView("queue") } }, arrow()),
-      el("div", { class: "card-head" }, el("div", null, el("h3", null, t().workTitle), el("p", null, t().workSub))),
-      items.length ? list : el("p", { class: "muted" }, t().queueEmpty));
+  function closers(run) {
+    const d = run.data_checks || {}, pit = d.point_in_time || {};
+    const list = el("ul");
+    const li = (a, b) => list.append(el("li", null, el("span", null, a), el("span", { class: "mono" }, b)));
+    li(t().filesValid, `${d.files_passed} / ${d.files_checked}`);
+    li(t().anomaliesN, String((d.anomalies || []).length));
+    li(t().pitInvoices, String(pit.invoices_issued_after_as_of ?? 0));
+    li(t().pitCash, String(pit.settlements_after_as_of ?? 0));
+    li(t().pitWins, String(pit.deals_won_after_as_of ?? 0));
+    const ok = d.files_passed === d.files_checked;
+    const limits = el("details", { class: "closer" }, el("summary", null, el("span", { class: "k todo" }, `${t().todo} ·`), t().readLimits),
+      el("ul", null, el("li", null, el("button", { type: "button", class: "btn sm", on: { click: () => setView("audit") } }, t().views.audit))));
+    return el("div", { class: "closers" },
+      el("details", { class: "closer" }, el("summary", null, el("span", { class: "k" + (ok ? "" : " todo") }, `${ok ? t().done : t().todo} ·`), t().checksPassed(d.files_passed, d.files_checked)), list),
+      limits);
   }
   function viewOverview() {
     const run = state.run;
-    const cta = el("button", { type: "button", class: "cta", on: { click: () => goFiltered({}) } }, t().openRegister);
-    const out = header(t().views.overview, t().overviewLead, run.status === "ok" ? cta : null);
+    const out = head(t().views.overview, t().overviewLead, button(t().todoQueue, "ghost", () => setView("queue")), button(t().openRegister, "primary", () => openFinding(null)));
     if (run.status !== "ok") return out.concat(anomalyTable(run.data_checks.anomalies));
-    const k = run.kpis;
-    out.push(el("div", { class: "grid" }, heroCard(run), ringCard(k.consolidated_eur), stripCard(run), flowCard(k.consolidated_eur),
-      checksCard(run), rulesCard(run), workCard(run)));
+    const k = run.kpis.consolidated_eur;
+    out.push(decidePanel(run), statsRow(run), el("div", { class: "grid" }, exposureCard(run), flowCard(k), reviewCard(run)), closers(run));
+    const tb = el("tbody");
     const defs = run.kpi_definitions || {};
-    const tbody = el("tbody");
     for (const key of KPI_ORDER) {
       const fmt = (block, ccy) => key === "net_collection_rate_pct" ? pct(block[key]) : amount(block[key], ccy);
-      tbody.append(el("tr", null,
-        el("td", null, KPI_NAMES[state.lang][key], el("span", { class: "def" }, state.lang === "fr" ? KPI_DEFS_FR[key] : (defs[key] || ""))),
-        ...CURRENCIES.map((c) => el("td", { class: "num" }, fmt(k.by_currency[c], c))),
-        el("td", { class: "num" }, fmt(k.consolidated_eur, "EUR"))));
+      tb.append(el("tr", null,
+        el("td", null, KPI_NAMES[state.lang][key], el("span", { class: "sm" }, state.lang === "fr" ? KPI_DEFS_FR[key] : (defs[key] || ""))),
+        ...CURRENCIES.map((c) => el("td", { class: "num" }, fmt(run.kpis.by_currency[c], c))),
+        el("td", { class: "num" }, fmt(k, "EUR"))));
     }
-    out.push(el("details", { class: "more" }, el("summary", null, t().byCurrency),
-      table(el("thead", null, el("tr", null, el("th", null, t().kpi), ...CURRENCIES.map((c) => el("th", { class: "num" }, c)),
-        el("th", { class: "num" }, t().consolidated))), tbody)));
+    out.push(el("details", { class: "card closer-card rv" }, el("summary", { class: "card-h" }, el("div", { class: "card-t" }, t().byCurrency)),
+      table(el("thead", null, el("tr", null, el("th", null, t().kpi), ...CURRENCIES.map((c) => el("th", { class: "num" }, c)), el("th", { class: "num" }, t().consolidated))), tb)));
     out.push(el("p", { class: "note" }, (run.disclaimer || {})[state.lang] || ""));
     return out;
-  }
-  function goFiltered(only) {
-    state.filters = Object.assign({ severity: "", rule: "", currency: "", owner: "", exposure: "" }, only);
-    setView("exceptions");
   }
   function anomalyTable(list) {
     const tb = el("tbody");
     for (const a of list || []) tb.append(el("tr", null, el("td", null, a.file), el("td", { class: "num" }, a.row ?? "—"),
       el("td", null, a.column ?? "—"), el("td", null, a.value ?? "—"), el("td", null, a.expected)));
-    return [el("h3", null, t().anomalies), table(el("thead", null, el("tr", null, ...[t().file, t().row, t().column, t().value, t().expected].map((h) => el("th", null, h)))), tb)];
+    return [el("section", { class: "card" }, el("div", { class: "card-h" }, el("div", { class: "card-t" }, t().anomalies)),
+      table(el("thead", null, el("tr", null, ...[t().file, t().row, t().column, t().value, t().expected].map((h) => el("th", null, h)))), tb))];
   }
 
-  // ------------------------------------------------------------------ exceptions
+  // ------------------------------------------------------------------ register: list and detail (CIO's findings register)
+  function visible(run) {
+    const f = state.filters, q = state.q.trim().toLowerCase();
+    return run.findings.filter((x) => (!f.severity || x.severity === f.severity) && (!f.rule || x.rule_id === f.rule)
+      && (!f.currency || x.currency === f.currency) && (!f.owner || x.owner === f.owner) && (!f.exposure || x.exposure === f.exposure)
+      && (!q || [x.entity_id, x.deal_id, x.account_name, ownerLabel(x.owner), ruleName(x.rule_id)].join(" ").toLowerCase().includes(q)));
+  }
   function viewExceptions() {
     const run = state.run;
-    const out = header(t().views.exceptions, t().exLead);
-    const all = run.findings;
-    const owners = [...new Set(all.map((f) => f.owner))].sort();
-    const select = (name, label, values, fmt) => el("label", null, label,
-      el("select", { "aria-label": label, on: { change: (e) => { state.filters[name] = e.target.value; render(); } } },
-        el("option", { value: "" }, t().all),
-        ...values.map((v) => { const o = el("option", { value: v }, fmt(v)); if (state.filters[name] === v) o.selected = true; return o; })));
-    const f = state.filters;
-    const rows = all.filter((x) => (!f.severity || x.severity === f.severity) && (!f.rule || x.rule_id === f.rule)
-      && (!f.currency || x.currency === f.currency) && (!f.owner || x.owner === f.owner)
-      && (!f.exposure || x.exposure === f.exposure));
-    const exposureName = (e) => KPI_NAMES[state.lang][(EXPOSURES.find(([x]) => x === e) || [e, e])[1]] || e;
-    out.push(el("div", { class: "filters" },
-      select("exposure", t().exposure, EXPOSURES.map(([e]) => e), exposureName),
-      select("severity", t().severity, SEVERITIES, sevLabel),
-      select("rule", t().rule, RULES, (r) => `${ruleCode(r)} · ${ruleName(r)}`),
-      select("currency", t().currency, CURRENCIES, (c) => c),
-      select("owner", t().owner, owners, ownerLabel),
-      el("span", { class: "count", "aria-live": "polite" }, t().shown(rows.length, all.length))));
-    if (!rows.length) { out.push(el("p", { class: "empty" }, t().noMatch)); return out; }
-    const tb = el("tbody");
+    const out = head(t().views.exceptions, `${t().exLead} ${t().keys}`, button(t().views.queue, "", () => setView("queue")), button(t().views.audit, "", () => setView("audit")));
+    if (run.status !== "ok") return out;
+    const rows = visible(run);
+    if (!rows.some((x) => fid(x) === state.sel)) state.sel = rows.length ? fid(rows[0]) : null;
+    const owners = [...new Set(run.findings.map((x) => x.owner))].sort();
+    const select = (name, label, values, fmt) => {
+      const sel = el("select", { "aria-label": label, on: { change: (e) => { state.filters[name] = e.target.value; state.sel = null; render(); } } },
+        el("option", { value: "" }, `${label} · ${t().all}`), ...values.map((v) => { const o = el("option", { value: v }, fmt(v)); if (state.filters[name] === v) o.selected = true; return o; }));
+      return sel;
+    };
+    const input = el("input", { type: "search", placeholder: t().searchPh, "aria-label": t().searchPh, value: state.q });
+    input.addEventListener("input", () => { state.q = input.value; state.sel = null; render(); const n = document.querySelector(".search input"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
+    const active = Object.values(state.filters).some(Boolean);
+    const list = el("div", { class: "reg-list", role: "listbox", "aria-label": t().views.exceptions });
     for (const x of rows) {
-      const open = () => openDrawer(x);
-      tb.append(el("tr", { class: "clickable", tabindex: 0, on: { click: open, keydown: (e) => { if (e.key === "Enter") open(); } } },
-        el("td", null, el("span", { class: "sev " + x.severity }, sevLabel(x.severity))),
-        el("td", null, ...ruleLabel(x.rule_id)),
-        el("td", null, x.entity_id, x.deal_id && x.deal_id !== x.entity_id ? el("span", { class: "def" }, x.deal_id) : null),
-        el("td", null, x.account_name ?? "—"),
-        el("td", null, ownerLabel(x.owner)),
-        el("td", { class: "num" }, amount(x.amount_at_risk, x.currency),
-          x.currency === "EUR" ? null : el("span", { class: "def" }, amount(x.amount_at_risk_reporting_eur, "EUR")))));
+      const cur = fid(x) === state.sel;
+      list.append(el("button", { type: "button", class: "ri " + x.severity, role: "option", "aria-current": cur ? "true" : null, "aria-selected": String(cur),
+        on: { click: () => { state.sel = fid(x); render(); } } },
+        el("b", null, `${ruleName(x.rule_id)}${t().colon}${x.account_name || x.entity_id}`),
+        el("span", { class: "s" }, `${x.entity_id} · ${ownerLabel(x.owner)}`),
+        el("span", { class: "tags" }, sevTag(x.severity), el("span", { class: "tag" }, exposureName(x.exposure)))));
     }
-    out.push(table(el("thead", null, el("tr", null, ...[t().severity, t().rule, t().entity, t().account, t().owner].map((h) => el("th", null, h)),
-      el("th", { class: "num" }, t().amount))), tb));
+    const left = el("section", { class: "card reg-l" },
+      el("label", { class: "search" }, ico("M7 12.5a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11Zm4-1.5 3.5 3.5"), input),
+      el("div", { class: "filters" }, el("button", { type: "button", class: "btn sm" + (active ? " primary" : ""), "aria-expanded": String(state.showFilters || active),
+        on: { click: () => { state.showFilters = !state.showFilters; render(); } } }, t().filter)),
+      state.showFilters || active ? el("div", { class: "filters" },
+        select("exposure", t().exposure, EXPOSURES.map(([e]) => e), exposureName), select("severity", t().severity, SEVERITIES, sevLabel),
+        select("rule", t().rule, RULES, (r) => `${ruleCode(r)} · ${ruleName(r)}`), select("currency", t().currency, CURRENCIES, (c) => c),
+        select("owner", t().owner, owners, ownerLabel)) : null,
+      el("div", { class: "reg-c", "aria-live": "polite" }, el("span", null, t().nOfM(rows.length, run.findings.length))),
+      rows.length ? list : el("p", { class: "note" }, t().noMatch));
+    const x = rows.find((r) => fid(r) === state.sel);
+    out.push(el("div", { class: "reg" }, left, el("section", { class: "card reg-d" }, ...(x ? detail(x) : [el("div", { class: "det-h" }, el("p", null, t().selectOne))]))));
     return out;
   }
-
-  // ------------------------------------------------------------------ drawer
-  let lastFocus = null;
-  function openDrawer(x) {
-    lastFocus = document.activeElement;
-    const d = document.getElementById("drawer");
-    document.getElementById("drawer-title").textContent = `${ruleCode(x.rule_id)} · ${x.entity_id}`;
-    const body = document.getElementById("drawer-body");
-    body.replaceChildren();
-    const meta = el("dl", { class: "facts" });
-    const add = (k, v) => meta.append(el("dt", null, k), el("dd", null, v ?? "—"));
-    add(t().rule, ruleName(x.rule_id));
-    add(t().severity, el("span", { class: "sev " + x.severity }, sevLabel(x.severity)));
-    add(t().owner, ownerLabel(x.owner));
-    add(t().deal, x.deal_id);
-    add(t().account, x.account_name);
-    add(t().accountExec, x.account_executive);
-    add(t().amount, x.currency === "EUR" ? amount(x.amount_at_risk, "EUR")
-      : el("span", null, amount(x.amount_at_risk, x.currency), ` (${money(x.amount_at_risk_reporting_eur, "EUR")})`));
-    body.append(meta, el("h3", null, t().action), el("p", { class: "action" }, action(x.recommended_action)));
-    // The evidence chain: each source row, in the order the engine cites them, from CRM to billing to bank.
-    const chain = el("ol", { class: "chain", "aria-label": t().chain });
-    const initials = { crm: "CRM", billing: "INV", bank: "BNK", fx: "FX" };
+  function moveSel(e, rows) {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const i = rows.findIndex((r) => fid(r) === state.sel);
+    const n = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
+    state.sel = fid(n); render();
+    const cur = document.querySelector('.ri[aria-current="true"]'); if (cur) cur.focus();
+  }
+  function detail(x) {
+    const c = (x.evidence || {}).compared || {};
+    const sourceRows = el("div", { class: "chain" });
     for (const src of (x.evidence || {}).sources || []) {
       const kind = SOURCE_KIND[src.file] || "";
-      chain.append(el("li", null, el("span", { class: "rail" }, el("span", { class: "pin" })),
-        el("div", { class: "node " + kind },
-          el("span", { class: "badge-k" }, initials[kind] || "CSV"),
-          el("span", { class: "key" }, `${(t().source || {})[kind] || src.file} · ${src.key}`),
-          el("span", { class: "where" }, `${src.file}, ${state.lang === "fr" ? "ligne" : "line"} ${src.line}`))));
+      sourceRows.append(el("div", { class: "link" }, el("span", { class: "k" }, (t().source || {})[kind] || src.file), el("b", null, src.key),
+        el("span", { class: "w" }, `${src.file}:${src.line}`)));
     }
-    const cmp = el("dl", { class: "compare" });
-    for (const [k, v] of Object.entries((x.evidence || {}).compared || {})) cmp.append(el("dt", null, k), el("dd", null, v === null ? "—" : String(v)));
-    body.append(el("h3", null, t().chain), chain, el("h3", null, t().evidence), cmp);
-    body.append(el("p", { class: "note" }, (state.run.disclaimer || {})[state.lang] || ""));
-    d.hidden = false;
-    document.getElementById("drawer-close").focus();
-  }
-  function closeDrawer() {
-    document.getElementById("drawer").hidden = true;
-    if (lastFocus && document.body.contains(lastFocus)) lastFocus.focus();
+    const cmp = el("dl", { class: "cmp" });
+    for (const [k, v] of Object.entries(c)) cmp.append(el("dt", null, k), el("dd", null, v === null ? "—" : String(v)));
+    return [
+      el("div", { class: "det-h" },
+        el("p", { class: "meta" }, `${ruleCode(x.rule_id)} · ${exposureName(x.exposure)}`, el("span", { "aria-hidden": "true" }, "·"), `${t().owner} ${ownerLabel(x.owner)}`),
+        el("h3", null, ruleName(x.rule_id)),
+        el("p", { class: "lead" }, `${x.account_name || "—"} · ${x.entity_id}${x.deal_id && x.deal_id !== x.entity_id ? " · " + x.deal_id : ""}`),
+        el("div", { class: "tags" }, sevTag(x.severity), el("span", { class: "tag" }, x.currency), x.account_executive ? el("span", { class: "tag" }, x.account_executive) : null)),
+      el("div", { class: "tiles" },
+        el("div", { class: "tile" }, el("p", { class: "l" }, t().amount), el("p", { class: "v crit" }, money(x.amount_at_risk, x.currency))),
+        el("div", { class: "tile" }, el("p", { class: "l" }, t().inEur), el("p", { class: "v" }, money(x.amount_at_risk_reporting_eur, "EUR"))),
+        el("div", { class: "tile" }, el("p", { class: "l" }, t().entityT), el("p", { class: "v" }, x.entity_id), el("p", { class: "x" }, x.deal_id || ""))),
+      el("div", { class: "sec" }, el("h4", null, t().nextStep), el("p", { class: "action" }, action(x.recommended_action))),
+      el("div", { class: "sec" }, el("h4", null, t().chain), sourceRows),
+      el("div", { class: "sec" }, el("h4", null, t().evidence), cmp, el("p", { class: "note" }, (state.run.disclaimer || {})[state.lang] || "")),
+    ];
   }
 
   // ------------------------------------------------------------------ billing support queue
   function viewQueue() {
-    const out = header(t().views.queue, t().queueLead);
-    const items = state.run.findings.filter((f) => f.rule_id === "R4_FAILED_PAYMENT_DUNNING" || f.rule_id === "R5_INVOICE_CASH_GAP");
+    const out = head(t().views.queue, t().queueLead, button(t().openRegister, "primary", () => openFinding(null)));
+    const items = state.run.findings.filter((f) => f.rule_id === "R4_FAILED_PAYMENT_DUNNING" || f.rule_id === "R5_INVOICE_CASH_GAP").sort(byEur);
     if (!items.length) { out.push(el("p", { class: "empty" }, t().queueEmpty)); return out; }
     const list = el("div", { class: "tickets" });
     for (const x of items) {
       const c = (x.evidence || {}).compared || {};
-      const facts = el("dl", null);
+      const facts = el("dl", { class: "facts" });
       const fact = (k, v) => facts.append(el("div", null, el("dt", null, k), el("dd", null, v ?? "—")));
       fact(t().amount, amount(x.amount_at_risk, x.currency));
       if (x.rule_id === "R4_FAILED_PAYMENT_DUNNING") {
-        fact(t().failure, c.last_failure_reason || "—");
-        fact(t().daysPastDue, c.days_past_due);
-        fact(t().outstanding, amount(c.outstanding, x.currency));
-        fact(t().attempts, c.attempt_count);
-        fact(t().mrr, amount(c.contracted_mrr, x.currency));
+        fact(t().failure, c.last_failure_reason || "—"); fact(t().daysPastDue, c.days_past_due); fact(t().outstanding, amount(c.outstanding, x.currency));
+        fact(t().attempts, c.attempt_count); fact(t().mrr, amount(c.contracted_mrr, x.currency));
       } else {
-        fact(t().situation, t().situations[c.situation] || c.situation);
-        fact(t().invoiceTotal, amount(c.invoice_total, x.currency));
-        fact(t().settled, amount(c.settled_cash, x.currency));
-        fact(t().pending, amount(c.pending_cash, x.currency));
+        fact(t().situation, t().situations[c.situation] || c.situation); fact(t().invoiceTotal, amount(c.invoice_total, x.currency));
+        fact(t().settled, amount(c.settled_cash, x.currency)); fact(t().pending, amount(c.pending_cash, x.currency));
         if (c.other_currency_movements) fact(t().converted, amount(c.other_currency_cash_converted, x.currency));
       }
-      const copyBtn = el("button", { type: "button", class: "ghost" }, t().copy);
-      copyBtn.addEventListener("click", async () => {
+      const copyBtn = button(t().copy, "sm", async () => {
         const text = [`${ruleCode(x.rule_id)} ${x.entity_id} (${x.deal_id || "—"}) ${x.account_name || ""}`,
           `${sevLabel(x.severity)} · ${money(x.amount_at_risk, x.currency)}`, action(x.recommended_action)].join("\n");
         try { await navigator.clipboard.writeText(text); copyBtn.textContent = t().copied; } catch (e) { /* clipboard refused: no-op */ }
       });
-      list.append(el("article", { class: "ticket " + x.severity },
-        el("header", null, el("h3", null, `${x.entity_id} · ${x.account_name || "—"}`),
-          el("span", { class: "sev " + x.severity }, sevLabel(x.severity))),
-        el("p", { class: "muted" }, `${ruleName(x.rule_id)} · ${ownerLabel(x.owner)}`),
-        facts, el("p", { class: "action" }, action(x.recommended_action)), copyBtn));
+      list.append(el("article", { class: "card ticket rv" },
+        el("div", { class: "card-h" }, el("div", null, el("div", { class: "card-t" }, `${x.account_name || "—"}`),
+          el("div", { class: "card-s" }, `${x.entity_id} · ${ruleName(x.rule_id)} · ${ownerLabel(x.owner)}`)), sevTag(x.severity)),
+        el("div", { class: "card-b" }, facts, el("p", { class: "action" }, action(x.recommended_action)),
+          el("div", { class: "head-a" }, copyBtn, button(t().openFinding, "sm light", () => openFinding(x))))));
     }
     out.push(list);
     return out;
@@ -817,74 +701,81 @@
 
   // ------------------------------------------------------------------ benchmark
   function scoreCard(title, s) {
-    if (!s || s.status !== "ok") return el("section", null, el("h3", null, title), el("p", null, "—"));
+    if (!s || s.status !== "ok") return el("section", { class: "card c-6" }, el("div", { class: "card-h" }, el("div", { class: "card-t" }, title)), el("div", { class: "card-b" }, "—"));
     const tb = el("tbody");
     for (const [r, v] of Object.entries(s.per_rule)) tb.append(el("tr", null, el("td", null, ...ruleLabel(r)),
       el("td", { class: "num" }, `${v.found} / ${v.expected}`), el("td", { class: "num" }, v.false_positives)));
-    return el("section", null,
-      el("h3", null, `${title} · ${t().asOf} ${s.as_of_date}`),
-      el("p", { class: "ratio" }, `${s.recall.found} / ${s.recall.expected}`, el("small", null, `${t().recall} ${money(s.recall.pct)} %`)),
-      el("dl", { class: "muted" },
-        el("div", null, `${t().precision}${t().colon}${s.precision.true_positives} / ${s.precision.true_positives + s.precision.false_positives} (${money(s.precision.pct)} %)`),
-        el("div", null, `${t().severityAgree}${t().colon}${s.severity_agreement.matching} / ${s.severity_agreement.of}`),
-        el("div", null, `${t().amountsExact}${t().colon}${s.amount_exact.matching} / ${s.amount_exact.of}`),
-        el("div", null, `${t().eurGap}${t().colon}${money(s.financial.abs_gap_eur, "EUR")}`),
-        el("div", null, `${t().decoys}${t().colon}${s.decoys.fired.length} / ${s.decoys.count}`)),
-      el("p", { class: "status" + (s.passed ? "" : " blocked") }, s.passed ? t().passed : t().failed),
+    return el("section", { class: "card c-6 rv" },
+      el("div", { class: "card-h" }, el("div", null, el("div", { class: "card-t" }, title), el("div", { class: "card-s" }, `${t().asOf} ${date(s.as_of_date)}`)),
+        el("span", { class: "tag fill " + (s.passed ? "ok" : "crit") }, s.passed ? t().passed : t().failed)),
+      el("div", { class: "card-b" },
+        el("p", { class: "ratio" }, `${s.recall.found} / ${s.recall.expected}`, el("small", null, `${t().recall} ${money(s.recall.pct)} %`)),
+        el("div", { class: "kv" },
+          el("div", null, `${t().precision}${t().colon}${s.precision.true_positives} / ${s.precision.true_positives + s.precision.false_positives} (${money(s.precision.pct)} %)`),
+          el("div", null, `${t().severityAgree}${t().colon}${s.severity_agreement.matching} / ${s.severity_agreement.of}`),
+          el("div", null, `${t().amountsExact}${t().colon}${s.amount_exact.matching} / ${s.amount_exact.of}`),
+          el("div", null, `${t().eurGap}${t().colon}${money(s.financial.abs_gap_eur, "EUR")}`),
+          el("div", null, `${t().decoys}${t().colon}${s.decoys.fired.length} / ${s.decoys.count}`))),
       table(el("thead", null, el("tr", null, el("th", null, t().perRule), el("th", { class: "num" }, t().found), el("th", { class: "num" }, t().falsePos))), tb));
   }
   function viewBenchmark() {
-    const out = [el("div", { class: "head" }, el("div", null, el("p", { class: "lead" }, t().benchLead), el("h2", null, t().views.benchmark)))];
+    const out = head(t().views.benchmark, t().benchLead);
     if (!state.benchmarks) { out.push(el("p", { class: "empty" }, t().benchMissing)); return out; }
-    out.push(el("div", { class: "score" }, scoreCard(t().blind, state.benchmarks.blind), scoreCard(t().sample, state.benchmarks.sample)));
+    out.push(el("div", { class: "grid" }, scoreCard(t().blind, state.benchmarks.blind), scoreCard(t().sample, state.benchmarks.sample)));
     return out;
   }
 
   // ------------------------------------------------------------------ audit
   function viewAudit() {
     const run = state.run;
-    const out = header(t().views.audit, t().auditLead);
+    const out = head(t().views.audit, t().auditLead);
+    const card = (title, body, sub) => el("section", { class: "card c-12 rv" }, el("div", { class: "card-h" }, el("div", null, el("div", { class: "card-t" }, title),
+      sub ? el("div", { class: "card-s" }, sub) : null)), body);
+    const grid = el("div", { class: "grid" });
     if (run.policy) {
       const tb = el("tbody");
-      for (const [k, v] of Object.entries(run.policy)) tb.append(el("tr", null, el("td", null, k), el("td", { class: "num" }, v)));
-      out.push(el("h3", null, t().thresholds), table(el("thead", null, el("tr", null, el("th", null, t().key2), el("th", { class: "num" }, t().value))), tb));
+      for (const [k, v] of Object.entries(run.policy)) tb.append(el("tr", null, el("td", { class: "mono" }, k), el("td", { class: "num" }, v)));
+      grid.append(card(t().thresholds, table(el("thead", null, el("tr", null, el("th", null, t().key2), el("th", { class: "num" }, t().value))), tb)));
     }
     const trail = run.audit_trail || {};
     const tb = el("tbody");
-    const row = (group, name, h) => tb.append(el("tr", null, el("td", null, group), el("td", null, name), el("td", { class: "hash" }, h || "—")));
+    const row = (g, name, h) => tb.append(el("tr", null, el("td", null, g), el("td", { class: "mono" }, name), el("td", { class: "hash" }, h || "—")));
     for (const [n, h] of Object.entries(trail.inputs || {})) row(t().inputs, n, h);
     for (const [n, h] of Object.entries(trail.contracts || {})) row(t().contracts, n, h);
     row(t().engineSrc, "engine/**/*.py", trail.engine_source);
     row(t().reportBody, "run.json", trail.report_body_sha256);
-    out.push(el("h3", null, t().fingerprints), table(el("thead", null, el("tr", null, el("th", null, ""), el("th", null, t().file), el("th", null, "SHA-256"))), tb));
-    if (trail.note) out.push(el("p", { class: "note" }, state.lang === "fr" ? t().trailNote : trail.note));
-    out.push(el("h3", null, t().privacy), el("p", null, run.privacy && run.privacy.pii_redaction
-      ? `${t().redacted} ${run.privacy.salt_fingerprint}).` : t().notRedacted));
+    grid.append(card(t().fingerprints, table(el("thead", null, el("tr", null, el("th", null, ""), el("th", null, t().file), el("th", null, "SHA-256"))), tb),
+      trail.note ? (state.lang === "fr" ? t().trailNote : trail.note) : null));
+    grid.append(card(t().privacy, el("div", { class: "card-b" }, el("p", null, run.privacy && run.privacy.pii_redaction ? `${t().redacted} ${run.privacy.salt_fingerprint}).` : t().notRedacted))));
     const lim = el("tbody");
-    for (const l of run.known_limits || []) {
-      const text = state.lang === "fr" && t().limits[l.id] ? t().limits[l.id] : l.description;
-      lim.append(el("tr", null, el("td", null, l.id), el("td", null, text)));
-    }
-    out.push(el("h3", null, t().limits), table(lim), el("p", { class: "note" }, (run.disclaimer || {})[state.lang] || ""));
+    for (const l of run.known_limits || []) lim.append(el("tr", null, el("td", { class: "mono" }, l.id), el("td", null, state.lang === "fr" && t().limits[l.id] ? t().limits[l.id] : l.description)));
+    grid.append(card(t().limits, table(lim)));
+    out.push(grid, el("p", { class: "note" }, (run.disclaimer || {})[state.lang] || ""));
     return out;
   }
 
   // ------------------------------------------------------------------ wiring
+  const hideTip = () => { const tip = document.getElementById("tip"); if (tip) tip.hidden = true; };
   function setView(v) {
+    const from = VIEW_ORDER.indexOf(state.view), to = VIEW_ORDER.indexOf(v);
+    state.arrival = to === from ? null : to > from ? "down" : "up";
     state.view = v;
-    state.animate = true;
-    closeDrawer();
     render();
-    document.getElementById("main").focus();
+    window.scrollTo({ top: 0 });
+    document.getElementById("main").focus({ preventScroll: true });
   }
   document.addEventListener("DOMContentLoaded", () => {
     for (const b of document.querySelectorAll("[data-view]")) b.addEventListener("click", () => setView(b.dataset.view));
     for (const b of document.querySelectorAll("[data-lang]")) b.addEventListener("click", () => { state.lang = b.dataset.lang; render(); });
     document.getElementById("file-input").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) loadFile(f); });
-    document.getElementById("demo-btn").addEventListener("click", openDemo);
+    document.getElementById("demo-btn").addEventListener("click", () => { state.arrival = "first"; openDemo(); });
     document.getElementById("purge-btn").addEventListener("click", purge);
-    document.getElementById("drawer-close").addEventListener("click", closeDrawer);
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !document.getElementById("drawer").hidden) closeDrawer(); });
+    document.getElementById("attn").addEventListener("click", () => { state.view = "exceptions"; state.arrival = "down"; openFinding([...state.run.findings].sort(byEur)[0]); });
+    // In the register, ↑ and ↓ move through the list from anywhere but a text field or a menu.
+    document.addEventListener("keydown", (e) => {
+      if (state.view !== "exceptions" || !state.run || ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+      moveSel(e, visible(state.run));
+    });
     const params = new URLSearchParams(location.search);
     if (params.get("lang") === "fr") state.lang = "fr";
     render();
