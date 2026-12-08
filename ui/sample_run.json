@@ -1,7 +1,7 @@
 {
   "schema_version": "2.0",
   "tool": "revops-reconciliation-gate",
-  "engine_version": "1.0.0",
+  "engine_version": "1.1.0",
   "as_of_date": "2026-11-30",
   "status": "ok",
   "banner": "Synthetic Demo Data · Deterministic Rule Engine · Amount at risk = unverified exposure requiring human review.",
@@ -1608,8 +1608,8 @@
       "fx_rates.contract.json": "33aacaa47cb00b794b8a763fe5c5b616adfbb0da90aa50a8bb2892096ea79e6b",
       "revops_policy.contract.json": "8d92df0860e5ec905bff31e50cd07da452a3ffdefa89df443c7f138954113c41"
     },
-    "engine_source": "3c8cb7b22cd367bcbc7b324775411eebbdd336c8c74ce0d4ebd7021003c6e119",
-    "report_body_sha256": "9bafe1e33f32b419e7d657ba956a8eb8410f1dcaab437e0b9d388b52796d37f9",
+    "engine_source": "8da34f4412de1e3ec9ef1314e75e283fe69ec954c0813a3df0ddd41d1b2288fa",
+    "report_body_sha256": "a59ef246b95b6f18ab05a90951a58df21fdea865d526687d415ed554088972cf",
     "note": "report_body_sha256 covers this document with that field blank; run.json.sha256 covers the file as written."
   }
 }

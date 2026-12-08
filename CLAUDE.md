@@ -51,9 +51,10 @@ make help          # every other target
 9. **No secrets, salts, real customer data or absolute paths in the repository, logs or reports.**
 10. Commits are authored `Mae Mpah <mae2014@users.noreply.github.com>`.
 
-## Where things stand (v1.0.0)
+## Where things stand (v1.1.0)
 
 - Engine, 9 rules, exposures, point-in-time cut, structured logs, error codes, integrity check: done.
+- Viewer in the CIO Control grammar (`docs/design-system.md`); release notes carry only the tagged version.
 - CI on Python 3.11 to 3.13, Windows and macOS; CodeQL and Scorecard run since the repository is public.
 - Open follow-ups, in order:
   1. Branch protection on `main`, private vulnerability reporting, secret scanning and push protection

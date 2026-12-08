@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
 ### Changed
 - **Viewer in the CIO Control grammar**, after the author's review of two passes ("use the same UI as CIO
   Control"). Studio canvas, sidebar with the control in view and grouped navigation, breadcrumb and attention
