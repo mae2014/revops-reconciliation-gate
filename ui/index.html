@@ -7,55 +7,57 @@
   <meta name="referrer" content="no-referrer">
   <title>RevOps Reconciliation Gate</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="fonts/urbanist-latin.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="fonts/Urbanist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="shell">
+  <div class="app">
     <aside class="side">
       <div class="brand">
-        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M7 12.5l3.2 3.2L17 8.8"/></svg>
-        <div>
-          <h1 id="title">Reconciliation Gate</h1>
-          <p class="sub" id="subtitle"></p>
-        </div>
+        <h1 id="title">Reconciliation Gate</h1>
+        <p class="sub" id="subtitle"></p>
+      </div>
+      <div class="run" id="run-card" hidden>
+        <span class="run-t" id="run-title"></span>
+        <span class="run-s" id="source-badge"></span>
       </div>
       <nav class="nav" aria-label="Views">
-        <button type="button" data-view="overview" aria-current="page">Overview</button>
-        <button type="button" data-view="exceptions">Exceptions register</button>
-        <button type="button" data-view="queue">Billing support queue</button>
-        <button type="button" data-view="benchmark">Benchmark</button>
-        <button type="button" data-view="audit">Audit and governance</button>
+        <div class="nav-group">
+          <span class="nav-label" id="nav-monitor">Monitor</span>
+          <button type="button" class="nav-item" data-view="overview" aria-current="page">Overview</button>
+          <button type="button" class="nav-item" data-view="exceptions">Exceptions register</button>
+          <button type="button" class="nav-item" data-view="queue">Billing support queue</button>
+        </div>
+        <div class="nav-group">
+          <span class="nav-label" id="nav-proof">Proof</span>
+          <button type="button" class="nav-item" data-view="benchmark">Benchmark</button>
+          <button type="button" class="nav-item" data-view="audit">Audit and governance</button>
+        </div>
       </nav>
       <div class="side-foot">
-        <div class="lang" role="group" aria-label="Language">
-          <button type="button" data-lang="en" aria-pressed="true">EN</button>
-          <button type="button" data-lang="fr" aria-pressed="false">FR</button>
-        </div>
-        <label class="file">
+        <label class="btn file">
           <span id="load-label">Load run.json</span>
           <input type="file" id="file-input" accept=".json,application/json">
         </label>
-        <button type="button" id="demo-btn" class="ghost">Open demo</button>
-        <button type="button" id="purge-btn" class="ghost">Clear session</button>
+        <button type="button" id="demo-btn" class="btn ghost">Open demo</button>
+        <button type="button" id="purge-btn" class="btn ghost">Clear session</button>
       </div>
     </aside>
-    <div class="work">
+    <div class="frame">
+      <header class="top">
+        <p class="crumbs" id="crumbs"></p>
+        <button type="button" class="attn" id="attn" hidden><span class="sig" aria-hidden="true"></span><span id="attn-label"></span></button>
+        <div class="seg" role="group" aria-label="Language">
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+        </div>
+      </header>
+      <main id="main" class="main" tabindex="-1"></main>
       <p class="banner" id="banner">Synthetic Demo Data · Deterministic Rule Engine · Amount at risk = unverified exposure requiring human review.</p>
-      <div class="context">
-        <span class="badge" id="source-badge" hidden></span>
-        <span class="context-date" id="context-date"></span>
-      </div>
-      <main id="main" tabindex="-1"></main>
     </div>
   </div>
-  <aside class="drawer" id="drawer" hidden aria-labelledby="drawer-title">
-    <div class="drawer-head">
-      <h2 id="drawer-title"></h2>
-      <button type="button" id="drawer-close" class="ghost">Close</button>
-    </div>
-    <div id="drawer-body"></div>
-  </aside>
+  <div class="tip" id="tip" role="status" hidden></div>
 </body>
 </html>

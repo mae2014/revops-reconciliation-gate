@@ -15,7 +15,7 @@ revenue operations, billing support and finance operations reviews.
 (synthetic data, runs entirely in your browser; its files and security headers are checked against
 this repository every day).
 
-![Overview of the demo run: exposure to review by type, then where the money stops between signed, billed and collected](docs/images/overview.png)
+![Overview of the demo run: the attention panel with the exposure to review and the largest items, the figures row, exposure by type and where the money stops](docs/images/overview.png)
 
 <!-- figures:facts -->
 - Blind benchmark: **58 of 58** planted leaks found, **0** false positive, **58 of 58** amounts exact to the cent, **0 of 25** decoys fired.
@@ -32,7 +32,7 @@ this repository every day).
 <!-- /figures:insights -->
 
 Every figure in this README is generated from the files it describes and checked by a test
-(`tools/readme_figures.py`). CI runs 344 tests on every pull request, on three Python versions.
+(`tools/readme_figures.py`). CI runs 346 tests on every pull request, on three Python versions.
 
 ## Review it in five minutes
 

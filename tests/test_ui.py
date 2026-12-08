@@ -122,16 +122,24 @@ def test_every_english_string_has_a_french_one() -> None:
     assert not missing, f"French strings missing: {sorted(missing)}"
 
 
-def test_font_is_self_hosted_with_its_licence() -> None:
+def test_fonts_are_self_hosted_with_their_licences() -> None:
     from ops.integrity import PUBLISHED  # noqa: PLC0415
 
     css = (UI / "styles.css").read_text(encoding="utf-8")
-    assert 'url("fonts/urbanist-latin.woff")' in css
-    assert (UI / "fonts" / "urbanist-latin.woff").read_bytes()[:4] == b"wOFF"
-    assert "SIL Open Font License" in (UI / "fonts" / "OFL.txt").read_text(encoding="utf-8")
-    assert {"fonts/urbanist-latin.woff", "fonts/OFL.txt"} <= set(PUBLISHED)
-    # Amounts never use the display face: it has no tabular figures.
-    assert re.search(r"\.num, \.amt, \.ratio, \.kpi-value \{ font-family: var\(--figures\)", css)
+    for face in ("Urbanist", "Geist", "GeistMono"):
+        assert f'url("fonts/{face}.woff2")' in css, face
+        assert (UI / "fonts" / f"{face}.woff2").read_bytes()[:4] == b"wOF2", face
+        assert "SIL Open Font License" in (UI / "fonts" / f"{face}-OFL.txt").read_text(encoding="utf-8"), face
+        assert {f"fonts/{face}.woff2", f"fonts/{face}-OFL.txt"} <= set(PUBLISHED), face
+    # Amounts in columns use the mono face, which has tabular figures.
+    assert re.search(r"\.mono, \.num, \.amt \{ font-family: var\(--mono\)", css)
+
+
+def test_figures_never_animate() -> None:
+    """Text is true at every frame: no figure counts up, nothing is driven frame by frame."""
+    js = (UI / "app.js").read_text(encoding="utf-8")
+    assert "requestAnimationFrame" not in js
+    assert "setInterval" not in js
 
 
 def test_every_file_in_ui_is_published_and_checked() -> None:
@@ -160,3 +168,22 @@ def test_every_evidence_source_has_a_node_kind() -> None:
     mapped = set(re.findall(r'"([\w.]+\.csv)":', block))
     cited = {src["file"] for f in build(SAMPLE, AS_OF)["findings"] for src in f["evidence"]["sources"]}
     assert cited <= mapped, cited - mapped
+
+
+def test_stylesheet_follows_the_design_system() -> None:
+    """docs/design-system.md is the source of the look; its core tokens must be the ones the CSS uses."""
+    doc = (ROOT / "docs" / "design-system.md").read_text(encoding="utf-8").lower()
+    css = (UI / "styles.css").read_text(encoding="utf-8").lower()
+    for token, value in (
+        ("--canvas", "#e6e6e5"),
+        ("--surface", "#f6f6f5"),
+        ("--raised", "#ffffff"),
+        ("--ink", "#0a0a0a"),
+        ("--accent", "#2313e6"),
+        ("--signal", "#e2ff3b"),
+        ("--crit", "#b3261e"),
+    ):
+        assert f"`{token}` | `{value}`" in doc, token
+        assert f"{token}: {value};" in css, token
+    assert "prefers-reduced-motion" in css
+    assert ' style="' not in (UI / "index.html").read_text(encoding="utf-8")

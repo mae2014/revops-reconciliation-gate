@@ -7,6 +7,16 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- **Viewer in the CIO Control grammar**, after the author's review of two passes ("use the same UI as CIO
+  Control"). Studio canvas, sidebar with the control in view and grouped navigation, breadcrumb and attention
+  pill, light Urbanist titles, one ultramarine panel that says what needs human review with the four largest
+  items, a figures row with "To do" links, exposure by type on a tick scale, flow bars for signed -> billed and
+  billed -> collected, a two-pane findings register (search, filters, arrow keys; tiles, next step, evidence
+  rows, values compared). Fonts: Urbanist, Geist and Geist Mono, the files CIO Control ships (SIL OFL 1.1).
+  Motion: one sequence on arrival, page changes that follow the menu, presses; no figure animates and nothing
+  follows the pointer (a test keeps it so). `docs/design-system.md` records the grammar.
+
+### Changed
 - **Viewer redesign.** Left navigation; an exposure strip (one card per exposure, its share of the total and
   its number of findings; a card opens the register filtered on it); a flow band showing where the money
   stops between signed and billed (ARR) and between billed and collected (due to date), as two stages
