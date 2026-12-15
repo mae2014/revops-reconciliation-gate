@@ -98,9 +98,9 @@ def test_every_third_party_import_is_pinned_in_dev_requirements() -> None:
         for line in (ROOT / "requirements-dev.txt").read_text(encoding="utf-8").splitlines()
         if "==" in line and not line.lstrip().startswith("#")
     }
-    local = {"engine", "ops", "tools", "tests"}
+    local = {"engine", "ops", "tools", "tests", "rrg_workspace"}
     imported: set[str] = set()
-    for folder in ("engine", "ops", "tools", "tests"):
+    for folder in ("engine", "ops", "tools", "tests", "rrg_workspace"):
         for path in (ROOT / folder).rglob("*.py"):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
@@ -243,3 +243,18 @@ def test_version_is_the_same_everywhere() -> None:
     assert f'version = "{engine.__version__}"' in pyproject
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert f"## [{engine.__version__}]" in changelog or engine.__version__.endswith(".dev0")
+
+
+def test_workspace_imports_are_stdlib_only():
+    imported = set()
+
+    for path in (ROOT / "rrg_workspace").rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported.update(alias.name.split(".")[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                imported.add(node.module.split(".")[0])
+
+    assert imported <= set(sys.stdlib_module_names) | {"rrg_workspace"}
+    assert not imported.intersection({"socket", "urllib", "http", "ssl", "ftplib", "smtplib", "subprocess"})
