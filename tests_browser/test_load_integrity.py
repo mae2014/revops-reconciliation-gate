@@ -10,116 +10,13 @@ proposed to the workstream that owns the dependency files and workflows (docs/vi
 from __future__ import annotations
 
 import copy
-import json
-import threading
-from collections import Counter, defaultdict
-from collections.abc import Iterator
-from decimal import Decimal
-from functools import partial
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
 import pytest
+from helpers import DEMO, active, import_file, open_viewer, other_date, rebalance, write
 
-sync_api = pytest.importorskip("playwright.sync_api")
-
-from tools.serve_ui import UI, Handler  # noqa: E402
-
-DEMO = json.loads((UI / "sample_run.json").read_text(encoding="utf-8"))
-EXPOSURE_KPI = {
-    "revenue_leakage": "revenue_leakage_at_risk",
-    "customer_liability": "customer_liability_at_risk",
-    "to_verify": "to_verify_amount",
-    "collections": "collections_at_risk",
-    "unapplied_cash": "unapplied_cash_amount",
-    "duplicate_billing": "billing_integrity_at_risk",
-}
 COMBINED_TOTAL_FR = "149 355,38"  # the sum of all six exposures: money owed to and by the company
-
-
-# ---------------------------------------------------------------------------------------------- fixtures
-@pytest.fixture(scope="module")
-def base_url() -> Iterator[str]:
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(UI)))
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    yield f"http://127.0.0.1:{server.server_address[1]}/"
-    server.shutdown()
-
-
-@pytest.fixture(scope="module")
-def browser() -> Iterator[Any]:
-    with sync_api.sync_playwright() as p:
-        try:
-            b = p.chromium.launch()
-        except Exception as exc:  # pragma: no cover - environment without a browser build
-            pytest.skip(f"no Chromium build: {exc}")
-        yield b
-        b.close()
-
-
-@pytest.fixture
-def page(browser: Any) -> Iterator[Any]:
-    context = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
-    pg = context.new_page()
-    pg.set_default_timeout(5000)
-    errors: list[str] = []
-    pg.on("pageerror", lambda e: errors.append(str(e)))
-    pg.errors = errors
-    yield pg
-    context.close()
-
-
-def rebalance(doc: dict[str, Any]) -> dict[str, Any]:
-    """Recompute the engine's documented aggregates from the findings (exact Decimal), as the engine does."""
-    by_exp: dict[str, Decimal] = defaultdict(Decimal)
-    by_rule: dict[str, Decimal] = defaultdict(Decimal)
-    for f in doc["findings"]:
-        by_exp[f["exposure"]] += Decimal(f["amount_at_risk_reporting_eur"])
-        by_rule[f["rule_id"]] += Decimal(f["amount_at_risk_reporting_eur"])
-    s = doc["summary"]
-    s["findings"] = len(doc["findings"])
-    s["by_rule"] = dict(sorted(Counter(f["rule_id"] for f in doc["findings"]).items()))
-    s["by_severity"] = dict(Counter(f["severity"] for f in doc["findings"]))
-    s["at_risk_eur_by_exposure"] = {e: f"{by_exp[e]:.2f}" for e in EXPOSURE_KPI}
-    s["at_risk_eur_by_rule"] = {r: f"{v:.2f}" for r, v in sorted(by_rule.items())}
-    for e, kpi in EXPOSURE_KPI.items():
-        doc["kpis"]["consolidated_eur"][kpi] = f"{by_exp[e]:.2f}"
-    return doc
-
-
-def write(tmp_path: Path, name: str, doc: Any) -> Path:
-    path = tmp_path / name
-    path.write_text(json.dumps(doc) if not isinstance(doc, str) else doc, encoding="utf-8")
-    return path
-
-
-def open_viewer(page: Any, base_url: str, lang: str = "en") -> None:
-    page.goto(f"{base_url}?lang={lang}")
-    page.wait_for_selector(".decide")
-
-
-def import_file(page: Any, path: Path) -> None:
-    page.set_input_files("#file-input", str(path))
-
-
-def active(page: Any) -> dict[str, Any]:
-    return page.evaluate(
-        """() => ({
-        title: document.getElementById('run-title').textContent,
-        card: !document.getElementById('run-card').hidden,
-        source: document.getElementById('source-badge').textContent,
-        count: (document.querySelector('[data-view=exceptions] .count') || {}).textContent || null,
-        alert: [...document.querySelectorAll('[role=alert]')].map(n => n.textContent).join(' | '),
-    })"""
-    )
-
-
-def other_date(doc: dict[str, Any], as_of: str) -> dict[str, Any]:
-    d = copy.deepcopy(doc)
-    d["as_of_date"] = as_of
-    return d
 
 
 DELAY_DEMO = """(() => {
@@ -144,7 +41,7 @@ def test_g03_stale_demo_does_not_overwrite_a_newer_local_import(page: Any, base_
     page.add_init_script(DELAY_DEMO)
     page.goto(base_url)
     import_file(page, write(tmp_path, "local.json", other_date(DEMO, "2026-10-31")))
-    page.wait_for_function("document.getElementById('run-title').textContent.includes('2026-10-31')")
+    page.locator("#run-title", has_text="2026-10-31").wait_for()
     release_demo(page)
     state = active(page)
     assert "2026-10-31" in state["title"], state
@@ -321,7 +218,7 @@ def test_g18_largest_items_are_ordered_exactly(page: Any, base_url: str, tmp_pat
     doc = other_date(rebalance(doc), "2026-10-31")
     open_viewer(page, base_url)
     import_file(page, write(tmp_path, "o.json", doc))
-    page.wait_for_function("document.getElementById('run-title').textContent.includes('2026-10-31')")
+    page.locator("#run-title", has_text="2026-10-31").wait_for()
     first = page.inner_text(".decide .item >> nth=0").replace("\u202f", " ")
     assert "90,071,992,547,409.94" in first, first
 
