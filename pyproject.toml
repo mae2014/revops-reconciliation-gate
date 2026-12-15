@@ -50,7 +50,7 @@ ignore = [
 "tests/*.py" = ["S101", "PLR2004", "S105", "S106", "S108", "S311"]  # asserts, fixture literals, seeded shuffles
 
 [tool.ruff.lint.isort]
-known-first-party = ["engine", "ops"]
+known-first-party = ["engine", "ops", "rrg_workspace"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -60,11 +60,11 @@ line-ending = "lf"
 python_version = "3.11"
 strict = true
 warn_unreachable = true
-files = ["engine", "ops"]
+files = ["engine", "ops", "rrg_workspace"]
 
 [tool.coverage.run]
 branch = true
-source = ["engine", "ops"]
+source = ["engine", "ops", "rrg_workspace"]
 
 [tool.coverage.report]
 fail_under = 95
