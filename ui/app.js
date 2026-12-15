@@ -53,7 +53,8 @@
       engineSrc: "Engine source", reportBody: "Report body", limits: "Known limits", privacy: "Privacy",
       redacted: "Names are pseudonymized with a secret salt (fingerprint", notRedacted: "Names are shown in clear. Use --redact-pii before sharing a report built on real data.",
       emptyTitle: "No report loaded", emptyBody: "Open the demo to explore the synthetic data, or load a run.json produced by the engine. A loaded file stays in this tab's memory and is gone when you clear the session or close the tab.",
-      badFile: "This file is not a run.json from the engine: ", fetchFail: "The demo could not be read. Serve the ui folder over HTTP, for example: python -m http.server 8000 --directory ui",
+      badFile: "This report was not opened, and the report on screen is unchanged: ",
+      tooLarge: (mib) => `the file is larger than the ${mib} MiB limit`, renderFail: "it could not be displayed", fetchFail: "The demo could not be read. Serve the ui folder over HTTP, for example: python -m http.server 8000 --directory ui",
       sev: { High: "High", Medium: "Medium", Low: "Low" },
       colon: ": ", checks: (p, n) => `Data checks: ${p} of ${n} passed`,
       exposureTotal: "exposure to review, in EUR", findingsN: (n) => `${n} ${n === 1 ? "finding" : "findings"}`,
@@ -73,10 +74,10 @@
       workTitle: "To work today", workSub: "Failed payments and cash gaps, largest first", seeAll: "See the queue",
       ofSource: "of the start", source: { crm: "CRM", billing: "Billing", bank: "Bank", fx: "FX rates" },
       navMonitor: "Monitor", navProof: "Proof", attn: "Human review required",
-      decideHead: (total, n, share, high) => `${total} EUR to review across ${n} findings. Revenue leakage is ${share} % of it; ${high} rated high.`,
-      largest: "Largest items, in EUR", openFinding: "Open finding", statExposure: "Exposure to review", statFindings: "Findings",
+      decideHead: (leak, n, high) => `${leak} EUR of revenue leakage to verify. ${n} findings to review, ${high} rated high.`,
+      largest: "Largest items, in EUR", openFinding: "Open finding", statExposure: "Revenue leakage to verify", statFindings: "Findings",
       statRate: "Collection rate", todo: "To do", todoLargest: "Review the largest", todoRegister: "Open the register", todoQueue: "Work the queue",
-      exposureT: "Exposure by type", exposureS: "Share of the total, one tick per 5 %. Select a row to open it in the register.",
+      exposureT: "Exposure by type", exposureS: "Each exposure is totalled on its own. Share of the findings, one tick per 5 %. Select a row to open it in the register.",
       toReview: "To review", toReviewS: "The largest findings, by amount in EUR", viewAll: "View all",
       done: "Done", checksPassed: (p, n) => `${p} of ${n} data checks passed`, readLimits: "Read the known limits",
       searchPh: "Search a finding, an account or an owner", filter: "Filter", nOfM: (n, m) => `${n} of ${m} findings`,
@@ -121,7 +122,8 @@
       engineSrc: "Code du moteur", reportBody: "Corps du rapport", limits: "Limites connues", privacy: "Confidentialité",
       redacted: "Les noms sont pseudonymisés avec un sel secret (empreinte", notRedacted: "Les noms apparaissent en clair. Utilisez --redact-pii avant de partager un rapport construit sur des données réelles.",
       emptyTitle: "Aucun rapport chargé", emptyBody: "Ouvrez la démo pour explorer les données fictives, ou chargez un run.json produit par le moteur. Un fichier chargé reste dans la mémoire de cet onglet et disparaît quand vous effacez la session ou fermez l'onglet.",
-      badFile: "Ce fichier n'est pas un run.json du moteur : ", fetchFail: "La démo n'a pas pu être lue. Servez le dossier ui en HTTP, par exemple : python -m http.server 8000 --directory ui",
+      badFile: "Ce rapport n'a pas été ouvert ; le rapport affiché est inchangé : ",
+      tooLarge: (mib) => `le fichier dépasse la limite de ${mib} Mio`, renderFail: "il n'a pas pu être affiché", fetchFail: "La démo n'a pas pu être lue. Servez le dossier ui en HTTP, par exemple : python -m http.server 8000 --directory ui",
       sev: { High: "Élevée", Medium: "Moyenne", Low: "Faible" },
       colon: " : ", checks: (p, n) => `Contrôles des données : ${p} sur ${n} réussis`,
       exposureTotal: "d'exposition à vérifier, en EUR", findingsN: (n) => `${n} constat${n > 1 ? "s" : ""}`,
@@ -141,10 +143,10 @@
       workTitle: "À traiter aujourd'hui", workSub: "Paiements en échec et écarts d'encaissement, les plus gros d'abord", seeAll: "Voir la file",
       ofSource: "du départ", source: { crm: "CRM", billing: "Facturation", bank: "Banque", fx: "Taux de change" },
       navMonitor: "Suivi", navProof: "Preuves", attn: "Revue humaine requise",
-      decideHead: (total, n, share, high) => `${total} EUR à vérifier sur ${n} constats. La fuite de revenus en représente ${share} % ; ${high} sont de gravité élevée.`,
-      largest: "Plus gros montants, en EUR", openFinding: "Ouvrir le constat", statExposure: "Exposition à vérifier", statFindings: "Constats",
+      decideHead: (leak, n, high) => `${leak} EUR de fuite de revenus à vérifier. ${n} constats à revoir, dont ${high} de gravité élevée.`,
+      largest: "Plus gros montants, en EUR", openFinding: "Ouvrir le constat", statExposure: "Fuite de revenus à vérifier", statFindings: "Constats",
       statRate: "Taux d'encaissement", todo: "À faire", todoLargest: "Revoir les plus gros", todoRegister: "Ouvrir le registre", todoQueue: "Traiter la file",
-      exposureT: "Exposition par type", exposureS: "Part du total, un trait par tranche de 5 %. Choisissez une ligne pour l'ouvrir dans le registre.",
+      exposureT: "Exposition par type", exposureS: "Chaque exposition est totalisée à part. Part des constats, un trait par tranche de 5 %. Choisissez une ligne pour l'ouvrir dans le registre.",
       toReview: "À vérifier", toReviewS: "Les plus gros constats, par montant en EUR", viewAll: "Tout voir",
       done: "Fait", checksPassed: (p, n) => `${p} contrôles des données sur ${n} réussis`, readLimits: "Lire les limites connues",
       searchPh: "Chercher un constat, un compte ou un responsable", filter: "Filtrer", nOfM: (n, m) => `${n} constats sur ${m}`,
@@ -300,24 +302,20 @@
     return el("span", { class: "amt" + (cls ? " " + cls : "") }, text.slice(0, at),
       el("span", { class: "cents" }, text.slice(at, end)), ccy ? text.slice(end) : "");
   }
-  // Exact sum of decimal strings with two places (integer cents), so a total never drifts by a cent.
-  function sumCents(values) {
-    let cents = 0n;
-    for (const v of values) {
-      const m = /^(-?)(\d+)\.(\d{2})$/.exec(String(v));
-      if (!m) return null;
-      const c = BigInt(m[2]) * 100n + BigInt(m[3]);
-      cents += m[1] ? -c : c;
-    }
-    const neg = cents < 0n, a = neg ? -cents : cents;
-    return `${neg ? "-" : ""}${a / 100n}.${String(a % 100n).padStart(2, "0")}`;
-  }
   const table = (...parts) => el("div", { class: "wrap" }, el("table", { class: "tbl" }, ...parts));
-  // Share of a total in percent, one decimal, from exact cents (half up): never a float sum.
-  function shareOf(part, total) {
-    const c = (v) => { const m = /^(\d+)\.(\d{2})$/.exec(String(v)); return m ? BigInt(m[1]) * 100n + BigInt(m[2]) : 0n; };
-    const a = c(part), b = c(total);
-    if (b === 0n) return "0.0";
+  // Money as exact integer cents. Throws on anything that is not "123.45" (or "-123.45" when signed):
+  // a malformed value is refused, never read as zero (docs/viewer-acceptance.md §5).
+  function cents(v, signed) {
+    const m = (signed ? /^(-?)(\d+)\.(\d{2})$/ : /^()(\d+)\.(\d{2})$/).exec(typeof v === "string" ? v : "");
+    if (!m) throw new Error(`not a money value: ${JSON.stringify(v)}`);
+    const c = BigInt(m[2]) * 100n + BigInt(m[3]);
+    return m[1] ? -c : c;
+  }
+  const centsText = (c) => { const neg = c < 0n, a = neg ? -c : c; return `${neg ? "-" : ""}${a / 100n}.${String(a % 100n).padStart(2, "0")}`; };
+  // Share of a whole in percent, one decimal, half up, from exact integers (cents or counts).
+  function shareOf(part, whole) {
+    const a = typeof part === "bigint" ? part : cents(part), b = typeof whole === "bigint" ? whole : cents(whole);
+    if (b <= 0n) return "0.0";
     const tenths = (a * 2000n + b) / (2n * b);
     return `${tenths / 10n}.${tenths % 10n}`;
   }
@@ -326,13 +324,110 @@
   const exposureName = (e) => KPI_NAMES[state.lang][(EXPOSURES.find(([x]) => x === e) || [e, e])[1]] || e;
   const ico = (d) => { const s0 = svg("svg", { class: "ico", viewBox: "0 0 16 16", "aria-hidden": "true" }); s0.append(svg("path", { d })); return s0; };
 
-  // ------------------------------------------------------------------ loading
-  function isRun(doc) {
-    if (!doc || typeof doc !== "object") return "not a JSON object";
-    if (typeof doc.schema_version !== "string") return "schema_version missing";
-    if (!Array.isArray(doc.findings)) return "findings missing";
-    if (!doc.data_checks || typeof doc.data_checks !== "object") return "data_checks missing";
-    return null;
+  // ------------------------------------------------------------------ loading (docs/viewer-acceptance.md)
+  const SUPPORTED_SCHEMAS = ["2.0"];
+  const LIMITS = { bytes: 16 * 1024 * 1024, findings: 10000, anomalies: 10000, sources: 100 };
+  const EXPOSURE_KEYS = ["revenue_leakage", "customer_liability", "to_verify", "collections", "unapplied_cash", "duplicate_billing"];
+  const KPI_FIELDS = ["contracted_arr", "billed_arr", "arr_gap", "collected_cash", "billed_due_to_date", "collected_on_due_to_date",
+    "collection_gap_to_date", "revenue_leakage_at_risk", "customer_liability_at_risk", "to_verify_amount", "collections_at_risk",
+    "unapplied_cash_amount", "billing_integrity_at_risk"];
+  const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  const isText = (v) => typeof v === "string" && v.length > 0;
+  const isTextOrNull = (v) => v === null || typeof v === "string";
+  const isCount = (v) => Number.isInteger(v) && v >= 0;
+  function check(ok, msg) { if (!ok) throw new Error(msg); }
+
+  // Throws with the first reason a candidate cannot become the active report; returns nothing if it can.
+  function validateRun(doc) {
+    check(isObj(doc), "not a JSON object");
+    check(SUPPORTED_SCHEMAS.includes(doc.schema_version), `unsupported schema_version ${JSON.stringify(doc.schema_version)}`);
+    check(doc.status === "ok" || doc.status === "blocked", "status must be ok or blocked");
+    check(typeof doc.as_of_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(doc.as_of_date), "as_of_date must be YYYY-MM-DD");
+    check(doc.disclaimer === undefined || (isObj(doc.disclaimer) && Object.values(doc.disclaimer).every((v) => typeof v === "string")), "disclaimer");
+    const dc = doc.data_checks;
+    check(isObj(dc) && isCount(dc.files_checked) && isCount(dc.files_passed) && dc.files_passed <= dc.files_checked, "data_checks counts");
+    check(Array.isArray(dc.anomalies) && dc.anomalies.length <= LIMITS.anomalies, `data_checks.anomalies (at most ${LIMITS.anomalies})`);
+    for (const an of dc.anomalies) check(isObj(an) && isText(an.file) && typeof an.expected === "string", "data_checks.anomalies entry");
+    check(dc.point_in_time === undefined || (isObj(dc.point_in_time) && Object.values(dc.point_in_time).every(isCount)), "data_checks.point_in_time");
+    check(Array.isArray(doc.findings), "findings must be a list");
+    check(doc.findings.length <= LIMITS.findings, `more than ${LIMITS.findings} findings`);
+    if (doc.status === "blocked") { check(doc.findings.length === 0, "a blocked report has no findings"); return; }
+
+    const byExp = Object.fromEntries(EXPOSURE_KEYS.map((e) => [e, 0n]));
+    const byRule = {}, rulesN = {}, sevN = {};
+    doc.findings.forEach((f, i) => {
+      const at = `findings[${i}]`;
+      check(isObj(f), `${at} is not an object`);
+      check(RULES.includes(f.rule_id), `${at}.rule_id`);
+      check(SEVERITIES.includes(f.severity), `${at}.severity`);
+      check(EXPOSURE_KEYS.includes(f.exposure), `${at}.exposure`);
+      check(CURRENCIES.includes(f.currency), `${at}.currency`);
+      check(isText(f.entity_id) && isText(f.owner) && typeof f.recommended_action === "string", `${at} identifiers`);
+      check(isTextOrNull(f.deal_id ?? null) && isTextOrNull(f.account_name ?? null) && isTextOrNull(f.account_executive ?? null), `${at} names`);
+      let eur;
+      try { cents(f.amount_at_risk); eur = cents(f.amount_at_risk_reporting_eur); } catch (e) { throw new Error(`${at}: ${e.message}`); }
+      const ev = f.evidence;
+      check(isObj(ev) && Array.isArray(ev.sources) && ev.sources.length <= LIMITS.sources && isObj(ev.compared), `${at}.evidence`);
+      for (const src of ev.sources) check(isObj(src) && isText(src.file) && typeof src.key === "string" && Number.isInteger(src.line) && src.line >= 1, `${at}.evidence.sources`);
+      byExp[f.exposure] += eur;
+      byRule[f.rule_id] = (byRule[f.rule_id] || 0n) + eur;
+      rulesN[f.rule_id] = (rulesN[f.rule_id] || 0) + 1;
+      sevN[f.severity] = (sevN[f.severity] || 0) + 1;
+    });
+
+    const s = doc.summary;
+    check(isObj(s) && s.findings === doc.findings.length, "summary.findings does not match the findings");
+    for (const [name, counts, keys] of [["by_rule", rulesN, RULES], ["by_severity", sevN, SEVERITIES]]) {
+      check(isObj(s[name]) && Object.keys(s[name]).every((k) => keys.includes(k)), `summary.${name}`);
+      for (const k of keys) check((s[name][k] ?? 0) === (counts[k] || 0), `summary.${name}.${k} does not match the findings`);
+    }
+    const money = (v, where, signed) => { try { return cents(v, signed); } catch (e) { throw new Error(`${where}: ${e.message}`); } };
+    check(isObj(s.at_risk_eur_by_exposure) && Object.keys(s.at_risk_eur_by_exposure).every((k) => EXPOSURE_KEYS.includes(k)), "summary.at_risk_eur_by_exposure");
+    for (const e of EXPOSURE_KEYS) {
+      const v = s.at_risk_eur_by_exposure[e];
+      const got = v === undefined ? 0n : money(v, `summary.at_risk_eur_by_exposure.${e}`);
+      check(got === byExp[e], `summary.at_risk_eur_by_exposure.${e} is ${v}, the findings add up to ${centsText(byExp[e])}`);
+    }
+    check(isObj(s.at_risk_eur_by_rule) && Object.keys(s.at_risk_eur_by_rule).every((k) => RULES.includes(k)), "summary.at_risk_eur_by_rule");
+    for (const r of RULES) {
+      const v = s.at_risk_eur_by_rule[r];
+      const got = v === undefined ? 0n : money(v, `summary.at_risk_eur_by_rule.${r}`);
+      check(got === (byRule[r] || 0n), `summary.at_risk_eur_by_rule.${r} is ${v}, the findings add up to ${centsText(byRule[r] || 0n)}`);
+    }
+
+    const k = doc.kpis;
+    check(isObj(k) && isObj(k.consolidated_eur) && isObj(k.by_currency), "kpis");
+    for (const [where, block] of [["consolidated_eur", k.consolidated_eur], ...CURRENCIES.map((c) => [`by_currency.${c}`, k.by_currency[c]])]) {
+      check(isObj(block), `kpis.${where}`);
+      for (const field of KPI_FIELDS) money(block[field], `kpis.${where}.${field}`, true);
+      const rate = block.net_collection_rate_pct;
+      check(rate === null || (typeof rate === "string" && /^-?\d+\.\d{2}$/.test(rate)), `kpis.${where}.net_collection_rate_pct`);
+    }
+    for (const [e, kpi] of EXPOSURES) {
+      check(money(k.consolidated_eur[kpi], `kpis.consolidated_eur.${kpi}`, true) === byExp[e], `kpis.consolidated_eur.${kpi} does not match the ${e} findings`);
+    }
+    check(doc.known_limits === undefined || (Array.isArray(doc.known_limits) && doc.known_limits.every((l) => isObj(l) && typeof l.id === "string")), "known_limits");
+    check(doc.policy === undefined || isObj(doc.policy), "policy");
+  }
+  function validateBenchmark(b) {
+    check(isObj(b) && (b.status !== "ok" || (isObj(b.recall) && isObj(b.precision) && isObj(b.per_rule))), "benchmark");
+  }
+
+  // Every intent (demo, import, clear) takes a new number; a result for an older number is discarded.
+  let intent = 0, reader = null;
+  const newIntent = () => { intent += 1; if (reader) { reader.onload = null; reader.onerror = null; try { reader.abort(); } catch (e) { /* already done */ } reader = null; } return intent; };
+  const reason = (e) => (e && e.message ? e.message : String(e));
+  // The candidate becomes the active report only after it validated and drew; otherwise the last valid state stays.
+  function commit(patch) {
+    const keys = Object.keys(patch);
+    const before = Object.fromEntries(keys.map((k) => [k, state[k]]));
+    Object.assign(state, patch);
+    try { render(); }
+    catch (e) { Object.assign(state, before, { fileError: t().badFile + t().renderFail, arrival: null }); render(); }
+  }
+  function refuse(message) {
+    Object.assign(state, { fileError: message, arrival: null });
+    render();
   }
   async function getJSON(path) {
     const res = await fetch(path, { credentials: "omit", cache: "no-store" });
@@ -340,30 +435,40 @@
     return res.json();
   }
   async function openDemo() {
+    const mine = newIntent();
+    let run, blind, sample;
     try {
-      const [run, blind, sample] = await Promise.all([getJSON("sample_run.json"), getJSON("benchmark_blind.json"),
-        getJSON("benchmark_sample.json")]);
-      const bad = isRun(run);
-      if (bad) throw new Error(bad);
-      Object.assign(state, { run, source: "demo", benchmarks: { blind, sample }, demoError: null, fileError: null, arrival: "first" });
+      [run, blind, sample] = await Promise.all([getJSON("sample_run.json"), getJSON("benchmark_blind.json"), getJSON("benchmark_sample.json")]);
+      validateRun(run); validateBenchmark(blind); validateBenchmark(sample);
     } catch (e) {
-      Object.assign(state, { run: null, source: null, benchmarks: null, demoError: t().fetchFail });
+      if (mine !== intent) return;
+      if (state.run) refuse(t().badFile + t().fetchFail); else commit({ demoError: t().fetchFail });
+      return;
     }
-    render();
+    if (mine !== intent) return;
+    commit({ run, source: "demo", benchmarks: { blind, sample }, demoError: null, fileError: null, arrival: "first", sel: null, q: "",
+      filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" } });
   }
   function loadFile(file) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      let doc = null, err = null;
-      try { doc = JSON.parse(String(reader.result)); err = isRun(doc); } catch (e) { err = "invalid JSON"; }
-      if (err) { Object.assign(state, { fileError: t().badFile + err }); render(); return; }
-      Object.assign(state, { run: doc, source: "local", benchmarks: null, fileError: null, demoError: null, arrival: "first", sel: null, q: "",
+    if (!file) return; // the picker was closed without a file: not an intent
+    const mine = newIntent();
+    if (file.size > LIMITS.bytes) { refuse(t().badFile + t().tooLarge(LIMITS.bytes / 1024 / 1024)); return; }
+    const r = new FileReader();
+    reader = r;
+    r.onerror = () => { if (mine === intent) { reader = null; refuse(t().badFile + "the file could not be read"); } };
+    r.onload = () => {
+      if (mine !== intent) return;
+      reader = null;
+      let doc;
+      try { doc = JSON.parse(String(r.result)); } catch (e) { refuse(t().badFile + "invalid JSON"); return; }
+      try { validateRun(doc); } catch (e) { refuse(t().badFile + reason(e)); return; }
+      commit({ run: doc, source: "local", benchmarks: null, fileError: null, demoError: null, arrival: "first", sel: null, q: "",
         filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" } });
-      render();
     };
-    reader.readAsText(file);
+    r.readAsText(file);
   }
   function purge() {
+    newIntent();
     Object.assign(state, { run: null, source: null, benchmarks: null, demoError: null, fileError: null,
       filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" } });
     document.getElementById("file-input").value = "";
@@ -373,8 +478,8 @@
 
   // ------------------------------------------------------------------ chrome
   const VIEW_ORDER = ["overview", "exceptions", "queue", "benchmark", "audit"];
-  const total = (run) => sumCents(EXPOSURES.map(([e]) => (run.summary.at_risk_eur_by_exposure || {})[e] || "0.00"));
-  const byEur = (a, b) => num(b.amount_at_risk_reporting_eur) - num(a.amount_at_risk_reporting_eur);
+  // Largest first, compared as exact cents (validated at load), never as binary floats.
+  const byEur = (a, b) => { const x = cents(a.amount_at_risk_reporting_eur), y = cents(b.amount_at_risk_reporting_eur); return x === y ? 0 : x > y ? -1 : 1; };
   function renderChrome() {
     document.documentElement.lang = state.lang;
     document.getElementById("subtitle").textContent = t().subtitle;
@@ -462,13 +567,12 @@
 
   // ------------------------------------------------------------------ overview
   function decidePanel(run) {
-    const tot = total(run);
     const leak = (run.summary.at_risk_eur_by_exposure || {}).revenue_leakage || "0.00";
     const high = run.findings.filter((f) => f.severity === "High").length;
     const top = [...run.findings].sort(byEur).slice(0, 4);
     return el("section", { class: "decide rv" },
       el("div", null, el("p", { class: "lbl" }, el("span", { class: "sig" }), t().attn),
-        el("h3", null, t().decideHead(money(tot), run.findings.length, money(shareOf(leak, tot)), high))),
+        el("h3", null, t().decideHead(money(leak), run.findings.length, high))),
       el("div", null, el("p", { class: "when" }, `${t().largest} · ${t().asOf} ${date(run.as_of_date)}`),
         el("div", { class: "items" }, ...top.map((f) => el("button", { type: "button", class: "item", on: { click: () => openFinding(f) } },
           el("span", null, el("b", null, `${ruleName(f.rule_id)}${t().colon}${f.account_name || f.entity_id}`),
@@ -480,7 +584,7 @@
     const stat = (dot, label, value, todo, fn) => el("div", { class: "stat rv" },
       el("span", { class: "l" }, el("i", { class: "dot-" + dot }), label), value,
       el("span", { class: "x" }, el("b", null, t().todo), " · ", el("button", { type: "button", on: { click: fn } }, todo)));
-    const [i, d] = money(total(run)).split(state.lang === "fr" ? "," : ".");
+    const [i, d] = money((run.summary.at_risk_eur_by_exposure || {}).revenue_leakage || "0.00").split(state.lang === "fr" ? "," : ".");
     return el("div", { class: "stats" },
       stat("warn", t().statExposure, el("span", { class: "v" }, i, el("small", { class: "dec" }, `${state.lang === "fr" ? "," : "."}${d} EUR`)), t().todoLargest, () => openFinding([...run.findings].sort(byEur)[0])),
       stat("crit", t().statFindings, el("span", { class: "v" }, String(run.findings.length)), t().todoRegister, () => openFinding(null)),
@@ -493,10 +597,10 @@
     return wrap;
   }
   function exposureCard(run) {
-    const by = run.summary.at_risk_eur_by_exposure || {}, tot = total(run);
+    const by = run.summary.at_risk_eur_by_exposure || {}, all = BigInt(run.findings.length);
     const tb = el("tbody");
     for (const [e] of EXPOSURES) {
-      const v = by[e] || "0.00", n = run.findings.filter((f) => f.exposure === e).length, share = shareOf(v, tot);
+      const v = by[e] || "0.00", n = run.findings.filter((f) => f.exposure === e).length, share = shareOf(BigInt(n), all);
       const go = () => { state.filters = { severity: "", rule: "", currency: "", owner: "", exposure: e }; state.sel = null; setView("exceptions"); };
       tb.append(el("tr", { class: n ? "go" : null, tabindex: n ? 0 : null, on: n ? { click: go, keydown: (ev) => { if (ev.key === "Enter") go(); } } : null },
         el("td", null, el("span", { class: "t" }, exposureName(e)), el("span", { class: "sm" }, t().findingsN(n))),
