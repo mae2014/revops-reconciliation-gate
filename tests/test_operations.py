@@ -116,7 +116,8 @@ def test_event_log_refuses_fields_outside_the_allow_list() -> None:
         (["--data", "sample_data", "--as-of", "2026-11-30"], "RRG-E001"),
         (["--data", "../x", "--as-of", "2026-11-30", "--out", "o.json"], "RRG-E011"),
         (["--data", "link", "--as-of", "2026-11-30", "--out", "o.json"], "RRG-E012"),
-        (["--data", "/etc", "--as-of", "2026-11-30", "--out", "o.json"], "RRG-E013"),
+        (["--data", "{outside}", "--as-of", "2026-11-30", "--out", "o.json"], "RRG-E013"),
+        (["--data", "outside-link", "--as-of", "2026-11-30", "--out", "o.json"], "RRG-E012"),
         (["--data", "missing", "--as-of", "2026-11-30", "--out", "o.json"], "RRG-E014"),
         (["--data", "sample_data", "--as-of", "2026-11-30", "--out", "o.txt"], "RRG-E015"),
         (["--data", "sample_data", "--as-of", "2026-11-30", "--out", "o.json", "--redact-pii"], "RRG-E002"),
@@ -127,6 +128,12 @@ def test_usage_errors_carry_their_code(
 ) -> None:
     monkeypatch.delenv(cli.SALT_ENV, raising=False)
     (in_tmp / "link").symlink_to(in_tmp / "sample_data")
+    outside = in_tmp.resolve().parent
+    assert outside != in_tmp.resolve()
+    assert outside.is_dir()
+    assert not outside.is_symlink()
+    (in_tmp / "outside-link").symlink_to(outside, target_is_directory=True)
+    args = [str(outside) if arg == "{outside}" else arg for arg in args]
     exit_code, _, err = _cli([*args, "--log-format", "json"], capsys)
     assert exit_code == errors.EXIT_USAGE
     [event] = _json_lines(err)
@@ -398,12 +405,21 @@ def test_integrity_only_accepts_plain_https_origins(
     assert events[0]["code"] == "RRG-E001"
 
 
+@pytest.mark.parametrize("via_symlink", [False, True])
 def test_integrity_refuses_paths_outside_the_working_directory(
-    repo_copy: Path, capsys: pytest.CaptureFixture[str]
+    repo_copy: Path, capsys: pytest.CaptureFixture[str], via_symlink: bool
 ) -> None:
-    code, events = _integrity(["--ui", "/etc"], capsys)
+    outside = repo_copy.resolve().parent
+    assert outside != repo_copy.resolve()
+    assert outside.is_dir()
+    assert not outside.is_symlink()
+    target = outside
+    if via_symlink:
+        target = repo_copy / "outside-link"
+        target.symlink_to(outside, target_is_directory=True)
+    code, events = _integrity(["--ui", str(target)], capsys)
     assert code == errors.EXIT_USAGE
-    assert events[0]["code"] == "RRG-E013"
+    assert events[0]["code"] == ("RRG-E012" if via_symlink else "RRG-E013")
 
 
 # ---- scheduled check ----------------------------------------------------------------------------
