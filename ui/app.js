@@ -42,7 +42,8 @@
       failure: "Failure reason", daysPastDue: "Days past due", attempts: "Attempts", mrr: "MRR impact", situation: "Situation",
       invoiceTotal: "Invoice total", settled: "Cash settled", pending: "Cash pending", converted: "Other-currency cash (converted)",
       outstanding: "Still owed", copy: "Copy ticket", copied: "Copied", close: "Close",
-      banner: "Synthetic Demo Data · Deterministic Rule Engine · Amount at risk = unverified exposure requiring human review.",
+      banner: "Deterministic Rule Engine · Amount at risk = unverified exposure requiring human review.",
+      identity: { demo: "Synthetic demonstration data", local: "Local report — source authenticity not independently verified" },
       benchLead: "The engine runs without the answers; the benchmark then compares its findings to the planted ones. The blind set was built by a separate generator, with other thresholds and another as-of date, and was scored once without changing any rule.",
       blind: "Blind validation set", sample: "Demo set", recall: "Recall", precision: "Precision", severityAgree: "Severity agreement",
       amountsExact: "Amounts exact to the cent", eurGap: "Gap on total EUR exposure", decoys: "Decoys fired", passed: "Pass", failed: "Fail",
@@ -112,7 +113,8 @@
       failure: "Motif d'échec", daysPastDue: "Jours de retard", attempts: "Tentatives", mrr: "Impact MRR", situation: "Situation",
       invoiceTotal: "Total facture", settled: "Encaissé", pending: "En attente", converted: "Encaissé dans une autre devise (converti)",
       outstanding: "Reste dû", copy: "Copier le ticket", copied: "Copié", close: "Fermer",
-      banner: "Données de démonstration synthétiques · Moteur de règles déterministe · Montant à risque = exposition non vérifiée, à revoir par une personne.",
+      banner: "Moteur de règles déterministe · Montant à risque = exposition non vérifiée, à revoir par une personne.",
+      identity: { demo: "Données de démonstration fictives", local: "Rapport local — authenticité de la source non vérifiée indépendamment" },
       benchLead: "Le moteur s'exécute sans les réponses ; le benchmark compare ensuite ses constats aux cas plantés. Le jeu en aveugle vient d'un générateur séparé, avec d'autres seuils et une autre date de référence, et a été noté une seule fois sans modifier aucune règle.",
       blind: "Jeu de validation en aveugle", sample: "Jeu de démo", recall: "Rappel", precision: "Précision", severityAgree: "Sévérités concordantes",
       amountsExact: "Montants exacts au centime", eurGap: "Écart sur l'exposition totale en EUR", decoys: "Leurres déclenchés", passed: "Réussi", failed: "Échec",
@@ -156,7 +158,7 @@
       details: "Détails", runTitle: (d) => `Contrôle au ${d}`, keys: "Utilisez ↑ ↓ pour parcourir la liste.",
       situations: { no_cash: "Aucun encaissement", partial: "Paiement partiel", pending_only: "Couvert par un encaissement en attente",
         overpaid: "Trop-perçu", paid_in_other_currency: "Payé dans une autre devise" },
-      limits: { fx_closing_rate: "La consolidation en EUR utilise le seul taux de clôture de la date de référence, pas les taux des dates de transaction.",
+      limitText: { fx_closing_rate: "La consolidation en EUR utilise le seul taux de clôture de la date de référence, pas les taux des dates de transaction.",
         no_dunning_history: "R4 voit le statut actuel de la facture, pas l'historique des relances.",
         no_revenue_recognition: "Les ARR sont des rythmes de facturation, pas du chiffre d'affaires IFRS 15 / ASC 606.",
         no_ml: "Aucun apprentissage automatique : chaque constat vient d'une règle écrite et testée.",
@@ -535,7 +537,11 @@
     document.getElementById("load-label").textContent = t().load;
     document.getElementById("demo-btn").textContent = t().openDemo;
     document.getElementById("purge-btn").textContent = t().purge;
-    document.getElementById("banner").textContent = t().banner;
+    // Identification comes from the loading path held in state.source ("demo" or "local"), set only by
+    // openDemo() and loadFile(); no field of the report, its own banner included, can change it
+    // (docs/viewer-acceptance.md §8).
+    const identity = run && (state.source === "demo" || state.source === "local") ? t().identity[state.source] : null;
+    document.getElementById("banner").textContent = identity ? `${identity} · ${t().banner}` : t().banner;
     const attn = document.getElementById("attn");
     attn.hidden = !(run && run.status === "ok" && run.findings.length);
     document.getElementById("attn-label").textContent = t().attn;
@@ -890,7 +896,7 @@
       trail.note ? (state.lang === "fr" ? t().trailNote : trail.note) : null));
     grid.append(card(t().privacy, el("div", { class: "card-b" }, el("p", null, run.privacy && run.privacy.pii_redaction ? `${t().redacted} ${run.privacy.salt_fingerprint}).` : t().notRedacted))));
     const lim = el("tbody");
-    for (const l of run.known_limits || []) lim.append(el("tr", null, el("td", { class: "mono" }, l.id), el("td", null, state.lang === "fr" && t().limits[l.id] ? t().limits[l.id] : l.description)));
+    for (const l of run.known_limits || []) lim.append(el("tr", null, el("td", { class: "mono" }, l.id), el("td", null, state.lang === "fr" && t().limitText[l.id] ? t().limitText[l.id] : l.description)));
     grid.append(card(t().limits, table(lim)));
     out.push(grid, el("p", { class: "note" }, (run.disclaimer || {})[state.lang] || ""));
     return out;
