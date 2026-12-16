@@ -21,7 +21,8 @@
       subtitle: "Contract, invoice and cash controls",
       demo: "Demo · Synthetic data", local: "Local file · in memory only",
       load: "Load run.json", openDemo: "Open demo", purge: "Clear session",
-      views: { overview: "Overview", exceptions: "Exceptions register", queue: "Billing support queue",
+      views: { overview: "Overview", exposure: "Exposure", exceptions: "Exceptions register", queue: "Billing support queue",
+        controls: "Control library", data: "Data sources and quality", integrity: "Identification and integrity",
         benchmark: "Benchmark", audit: "Audit and governance" },
       asOf: "As of", findings: "findings", blocked: "Blocked: no rule was run", consolidated: "Consolidated in EUR",
       closing: "at the closing rate of", signedBilled: "Signed → billed (ARR)", billedCollected: "Billed → collected (due to date)",
@@ -85,6 +86,39 @@
       searchPh: "Search a finding, an account or an owner", filter: "Filter", nOfM: (n, m) => `${n} of ${m} findings`,
       selectOne: "Select a finding on the left.", nextStep: "Next step", inEur: "In EUR, at the closing rate", entityT: "Entity",
       details: "Details", runTitle: (d) => `Control as of ${d}`, keys: "Use ↑ ↓ to move through the list.",
+      navControls: "Controls",
+      expLead: "Six exposures, each totalled on its own: money owed to the company is never added to money it owes, so there is no grand total. Every amount is unverified until a person reviews it.",
+      expNoTotal: "Not additive", expOpen: "Open exposure", expMeaning: "What it means", expDefinition: "How the engine totals it",
+      expByCcy: "By currency, in the currency of each finding", expByCcyS: "Not converted, so the currencies are not added together. The consolidated figure above uses the closing rate.",
+      expByRule: "Rules behind it", expLargest: "Largest findings in this exposure", expNone: "No finding in this exposure in this run.",
+      openN: (n) => `Open the ${n} ${n === 1 ? "finding" : "findings"}`, backTo: (x) => `Back to ${x}`,
+      ctlLead: "The nine controls the engine runs, as the specification defines them, and what each one found in this run.",
+      ctlOwner: "Accountable function", ctlDefinition: "Definition", ctlTrigger: "Triggers when", ctlAmount: "Amount at risk", ctlSeverity: "Severity",
+      ctlThresholds: "Thresholds applied in this run", ctlNoThreshold: "This control uses no configurable threshold.",
+      ctlExposures: "Exposures it can produce", ctlResult: "Result in this run", ctlSpec: "Source: contracts/README.md, section Rules. Thresholds are read from the report; they are changed in revops_policy.csv, not here.",
+      ctlFired: "Findings", ctlClear: "No finding", ctlNotRun: "Not run", ctlNotRunS: "The data checks blocked this run, so no control was run.",
+      ctlClearS: "This control found nothing in this run. That covers only what the rule checks (see its definition and the known limits).",
+      ctlFiles: "Input files cited as evidence", sevSplit: "By severity",
+      dataLead: "The files this run read, whether each one matched its contract, and the rows the point-in-time cut left out. A run with any anomaly is blocked: no control runs on it.",
+      dataSources: "Source files", dataSourcesS: "Each file is checked against its contract in contracts/ before any rule runs.",
+      rows: "Rows", contract: "Contract", status: "Status", fingerprint: "SHA-256",
+      dataPassed: "Matches its contract", dataFailed: (n) => `${n} ${n === 1 ? "anomaly" : "anomalies"}`,
+      dataErrors: "Validation errors", dataErrorsS: "Every row and column that did not match its contract, as the engine reported it.",
+      dataNoErrors: "No validation error: every file matched its contract.", pitTitle: "Left out by the point-in-time cut", allFiles: "All files",
+      dataBlocked: (n) => `Blocked: ${n} validation ${n === 1 ? "error" : "errors"}. Correct the source files and run the engine again; nothing below the data checks was computed.`,
+      intLead: "Check that the report on screen is the one the engine wrote. The fingerprints are computed in this browser from the bytes it read.",
+      intFile: "File fingerprint", intFileS: "SHA-256 of the exact bytes loaded. The engine writes the same digest to run.json.sha256 next to the report.",
+      intBody: "Report seal", intBodyS: "The engine seals the report body: SHA-256 of the document with report_body_sha256 left empty. Recomputed here from the parsed report.",
+      intPublished: "Published fingerprint", intSidecar: "Compare with a run.json.sha256 file", intSidecarBtn: "Load run.json.sha256",
+      intComputed: "Computed here", intExpected: "Expected", intMatch: "Matches", intMismatch: "Does not match", intNotComputed: "Not computed",
+      intNoCrypto: "This browser did not compute the fingerprint: it needs a secure page (HTTPS or localhost).",
+      intBadSidecar: "This file is not a sha256 checksum: expected 64 hexadecimal characters.",
+      intMismatchBody: "The seal recomputed here differs from the one in the report: the body was changed after the engine sealed it, or it was written by another serializer. Check it with the engine before relying on it.",
+      intScope: "A matching fingerprint shows that the report was not altered after it was written. It does not show where the source data came from or that it is complete.",
+      intInputs: "Input and contract fingerprints, as recorded by the engine",
+      intIdentT: "Identification", intIdent: "Identified as", intVersion: "Report format and engine", intAuth: "Independent verification",
+      intAuthDemo: "Not applicable: synthetic data published with this viewer", intAuthLocal: "Not performed: the viewer cannot establish where a local report came from",
+      intSig: "Source signature", intSigNone: "Not available: the engine does not sign its reports", intAuthTag: "Source authenticity not verified",
       situations: { no_cash: "No cash received", partial: "Partial payment", pending_only: "Covered by pending cash",
         overpaid: "Overpaid", paid_in_other_currency: "Paid in another currency" },
     },
@@ -92,7 +126,8 @@
       subtitle: "Contrôles contrat, facture et encaissement",
       demo: "Démo · Données fictives", local: "Fichier local · en mémoire uniquement",
       load: "Charger run.json", openDemo: "Ouvrir la démo", purge: "Effacer la session",
-      views: { overview: "Vue d'ensemble", exceptions: "Registre des exceptions", queue: "File support facturation",
+      views: { overview: "Vue d'ensemble", exposure: "Exposition", exceptions: "Registre des exceptions", queue: "File support facturation",
+        controls: "Bibliothèque de contrôles", data: "Sources et qualité des données", integrity: "Identification et intégrité",
         benchmark: "Benchmark", audit: "Audit et gouvernance" },
       asOf: "Au", findings: "constats", blocked: "Bloqué : aucune règle exécutée", consolidated: "Consolidé en EUR",
       closing: "au taux de clôture du", signedBilled: "Signé → facturé (ARR)", billedCollected: "Facturé → encaissé (échu à date)",
@@ -156,6 +191,39 @@
       searchPh: "Chercher un constat, un compte ou un responsable", filter: "Filtrer", nOfM: (n, m) => `${n} constats sur ${m}`,
       selectOne: "Choisissez un constat à gauche.", nextStep: "Prochaine étape", inEur: "En EUR, au taux de clôture", entityT: "Entité",
       details: "Détails", runTitle: (d) => `Contrôle au ${d}`, keys: "Utilisez ↑ ↓ pour parcourir la liste.",
+      navControls: "Contrôles",
+      expLead: "Six expositions, chacune totalisée à part : l'argent dû à l'entreprise n'est jamais additionné à celui qu'elle doit, il n'y a donc pas de total général. Chaque montant reste non vérifié tant qu'une personne ne l'a pas revu.",
+      expNoTotal: "Non additionnables", expOpen: "Ouvrir l'exposition", expMeaning: "Ce que cela signifie", expDefinition: "Comment le moteur la totalise",
+      expByCcy: "Par devise, dans la devise de chaque constat", expByCcyS: "Non converti : les devises ne sont pas additionnées entre elles. Le chiffre consolidé ci-dessus utilise le taux de clôture.",
+      expByRule: "Règles à l'origine", expLargest: "Plus gros constats de cette exposition", expNone: "Aucun constat dans cette exposition pour ce contrôle.",
+      openN: (n) => `Ouvrir ${n === 1 ? "le constat" : `les ${n} constats`}`, backTo: (x) => `Retour à ${x}`,
+      ctlLead: "Les neuf contrôles exécutés par le moteur, tels que la spécification les définit, et ce que chacun a trouvé dans ce contrôle.",
+      ctlOwner: "Fonction responsable", ctlDefinition: "Définition", ctlTrigger: "Se déclenche quand", ctlAmount: "Montant à risque", ctlSeverity: "Sévérité",
+      ctlThresholds: "Seuils appliqués dans ce contrôle", ctlNoThreshold: "Ce contrôle n'utilise aucun seuil paramétrable.",
+      ctlExposures: "Expositions qu'il peut produire", ctlResult: "Résultat de ce contrôle", ctlSpec: "Source : contracts/README.md, section Rules. Les seuils sont lus dans le rapport ; ils se modifient dans revops_policy.csv, pas ici.",
+      ctlFired: "Constats", ctlClear: "Aucun constat", ctlNotRun: "Non exécuté", ctlNotRunS: "Les contrôles des données ont bloqué ce rapport : aucun contrôle n'a été exécuté.",
+      ctlClearS: "Ce contrôle n'a rien trouvé ici. Cela ne couvre que ce que la règle vérifie (voir sa définition et les limites connues).",
+      ctlFiles: "Fichiers d'entrée cités en preuve", sevSplit: "Par sévérité",
+      dataLead: "Les fichiers lus par ce contrôle, la conformité de chacun à son contrat, et les lignes écartées par la coupure à date. Un rapport avec la moindre anomalie est bloqué : aucun contrôle ne s'exécute.",
+      dataSources: "Fichiers sources", dataSourcesS: "Chaque fichier est vérifié contre son contrat dans contracts/ avant toute règle.",
+      rows: "Lignes", contract: "Contrat", status: "Statut", fingerprint: "SHA-256",
+      dataPassed: "Conforme à son contrat", dataFailed: (n) => `${n} anomalie${n > 1 ? "s" : ""}`,
+      dataErrors: "Erreurs de validation", dataErrorsS: "Chaque ligne et colonne non conforme à son contrat, telle que le moteur l'a signalée.",
+      dataNoErrors: "Aucune erreur de validation : chaque fichier est conforme à son contrat.", pitTitle: "Écarté par la coupure à date", allFiles: "Tous les fichiers",
+      dataBlocked: (n) => `Bloqué : ${n} erreur${n > 1 ? "s" : ""} de validation. Corrigez les fichiers sources et relancez le moteur ; rien au-delà des contrôles des données n'a été calculé.`,
+      intLead: "Vérifier que le rapport affiché est celui que le moteur a écrit. Les empreintes sont calculées dans ce navigateur à partir des octets lus.",
+      intFile: "Empreinte du fichier", intFileS: "SHA-256 des octets exacts chargés. Le moteur écrit la même empreinte dans run.json.sha256, à côté du rapport.",
+      intBody: "Sceau du rapport", intBodyS: "Le moteur scelle le corps du rapport : SHA-256 du document avec report_body_sha256 laissé vide. Recalculé ici à partir du rapport lu.",
+      intPublished: "Empreinte publiée", intSidecar: "Comparer avec un fichier run.json.sha256", intSidecarBtn: "Charger run.json.sha256",
+      intComputed: "Calculée ici", intExpected: "Attendue", intMatch: "Concorde", intMismatch: "Ne concorde pas", intNotComputed: "Non calculée",
+      intNoCrypto: "Ce navigateur n'a pas calculé l'empreinte : il faut une page sécurisée (HTTPS ou localhost).",
+      intBadSidecar: "Ce fichier n'est pas une somme sha256 : 64 caractères hexadécimaux attendus.",
+      intMismatchBody: "Le sceau recalculé ici diffère de celui du rapport : le corps a été modifié après le scellement, ou il a été écrit par un autre sérialiseur. Vérifiez-le avec le moteur avant de vous y fier.",
+      intScope: "Une empreinte concordante montre que le rapport n'a pas été modifié après son écriture. Elle ne dit ni d'où viennent les données sources, ni qu'elles sont complètes.",
+      intInputs: "Empreintes des entrées et des contrats, telles qu'enregistrées par le moteur",
+      intIdentT: "Identification", intIdent: "Identifié comme", intVersion: "Format du rapport et moteur", intAuth: "Vérification indépendante",
+      intAuthDemo: "Sans objet : données fictives publiées avec ce viewer", intAuthLocal: "Non effectuée : le viewer ne peut pas établir l'origine d'un rapport local",
+      intSig: "Signature de source", intSigNone: "Non disponible : le moteur ne signe pas ses rapports", intAuthTag: "Authenticité de la source non vérifiée",
       situations: { no_cash: "Aucun encaissement", partial: "Paiement partiel", pending_only: "Couvert par un encaissement en attente",
         overpaid: "Trop-perçu", paid_in_other_currency: "Payé dans une autre devise" },
       limitText: { fx_closing_rate: "La consolidation en EUR utilise le seul taux de clôture de la date de référence, pas les taux des dates de transaction.",
@@ -245,8 +313,64 @@
     ["duplicate_billing", "billing_integrity_at_risk"], ["customer_liability", "customer_liability_at_risk"]];
   const SOURCE_KIND = { "crm_deals.csv": "crm", "billing_invoices.csv": "billing", "bank_settlements.csv": "bank", "fx_rates.csv": "fx" };
 
+  // The nine controls as contracts/README.md (section Rules, Exposure and Thresholds) defines them. The viewer shows
+  // this text; it never applies it. tests/test_ui.py keeps owners, exposures and thresholds equal to the engine's.
+  const BANDS = { en: "By EUR amount: High ≥ 1,000; Medium ≥ 100; Low otherwise.", fr: "Selon le montant en EUR : élevée ≥ 1 000 ; moyenne ≥ 100 ; faible sinon." };
+  const RULE_SPEC = {
+    R1_UNBILLED_WON: { owner: "Billing Lead", exposures: ["revenue_leakage"], thresholds: ["max_days_close_to_invoice"],
+      en: ["Won deal with no non-void invoice at all, and at least one due period.", "Due periods × expected amount.", "High."],
+      fr: ["Deal gagné sans aucune facture non annulée, avec au moins une période échue.", "Périodes échues × montant attendu.", "Élevée."] },
+    R2_CONTRACT_INVOICE_MISMATCH: { owner: "Billing Lead", exposures: ["revenue_leakage", "customer_liability", "to_verify"], thresholds: ["amount_tolerance"],
+      en: ["Non-void invoice that is not an R8 copy, and either (a) its deal is not won, (b) its currency differs from the deal, or (c) its billed amount differs from the expected amount by more than the tolerance.",
+        "(a) Billed + tax, in the invoice currency; (b) the full expected amount; (c) |billed − expected|.",
+        "(a) By EUR amount (High ≥ 1,000; Medium ≥ 100; Low otherwise); (b) High; (c) High if ≥ 1,000, Medium if ≥ 100, Low otherwise, in the contract currency."],
+      fr: ["Facture non annulée qui n'est pas une copie R8, et (a) dont le deal n'est pas gagné, ou (b) dont la devise diffère de celle du deal, ou (c) dont le montant facturé s'écarte du montant attendu de plus que la tolérance.",
+        "(a) Facturé + taxes, dans la devise de la facture ; (b) le montant attendu complet ; (c) |facturé − attendu|.",
+        "(a) Selon le montant en EUR (élevée ≥ 1 000 ; moyenne ≥ 100 ; faible sinon) ; (b) élevée ; (c) élevée si ≥ 1 000, moyenne si ≥ 100, faible sinon, dans la devise du contrat."] },
+    R3_UNAUTHORIZED_DISCOUNT: { owner: "VP Sales", exposures: ["revenue_leakage"], thresholds: ["max_discount_pct_without_approval"],
+      en: ["Won deal whose discount is above max_discount_pct_without_approval, and whose approval status is not approved.", "12 × list MRR × (discount − cap) / 100.", "High if the discount was rejected; Medium otherwise."],
+      fr: ["Deal gagné dont la remise dépasse max_discount_pct_without_approval, sans statut d'approbation approuvé.", "12 × MRR catalogue × (remise − plafond) / 100.", "Élevée si la remise a été refusée ; moyenne sinon."] },
+    R4_FAILED_PAYMENT_DUNNING: { owner: "Billing Support", exposures: ["collections"], thresholds: ["dunning_critical_attempts", "dunning_critical_days_past_due"],
+      en: ["Invoice of a won deal, not an R8 copy, with an outstanding amount above the tolerance, and either failed or past due, or open after its due date.", "The outstanding amount.",
+        "High if attempts ≥ dunning_critical_attempts or days past due ≥ dunning_critical_days_past_due; Medium otherwise."],
+      fr: ["Facture d'un deal gagné, hors copie R8, avec un reste dû au-dessus de la tolérance, en échec ou en retard, ou ouverte après son échéance.", "Le montant restant dû.",
+        "Élevée si tentatives ≥ dunning_critical_attempts ou jours de retard ≥ dunning_critical_days_past_due ; moyenne sinon."] },
+    R5_INVOICE_CASH_GAP: { owner: "AR / Billing Ops", exposures: ["revenue_leakage", "customer_liability", "to_verify"], thresholds: ["amount_tolerance"],
+      en: ["Paid invoice of a won deal, not an R8 copy, whose cash received differs from billed + tax by more than the tolerance.",
+        "Depends on the situation: no cash, partial payment, pending cash only, overpaid, or paid in another currency (contracts/README.md, R5 in detail).",
+        "High for no cash; Medium for a partial payment or an overpayment; Low for pending cash only or payment in another currency."],
+      fr: ["Facture payée d'un deal gagné, hors copie R8, dont le cash reçu s'écarte du facturé + taxes de plus que la tolérance.",
+        "Selon la situation : aucun encaissement, paiement partiel, encaissement en attente seulement, trop-perçu, ou paiement dans une autre devise (contracts/README.md, R5 in detail).",
+        "Élevée sans encaissement ; moyenne pour un paiement partiel ou un trop-perçu ; faible pour un encaissement en attente ou un paiement dans une autre devise."] },
+    R6_FX_RATE_DISCREPANCY: { owner: "Treasury", exposures: ["revenue_leakage", "customer_liability"], thresholds: ["fx_tolerance_pct"],
+      en: ["Settled movement paid in another currency than instructed, whose implicit rate deviates from the reference cross rate on the settlement date by more than fx_tolerance_pct, in either direction.",
+        "|instructed amount − settled amount / reference rate|, in the instructed currency.", BANDS.en],
+      fr: ["Mouvement encaissé dans une autre devise que celle demandée, dont le taux implicite s'écarte du taux croisé de référence à la date d'encaissement de plus que fx_tolerance_pct, dans un sens ou dans l'autre.",
+        "|montant demandé − montant encaissé / taux de référence|, dans la devise demandée.", BANDS.fr] },
+    R7_UNAPPLIED_CASH: { owner: "AR / Billing Ops", exposures: ["unapplied_cash"], thresholds: [],
+      en: ["Settled movement with no invoice, tied to a void invoice, or tied to an invoice not yet issued on the as-of date.", "The settled amount.", BANDS.en],
+      fr: ["Mouvement encaissé sans facture, rattaché à une facture annulée, ou à une facture pas encore émise à la date de référence.", "Le montant encaissé.", BANDS.fr] },
+    R8_DUPLICATE_INVOICE: { owner: "Billing Lead", exposures: ["duplicate_billing"], thresholds: [],
+      en: ["Another non-void invoice exists with the same deal, billing period start and billed amount; every copy after the first issued is flagged.", "Total including tax of the copy.", BANDS.en],
+      fr: ["Une autre facture non annulée existe avec le même deal, le même début de période et le même montant ; chaque copie après la première émise est signalée.", "Total TTC de la copie.", BANDS.fr] },
+    R9_BILLING_GAP: { owner: "Billing Lead", exposures: ["revenue_leakage"], thresholds: ["max_days_close_to_invoice"],
+      en: ["Won deal with at least one non-void invoice, and at least one due period that is not billed.", "Unbilled due periods × expected amount.", "High."],
+      fr: ["Deal gagné avec au moins une facture non annulée, et au moins une période échue non facturée.", "Périodes échues non facturées × montant attendu.", "Élevée."] },
+  };
+  const EXPOSURE_MEANING = {
+    en: { revenue_leakage: "Money the company should have billed or collected and has not.",
+      customer_liability: "Money the company may owe back: billed too much, received too much, or received without an obligation.",
+      to_verify: "A reconciliation is incomplete, but its direction is not known yet.", collections: "Billed, due and not paid.",
+      unapplied_cash: "Cash received that is not applied to a valid invoice.", duplicate_billing: "The same period billed twice." },
+    fr: { revenue_leakage: "Ce que l'entreprise aurait dû facturer ou encaisser et ne l'a pas fait.",
+      customer_liability: "Ce que l'entreprise doit peut-être rendre : trop facturé, trop reçu, ou reçu sans obligation.",
+      to_verify: "Un rapprochement est incomplet, mais son sens n'est pas encore connu.", collections: "Facturé, échu et non payé.",
+      unapplied_cash: "Cash reçu non affecté à une facture valide.", duplicate_billing: "La même période facturée deux fois." },
+  };
+
   const state = { arrival: "first", q: "", sel: null, showFilters: false, lang: "en", view: "overview", run: null, source: null, benchmarks: null,
-    filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" }, demoError: null, fileError: null };
+    filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" }, demoError: null, fileError: null,
+    detail: "", from: "", dataFile: "", proof: null };
 
   // ------------------------------------------------------------------ safe DOM helpers
   function el(tag, opts, ...children) {
@@ -469,25 +593,51 @@
     Object.assign(state, { fileError: message, arrival: null });
     render();
   }
-  async function getJSON(path) {
+  async function getBytes(path) {
     const res = await fetch(path, { credentials: "omit", cache: "no-store" });
     if (!res.ok) throw new Error(String(res.status));
-    return res.json();
+    return res.arrayBuffer();
   }
+  const getJSON = async (path) => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await getBytes(path)));
+  // SHA-256 as lowercase hex, or null where the browser offers no Web Crypto (an insecure page).
+  async function sha256(bytes) {
+    if (!(window.crypto && window.crypto.subtle)) return null;
+    const d = new Uint8Array(await window.crypto.subtle.digest("SHA-256", bytes));
+    return Array.from(d, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  // The fingerprints of a candidate (UI-31): the file as read, and the body seal recomputed the way engine/audit.py
+  // writes it (json.dumps indent 2, ensure_ascii False, plus a final newline, with report_body_sha256 empty).
+  async function fingerprints(bytes, doc) {
+    const body = JSON.parse(JSON.stringify(doc));
+    let bodySha = null;
+    if (isObj(body.audit_trail) && typeof body.audit_trail.report_body_sha256 === "string") {
+      body.audit_trail.report_body_sha256 = "";
+      bodySha = await sha256(new TextEncoder().encode(JSON.stringify(body, null, 2) + "\n"));
+    }
+    return { file: await sha256(bytes), body: bodySha, sealed: (doc.audit_trail || {}).report_body_sha256 || null, published: null, sidecar: null };
+  }
+  const HEX64 = /^([0-9a-f]{64})(?:[ \t]+\*?\S.*)?\s*$/i;
   async function openDemo() {
     const mine = newIntent();
-    let run, blind, sample;
+    let run, blind, sample, proof;
     try {
-      [run, blind, sample] = await Promise.all([getJSON("sample_run.json"), getJSON("benchmark_blind.json"), getJSON("benchmark_sample.json")]);
+      const bytes = await getBytes("sample_run.json");
+      run = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+      [blind, sample] = await Promise.all([getJSON("benchmark_blind.json"), getJSON("benchmark_sample.json")]);
       validateRun(run); validateBenchmark(blind); validateBenchmark(sample);
+      proof = await fingerprints(bytes, run);
+      try {
+        const m = HEX64.exec(new TextDecoder().decode(await getBytes("sample_run.json.sha256")));
+        proof.published = m ? m[1].toLowerCase() : null;
+      } catch (e) { proof.published = null; /* the sidecar is optional: the check then says it is not available */ }
     } catch (e) {
       if (mine !== intent) return;
       if (state.run) refuse(t().badFile + t().fetchFail); else commit({ demoError: t().fetchFail });
       return;
     }
     if (mine !== intent) return;
-    commit({ run, source: "demo", benchmarks: { blind, sample }, demoError: null, fileError: null, arrival: "first", sel: null, q: "",
-      filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" } });
+    commit({ run, source: "demo", benchmarks: { blind, sample }, demoError: null, fileError: null, arrival: "first", sel: null, q: "", proof,
+      filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" }, ...routeFromHash() });
   }
   function loadFile(file) {
     if (!file) return; // the picker was closed without a file: not an intent
@@ -496,20 +646,35 @@
     const r = new FileReader();
     reader = r;
     r.onerror = () => { if (mine === intent) { reader = null; refuse(t().badFile + `${t().kind.read}${t().colon}the file could not be read`); } };
-    r.onload = () => {
+    r.onload = async () => {
       if (mine !== intent) return;
       reader = null;
-      let doc;
-      try { doc = JSON.parse(String(r.result)); } catch (e) { refuse(t().badFile + `${t().kind.read}${t().colon}invalid JSON`); return; }
+      const bytes = r.result;
+      let doc, text;
+      try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch (e) { refuse(t().badFile + `${t().kind.read}${t().colon}not UTF-8 text`); return; }
+      try { doc = JSON.parse(text); } catch (e) { refuse(t().badFile + `${t().kind.read}${t().colon}invalid JSON`); return; }
       try { validateRun(doc); } catch (e) { refuse(t().badFile + reason(e)); return; }
-      commit({ run: doc, source: "local", benchmarks: null, fileError: null, demoError: null, arrival: "first", sel: null, q: "",
+      const proof = await fingerprints(bytes, doc);
+      if (mine !== intent) return; // a newer intent arrived while the fingerprints were computed
+      commit({ run: doc, source: "local", benchmarks: null, fileError: null, demoError: null, arrival: "first", sel: null, q: "", proof,
         filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" } });
     };
-    r.readAsText(file);
+    r.readAsArrayBuffer(file);
+  }
+  // A run.json.sha256 the reader supplies to compare with the loaded report (UI-31). It never changes the report.
+  function loadSidecar(file) {
+    if (!file || !state.proof) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const m = HEX64.exec(typeof r.result === "string" && r.result.length <= 4096 ? r.result.split(/\r?\n/)[0] : "");
+      state.proof.sidecar = m ? { expected: m[1].toLowerCase(), error: null } : { expected: null, error: t().intBadSidecar };
+      render();
+    };
+    r.readAsText(file.size > 4096 ? file.slice(0, 4096) : file);
   }
   function purge() {
     newIntent();
-    Object.assign(state, { run: null, source: null, benchmarks: null, demoError: null, fileError: null,
+    Object.assign(state, { run: null, source: null, benchmarks: null, demoError: null, fileError: null, proof: null,
       filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" } });
     document.getElementById("file-input").value = "";
     state.sel = null; state.q = "";
@@ -517,7 +682,7 @@
   }
 
   // ------------------------------------------------------------------ chrome
-  const VIEW_ORDER = ["overview", "exceptions", "queue", "benchmark", "audit"];
+  const VIEW_ORDER = ["overview", "exposure", "exceptions", "queue", "controls", "data", "integrity", "audit", "benchmark"];
   // Largest first, compared as exact cents (validated at load), never as binary floats.
   const byEur = (a, b) => { const x = cents(a.amount_at_risk_reporting_eur), y = cents(b.amount_at_risk_reporting_eur); return x === y ? 0 : x > y ? -1 : 1; };
   function renderChrome() {
@@ -534,6 +699,7 @@
     }
     document.getElementById("nav-monitor").textContent = t().navMonitor;
     document.getElementById("nav-proof").textContent = t().navProof;
+    document.getElementById("nav-controls").textContent = t().navControls;
     document.getElementById("load-label").textContent = t().load;
     document.getElementById("demo-btn").textContent = t().openDemo;
     document.getElementById("purge-btn").textContent = t().purge;
@@ -551,8 +717,13 @@
       if (b.dataset.view === "exceptions" && run) b.append(el("span", { class: "count" }, run.findings.length));
       if (b.dataset.view === state.view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     }
-    const group = ["benchmark", "audit"].includes(state.view) ? t().navProof : t().navMonitor;
-    document.getElementById("crumbs").replaceChildren(group, el("span", { "aria-hidden": "true" }, "/"), el("b", null, t().views[state.view]));
+    const crumbs = [t()[GROUP[state.view]], el("span", { "aria-hidden": "true" }, "/")];
+    const sub = run && state.view === "controls" && RULES.includes(state.detail) ? `${ruleCode(state.detail)} · ${ruleName(state.detail)}`
+      : run && state.view === "exposure" && EXPOSURE_KEYS.includes(state.detail) ? exposureName(state.detail) : "";
+    if (sub) crumbs.push(el("button", { type: "button", class: "crumb", on: { click: () => setView(state.view, { detail: "" }) } }, t().views[state.view]),
+      el("span", { "aria-hidden": "true" }, "/"), el("b", null, sub));
+    else crumbs.push(el("b", null, t().views[state.view]));
+    document.getElementById("crumbs").replaceChildren(...crumbs);
   }
 
   // The stable key of the focused control (data-fk), so a redraw can give focus back (G-07).
@@ -569,8 +740,8 @@
     const page = el("div", { class: "page" });
     if (!state.run) page.append(emptyState());
     else {
-      const views = { overview: viewOverview, exceptions: viewExceptions, queue: viewQueue, benchmark: viewBenchmark, audit: viewAudit };
-      page.append(...[].concat(views[state.view]()).filter((n) => n !== null && n !== undefined));
+      page.append(...[].concat(VIEWS[state.view]()).filter((n) => n !== null && n !== undefined));
+      syncHash(false);
     }
     main.replaceChildren(page);
     hideTip();
@@ -629,7 +800,7 @@
     state.sel = f ? f.id || f.entity_id + f.rule_id : null;
     state.q = "";
     state.filters = { severity: "", rule: "", currency: "", owner: "", exposure: "" };
-    setView("exceptions");
+    setView("exceptions", { from: "" });
   }
   const fid = (f) => f.id || f.entity_id + f.rule_id;
 
@@ -678,7 +849,8 @@
         el("td", { class: "num" }, amount(v, "EUR"))));
     }
     return el("section", { class: "card c-7 rv" },
-      el("div", { class: "card-h" }, el("div", null, el("div", { class: "card-t" }, t().exposureT), el("div", { class: "card-s" }, t().exposureS))),
+      el("div", { class: "card-h" }, el("div", null, el("div", { class: "card-t" }, t().exposureT), el("div", { class: "card-s" }, t().exposureS)),
+        button(t().viewAll, "sm light", () => setView("exposure", { detail: "" }))),
       table(el("thead", null, el("tr", null, el("th", null, t().exposure), el("th", { class: "num", colspan: "2" }, t().shareFindings), el("th", { class: "num" }, t().atRiskEur))), tb));
   }
   function stage(title, base, fromLabel, from, toLabel, to, gapLabel, gap) {
@@ -768,8 +940,11 @@
   }
   function viewExceptions() {
     const run = state.run;
-    const out = head(t().views.exceptions, `${t().exLead} ${t().keys}`, button(t().views.queue, "", () => setView("queue")), button(t().views.audit, "", () => setView("audit")));
+    const out = head(t().views.exceptions, `${t().exLead} ${t().keys}`, backFrom(), button(t().views.queue, "", () => setView("queue")), button(t().views.audit, "", () => setView("audit")));
     if (run.status !== "ok") return out;
+    // A filter that came from an address is kept only if it names something this report can hold.
+    const allowed = { severity: SEVERITIES, rule: RULES, currency: CURRENCIES, exposure: EXPOSURE_KEYS, owner: run.findings.map((x) => x.owner) };
+    for (const [k, v] of Object.entries(state.filters)) if (v && !allowed[k].includes(v)) state.filters[k] = "";
     const rows = visible(run);
     if (!rows.some((x) => fid(x) === state.sel)) state.sel = rows.length ? fid(rows[0]) : null;
     const owners = [...new Set(run.findings.map((x) => x.owner))].sort();
@@ -836,7 +1011,10 @@
         el("div", { class: "tile" }, el("p", { class: "l" }, t().amount), el("p", { class: "v crit" }, money(x.amount_at_risk, x.currency))),
         el("div", { class: "tile" }, el("p", { class: "l" }, t().inEur), el("p", { class: "v" }, money(x.amount_at_risk_reporting_eur, "EUR"))),
         el("div", { class: "tile" }, el("p", { class: "l" }, t().entityT), el("p", { class: "v" }, x.entity_id), el("p", { class: "x" }, x.deal_id || ""))),
-      el("div", { class: "sec" }, el("h4", null, t().nextStep), el("p", { class: "action" }, action(x.recommended_action))),
+      el("div", { class: "sec" }, el("h4", null, t().nextStep), el("p", { class: "action" }, action(x.recommended_action)),
+        el("div", { class: "pills" }, button(`${ruleCode(x.rule_id)} · ${t().views.controls}`, "sm", () => setView("controls", { detail: x.rule_id })),
+          button(`${exposureName(x.exposure)} · ${t().views.exposure}`, "sm", () => setView("exposure", { detail: x.exposure })),
+          button(t().views.integrity, "sm", () => setView("integrity")))),
       el("div", { class: "sec" }, el("h4", null, t().chain), sourceRows),
       el("div", { class: "sec" }, el("h4", null, t().evidence), cmp, el("p", { class: "note" }, (state.run.disclaimer || {})[state.lang] || "")),
     ];
@@ -931,18 +1109,258 @@
     return out;
   }
 
+  // ------------------------------------------------------------------ shared pieces of the new screens
+  const card = (title, sub, body, cls, ...actions) => el("section", { class: "card " + (cls || "c-12") + " rv" },
+    el("div", { class: "card-h" }, el("div", null, el("div", { class: "card-t" }, title), sub ? el("div", { class: "card-s" }, sub) : null),
+      actions.length ? el("div", { class: "head-a" }, ...actions) : null), body);
+  // Rows follow F3 (G-10): the first cell's content moves into a real button; its click bubbles to the row.
+  const goRow = (fn, first, ...cells) => { first.replaceChildren(rowButton([...first.childNodes])); return el("tr", { class: "go", on: { click: fn } }, first, ...cells); };
+  const countsBy = (list, key) => list.reduce((m, f) => { m[f[key]] = (m[f[key]] || 0) + 1; return m; }, {});
+  const blank = () => ({ severity: "", rule: "", currency: "", owner: "", exposure: "" });
+  // The population behind a headline, in the register, remembering where it was opened from (USER_JOURNEY.md §6).
+  function openPopulation(filters, from) {
+    setView("exceptions", { filters: Object.assign(blank(), filters), sel: null, q: "", from: from || "" });
+  }
+  function openFindingFrom(f, from) {
+    setView("exceptions", { filters: blank(), sel: fid(f), q: "", from: from || "" });
+  }
+  const fromLabel = (from) => {
+    const [v, d] = String(from || "").split("/");
+    if (v === "controls" && RULES.includes(d)) return `${ruleCode(d)} · ${ruleName(d)}`;
+    if (v === "exposure" && EXPOSURE_KEYS.includes(d)) return exposureName(d);
+    return t().views[v] || "";
+  };
+  function backFrom() {
+    const [v, d] = String(state.from || "").split("/");
+    return VIEWS[v] ? button(t().backTo(fromLabel(state.from)), "ghost", () => setView(v, { detail: d || "", from: "" })) : null;
+  }
+  const notRun = () => el("p", { class: "alert", role: "status" }, t().ctlNotRunS);
+  const sevSplit = (list) => { const n = countsBy(list, "severity"); return el("span", { class: "tags" }, ...SEVERITIES.filter((s0) => n[s0]).map((s0) => el("span", { class: "tag fill " + ({ High: "crit", Medium: "warn", Low: "" }[s0]) }, `${sevLabel(s0)} ${n[s0]}`))); };
+  function findingsTable(list, from) {
+    const tb = el("tbody");
+    for (const f of [...list].sort(byEur).slice(0, 8)) tb.append(goRow(() => openFindingFrom(f, from),
+      el("td", null, el("span", { class: "t" }, f.account_name || f.entity_id), el("span", { class: "cat" }, `${f.entity_id} · ${ruleCode(f.rule_id)}`)),
+      el("td", null, ownerLabel(f.owner)), el("td", null, sevTag(f.severity)), el("td", { class: "num" }, amount(f.amount_at_risk_reporting_eur, "EUR"))));
+    return table(el("thead", null, el("tr", null, el("th", null, t().account), el("th", null, t().owner), el("th", null, t().severity), el("th", { class: "num" }, t().atRiskEur))), tb);
+  }
+
+  // ------------------------------------------------------------------ UI-22 exposure overview, UI-23 exposure breakdown
+  function viewExposure() {
+    const run = state.run, e = EXPOSURE_KEYS.includes(state.detail) ? state.detail : "";
+    if (!e) {
+      const out = head(t().views.exposure, t().expLead);
+      if (run.status !== "ok") return out.concat(notRun());
+      const tb = el("tbody");
+      for (const [x] of EXPOSURES) {
+        const list = run.findings.filter((f) => f.exposure === x);
+        tb.append(goRow(() => setView("exposure", { detail: x }),
+          el("td", null, el("span", { class: "t" }, exposureName(x)), el("span", { class: "sm" }, EXPOSURE_MEANING[state.lang][x])),
+          el("td", null, list.length ? sevSplit(list) : el("span", { class: "sm" }, t().ctlClear)),
+          el("td", { class: "num" }, String(list.length)),
+          el("td", { class: "num" }, amount(aggregateText(run.summary.at_risk_eur_by_exposure[x]), "EUR"))));
+      }
+      out.push(card(t().exposureT, null,
+        table(el("thead", null, el("tr", null, el("th", null, t().exposure), el("th", null, t().sevSplit), el("th", { class: "num" }, t().count), el("th", { class: "num" }, t().atRiskEur))), tb),
+        null, el("span", { class: "tag warn" }, t().expNoTotal)));
+      out.push(el("p", { class: "note" }, (run.disclaimer || {})[state.lang] || ""));
+      return out;
+    }
+    const list = run.status === "ok" ? run.findings.filter((f) => f.exposure === e) : [];
+    const kpi = EXPOSURES.find(([x]) => x === e)[1];
+    const from = `exposure/${e}`;
+    const out = head(exposureName(e), EXPOSURE_MEANING[state.lang][e],
+      button(t().views.exposure, "ghost", () => setView("exposure", { detail: "" })),
+      list.length ? button(t().openN(list.length), "primary", () => openPopulation({ exposure: e }, from)) : null);
+    if (run.status !== "ok") return out.concat(notRun());
+    const ccy = el("tbody");
+    for (const c of CURRENCIES) ccy.append(el("tr", null, el("td", null, c), el("td", { class: "num" }, String(list.filter((f) => f.currency === c).length)),
+      el("td", { class: "num" }, amount(run.kpis.by_currency[c][kpi], c))));
+    const rules = el("tbody"), n = countsBy(list, "rule_id");
+    for (const r of RULES.filter((x) => n[x])) rules.append(goRow(() => openPopulation({ exposure: e, rule: r }, from),
+      el("td", null, ...ruleLabel(r)), el("td", null, ownerLabel(RULE_SPEC[r].owner)), el("td", { class: "num" }, String(n[r]))));
+    out.push(el("div", { class: "tiles wide rv" },
+      el("div", { class: "tile" }, el("p", { class: "l" }, t().inEur), el("p", { class: "v" + (list.length ? " crit" : "") }, money(aggregateText(run.summary.at_risk_eur_by_exposure[e]), "EUR"))),
+      el("div", { class: "tile" }, el("p", { class: "l" }, t().statFindings), el("p", { class: "v" }, String(list.length)), el("div", { class: "x" }, sevSplit(list))),
+      el("div", { class: "tile" }, el("p", { class: "l" }, t().expDefinition), el("p", { class: "x" }, state.lang === "fr" ? KPI_DEFS_FR[kpi] : ((run.kpi_definitions || {})[kpi] || "")))));
+    out.push(el("div", { class: "grid" },
+      card(t().expByCcy, t().expByCcyS, table(el("thead", null, el("tr", null, el("th", null, t().currency), el("th", { class: "num" }, t().count), el("th", { class: "num" }, t().amount))), ccy), "c-6"),
+      card(t().expByRule, null, list.length ? table(el("thead", null, el("tr", null, el("th", null, t().rule), el("th", null, t().ctlOwner), el("th", { class: "num" }, t().count))), rules)
+        : el("p", { class: "card-b note" }, t().expNone), "c-6"),
+      list.length ? card(t().expLargest, null, findingsTable(list, from), "c-12") : null));
+    return out;
+  }
+
+  // ------------------------------------------------------------------ UI-19 control library, UI-20 control detail
+  function controlStatus(run, r) {
+    if (run.status !== "ok") return el("span", { class: "tag warn" }, t().ctlNotRun);
+    const n = (run.summary.by_rule || {})[r] || 0;
+    return n ? el("span", { class: "tag fill crit" }, `${t().ctlFired} ${n}`) : el("span", { class: "tag ok" }, t().ctlClear);
+  }
+  function viewControls() {
+    const run = state.run, r = RULES.includes(state.detail) ? state.detail : "";
+    if (!r) {
+      const out = head(t().views.controls, t().ctlLead);
+      if (run.status !== "ok") out.push(notRun());
+      const tb = el("tbody");
+      for (const x of RULES) tb.append(goRow(() => setView("controls", { detail: x }),
+        el("td", null, el("span", { class: "t" }, ...ruleLabel(x)), el("span", { class: "sm" }, RULE_SPEC[x][state.lang][0])),
+        el("td", null, ownerLabel(RULE_SPEC[x].owner)),
+        el("td", null, controlStatus(run, x)),
+        el("td", { class: "num" }, run.status === "ok" ? amount(aggregateText(run.summary.at_risk_eur_by_rule[x]), "EUR") : "—")));
+      out.push(card(t().views.controls, t().ctlSpec,
+        table(el("thead", null, el("tr", null, el("th", null, t().rule), el("th", null, t().ctlOwner), el("th", null, t().ctlResult), el("th", { class: "num" }, t().atRiskEur))), tb)));
+      return out;
+    }
+    const spec = RULE_SPEC[r], [trigger, basis, sev] = spec[state.lang];
+    const list = run.status === "ok" ? run.findings.filter((f) => f.rule_id === r) : [];
+    const from = `controls/${r}`;
+    const out = head(ruleName(r), `${ruleCode(r)} · ${t().ctlOwner} ${ownerLabel(spec.owner)}`,
+      button(t().views.controls, "ghost", () => setView("controls", { detail: "" })),
+      list.length ? button(t().openN(list.length), "primary", () => openPopulation({ rule: r }, from)) : null);
+    if (run.status !== "ok") out.push(notRun());
+    const def = el("dl", { class: "spec" }, el("dt", null, t().ctlTrigger), el("dd", null, trigger), el("dt", null, t().ctlAmount), el("dd", null, basis),
+      el("dt", null, t().ctlSeverity), el("dd", null, sev));
+    const th = el("tbody");
+    for (const k of spec.thresholds) th.append(el("tr", null, el("td", { class: "mono" }, k), el("td", { class: "num" }, (run.policy || {})[k] ?? "—")));
+    const files = [...new Set(list.flatMap((f) => f.evidence.sources.map((s0) => s0.file)))].sort();
+    out.push(el("div", { class: "grid" },
+      card(t().ctlResult, run.status === "ok" && !list.length ? t().ctlClearS : null, el("div", { class: "card-b stack" },
+        controlStatus(run, r),
+        run.status === "ok" ? el("p", { class: "big" }, money(aggregateText(run.summary.at_risk_eur_by_rule[r]), "EUR")) : null,
+        list.length ? sevSplit(list) : null), "c-5"),
+      card(t().ctlDefinition, null, el("div", { class: "card-b" }, def), "c-7"),
+      card(t().ctlThresholds, null, spec.thresholds.length ? table(el("thead", null, el("tr", null, el("th", null, t().key2), el("th", { class: "num" }, t().value))), th)
+        : el("p", { class: "card-b note" }, t().ctlNoThreshold), "c-6"),
+      card(t().ctlExposures, null, el("div", { class: "card-b pills" }, ...spec.exposures.map((e) =>
+        button(`${exposureName(e)} · ${list.filter((f) => f.exposure === e).length}`, "sm", () => setView("exposure", { detail: e })))), "c-6"),
+      list.length ? card(t().toReview, null, findingsTable(list, from), "c-12") : null,
+      files.length ? card(t().ctlFiles, null, el("div", { class: "card-b pills" }, ...files.map((f) =>
+        button(f, "sm mono", () => setView("data", { dataFile: f })))), "c-12") : null));
+    out.push(el("p", { class: "note" }, t().ctlSpec));
+    return out;
+  }
+
+  // ------------------------------------------------------------------ UI-08 data sources, UI-13 data quality, UI-14 validation errors
+  function viewData() {
+    const run = state.run, d = run.data_checks, trail = run.audit_trail || {}, rc = run.row_counts || {};
+    const out = head(t().views.data, t().dataLead);
+    const perFile = countsBy(d.anomalies, "file");
+    const names = [...new Set([...Object.keys(trail.inputs || {}), ...Object.keys(rc).map((k) => `${k}.csv`), ...Object.keys(perFile)])].sort();
+    if (d.anomalies.length) out.push(el("p", { class: "alert", role: "status" }, t().dataBlocked(d.anomalies.length)));
+    const tb = el("tbody");
+    for (const name of names) {
+      const stem = name.replace(/\.csv$/, ""), bad = perFile[name] || 0, contractName = `${stem}.contract.json`;
+      const cells = [el("td", null, el("span", { class: "t mono" }, name), el("span", { class: "sm" }, (t().source[SOURCE_KIND[name]] || ""))),
+        el("td", { class: "num" }, rc[stem] ?? "—"),
+        el("td", { class: "mono" }, (trail.contracts || {})[contractName] ? contractName : "—"),
+        el("td", null, bad ? el("span", { class: "tag fill crit" }, t().dataFailed(bad)) : el("span", { class: "tag ok" }, t().dataPassed)),
+        el("td", { class: "hash", title: (trail.inputs || {})[name] || "" }, (trail.inputs || {})[name] ? trail.inputs[name].slice(0, 12) + "…" : "—")];
+      tb.append(bad ? goRow(() => setView("data", { dataFile: name }), ...cells) : el("tr", null, ...cells));
+    }
+    out.push(card(t().dataSources, t().dataSourcesS, table(el("thead", null, el("tr", null, el("th", null, t().file), el("th", { class: "num" }, t().rows),
+      el("th", null, t().contract), el("th", null, t().status), el("th", null, t().fingerprint))), tb)));
+    const pit = d.point_in_time || {}, list = el("ul", { class: "card-b plain" });
+    const li = (a, b) => list.append(el("li", null, el("span", null, a), el("span", { class: "mono" }, String(b ?? 0))));
+    li(t().pitInvoices, pit.invoices_issued_after_as_of); li(t().pitCash, pit.settlements_after_as_of); li(t().pitWins, pit.deals_won_after_as_of);
+    const file = d.anomalies.some((a) => a.file === state.dataFile) ? state.dataFile : "";
+    const shown = d.anomalies.filter((a) => !file || a.file === file);
+    const pick = el("select", { "aria-label": t().file, "data-fk": "data-file", on: { change: (e) => { state.dataFile = e.target.value; render(); } } },
+      el("option", { value: "" }, t().allFiles), ...Object.keys(perFile).sort().map((f) => { const o = el("option", { value: f }, `${f} · ${perFile[f]}`); if (f === file) o.selected = true; return o; }));
+    const errs = el("tbody");
+    for (const a of shown.slice(0, 500)) errs.append(el("tr", null, el("td", { class: "mono" }, a.file), el("td", { class: "num" }, a.row ?? "—"),
+      el("td", { class: "mono" }, a.column ?? "—"), el("td", { class: "mono wrapv" }, a.value ?? "—"), el("td", null, a.expected)));
+    out.push(el("div", { class: "grid" },
+      card(t().dataErrors, t().dataErrorsS, d.anomalies.length
+        ? el("div", null, el("div", { class: "filters row" }, pick, el("span", { class: "sm", "aria-live": "polite" }, t().shown(shown.length, d.anomalies.length))),
+          table(el("thead", null, el("tr", null, ...[t().file, t().row, t().column, t().value, t().expected].map((h) => el("th", null, h)))), errs))
+        : el("p", { class: "card-b" }, el("span", { class: "tag ok" }, t().dataNoErrors)), "c-7"),
+      card(t().pitTitle, t().excludedNote, list, "c-5")));
+    return out;
+  }
+
+  // ------------------------------------------------------------------ UI-31 integrity verification
+  function viewIntegrity() {
+    const run = state.run, p = state.proof || {};
+    const out = head(t().views.integrity, t().intLead);
+    const ident = el("dl", { class: "spec" },
+      el("dt", null, t().intIdent), el("dd", null, t().identity[state.source] || "—"),
+      el("dt", null, t().intVersion), el("dd", { class: "mono" }, `${run.schema_version} · ${run.tool || "—"} ${run.engine_version || ""}`.trim()),
+      el("dt", null, t().intAuth), el("dd", null, state.source === "demo" ? t().intAuthDemo : t().intAuthLocal),
+      el("dt", null, t().intSig), el("dd", null, t().intSigNone));
+    out.push(card(t().intIdentT, null, el("div", { class: "card-b stack" }, el("span", { class: "tag warn" }, t().intAuthTag), ident)));
+    const verdict = (a, b) => (!a || !b ? el("span", { class: "tag warn" }, t().intNotComputed)
+      : a === b ? el("span", { class: "tag fill ok" }, t().intMatch) : el("span", { class: "tag fill crit" }, t().intMismatch));
+    const pair = (label, v) => [el("dt", null, label), el("dd", { class: "hash" }, v || "—")];
+    const fileBody = el("div", { class: "card-b stack" });
+    if (!p.file) fileBody.append(el("p", { class: "note" }, t().intNoCrypto));
+    if (state.source === "demo") {
+      fileBody.append(el("dl", { class: "cmp hashes" }, ...pair(t().intComputed, p.file), ...pair(`${t().intPublished} · sample_run.json.sha256`, p.published)), verdict(p.file, p.published));
+    } else {
+      const input = el("input", { type: "file", accept: ".sha256,text/plain", "aria-label": t().intSidecarBtn, "data-fk": "sidecar" });
+      input.addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; loadSidecar(f); });
+      const sc = p.sidecar || {};
+      fileBody.append(el("dl", { class: "cmp hashes" }, ...pair(t().intComputed, p.file), ...(sc.expected ? pair(t().intExpected, sc.expected) : [])),
+        el("div", { class: "head-a" }, el("label", { class: "btn sm file" }, el("span", null, t().intSidecarBtn), input), sc.expected ? verdict(p.file, sc.expected) : null),
+        sc.error ? el("p", { class: "alert", role: "alert" }, sc.error) : null);
+    }
+    const sealBody = el("div", { class: "card-b stack" }, el("dl", { class: "cmp hashes" }, ...pair(t().intComputed, p.body), ...pair(`${t().intExpected} · report_body_sha256`, p.sealed)),
+      verdict(p.body, p.sealed), p.body && p.sealed && p.body !== p.sealed ? el("p", { class: "note" }, t().intMismatchBody) : null);
+    out.push(el("div", { class: "grid" },
+      card(t().intFile, state.source === "demo" ? t().intFileS : `${t().intFileS} ${t().intSidecar}.`, fileBody, "c-6"),
+      card(t().intBody, t().intBodyS, sealBody, "c-6"),
+      card(t().intInputs, null, el("div", { class: "card-b" }, button(t().views.audit, "sm", () => setView("audit")), " ",
+        button(t().views.data, "sm", () => setView("data"))), "c-12")));
+    out.push(el("p", { class: "note" }, t().intScope));
+    return out;
+  }
+
+  // ------------------------------------------------------------------ routing: every screen has an address, back returns
+  const VIEWS = { overview: viewOverview, exposure: viewExposure, exceptions: viewExceptions, queue: viewQueue, controls: viewControls,
+    data: viewData, integrity: viewIntegrity, audit: viewAudit, benchmark: viewBenchmark };
+  const GROUP = { overview: "navMonitor", exposure: "navMonitor", exceptions: "navMonitor", queue: "navMonitor", controls: "navControls",
+    data: "navControls", integrity: "navProof", audit: "navProof", benchmark: "navProof" };
+  // The address holds only the screen, identifiers and filters the reader chose; it never leaves the browser (a fragment).
+  function routeFromHash() {
+    const m = /^#\/(\w+)(?:\/([\w.-]+))?(?:\?(.*))?$/.exec(location.hash || "");
+    if (!m || !VIEWS[m[1]]) return { view: "overview", detail: "" };
+    const q = new URLSearchParams(m[3] || ""), f = blank();
+    for (const k of Object.keys(f)) f[k] = q.get(k) || "";
+    return { view: m[1], detail: m[2] || "", filters: f, sel: q.get("sel") || null, from: q.get("from") || "", dataFile: q.get("file") || "", q: "" };
+  }
+  function hashOf() {
+    const q = new URLSearchParams();
+    if (state.view === "exceptions") {
+      for (const [k, v] of Object.entries(state.filters)) if (v) q.set(k, v);
+      if (state.sel) q.set("sel", state.sel);
+      if (state.from) q.set("from", state.from);
+    }
+    if (state.view === "data" && state.dataFile) q.set("file", state.dataFile);
+    const detail = ["controls", "exposure"].includes(state.view) && state.detail ? `/${state.detail}` : "";
+    return `#/${state.view}${detail}${q.toString() ? "?" + q : ""}`;
+  }
+  function syncHash(push) {
+    const h = hashOf();
+    if (h === location.hash) return;
+    if (push) history.pushState(null, "", h); else history.replaceState(null, "", h);
+  }
+
   // ------------------------------------------------------------------ wiring
   const hideTip = () => { const tip = document.getElementById("tip"); if (tip) tip.hidden = true; };
-  function setView(v) {
+  function setView(v, extra) {
     const from = VIEW_ORDER.indexOf(state.view), to = VIEW_ORDER.indexOf(v);
     state.arrival = to === from ? null : to > from ? "down" : "up";
+    if (v !== state.view) Object.assign(state, { detail: "", dataFile: "", from: v === "exceptions" ? state.from : "" });
+    Object.assign(state, extra || {});
     state.view = v;
+    if (state.run) syncHash(true);
     render();
     window.scrollTo({ top: 0 });
     document.getElementById("main").focus({ preventScroll: true });
   }
+  window.addEventListener("popstate", () => { Object.assign(state, routeFromHash(), { arrival: null }); render(); });
   document.addEventListener("DOMContentLoaded", () => {
-    for (const b of document.querySelectorAll("[data-view]")) b.addEventListener("click", () => setView(b.dataset.view));
+    Object.assign(state, routeFromHash());
+    for (const b of document.querySelectorAll("[data-view]")) b.addEventListener("click", () => setView(b.dataset.view, { detail: "", from: "", dataFile: "" }));
     for (const b of document.querySelectorAll("[data-lang]")) b.addEventListener("click", () => { state.lang = b.dataset.lang; render(); });
     let resizeTimer = 0;
     window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(markScrollRegions, 150); });

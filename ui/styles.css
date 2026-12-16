@@ -48,7 +48,7 @@ button { background: none; border: 0; cursor: pointer; }
 
 /* ---------------------------------------------------------------- shell */
 .app { display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: 100vh; }
-.side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 22px; padding: 26px 4px 16px 20px; }
+.side { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding: 26px 4px 16px 20px; }
 .brand { padding: 0 8px; }
 .brand h1 { font: 400 25px/1.1 var(--display); letter-spacing: -.02em; }
 .sub { color: var(--ink-3); font-size: 12.5px; margin-top: 4px; }
@@ -89,6 +89,8 @@ button { background: none; border: 0; cursor: pointer; }
 .attn { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 18px; border-radius: 20px; background: var(--accent); color: #fff;
         font-size: 13.5px; font-weight: 500; transition: transform .16s var(--ease); }
 .attn[hidden] { display: none; }
+.attn { white-space: nowrap; flex: none; }
+.crumbs { min-width: 0; text-overflow: ellipsis; }
 .sig { width: 7px; height: 7px; border-radius: 2px; background: var(--signal); flex: none; }
 .seg { display: inline-flex; padding: 3px; border-radius: 22px; background: var(--raised); }
 .seg button { height: 38px; min-width: 42px; padding: 0 12px; border-radius: 19px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
@@ -110,7 +112,7 @@ button { background: none; border: 0; cursor: pointer; }
 .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 24px; margin: 12px 0 28px; }
 .head h2 { font: 300 clamp(44px, 5.4vw, 72px)/1.02 var(--display); letter-spacing: -.045em; }
 .head .lead { color: var(--ink-2); font-size: 15px; margin-top: 14px; max-width: 64ch; }
-.head-a { display: flex; gap: 8px; align-items: center; }
+.head-a { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .alert { margin: 0 0 18px; padding: 12px 16px; border-radius: var(--r); background: var(--crit-soft); color: var(--crit); }
 
 /* ---------------------------------------------------------------- attention panel: the one accent surface */
@@ -257,6 +259,29 @@ button { background: none; border: 0; cursor: pointer; }
        transform: translate(-50%, calc(-100% - 10px)); }
 .tip[hidden] { display: none; }
 
+/* ---------------------------------------------------------------- exposure, controls, data, integrity (UI-08 to UI-31) */
+.crumb { color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
+.crumb:hover { color: var(--ink); text-decoration-color: currentColor; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.sec .pills { margin-top: 14px; }
+.stack { display: grid; gap: 14px; justify-items: start; }
+.big { font: 300 clamp(36px, 3.6vw, 52px)/1 var(--display); letter-spacing: -.035em; }
+.tags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.tiles.wide { padding: 0; margin-bottom: 18px; }
+.tiles.wide .tile { background: var(--surface); }
+.tiles.wide .tile .x { font-size: 12.5px; line-height: 1.5; }
+.spec { display: grid; grid-template-columns: minmax(110px, 160px) minmax(0, 1fr); gap: 12px 20px; }
+.spec dt { color: var(--ink-3); font-size: 13px; }
+.spec dd { color: var(--ink-2); max-width: 70ch; }
+.cmp.hashes { grid-template-columns: minmax(0, 1fr); gap: 2px; width: 100%; }
+.cmp.hashes dd { text-align: left; margin-bottom: 10px; }
+.plain { list-style: none; display: grid; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.plain li { display: flex; justify-content: space-between; gap: 16px; }
+.filters.row { display: flex; align-items: center; gap: 12px; margin: 0 28px 10px; }
+.filters.row select { width: auto; max-width: 100%; }
+.wrapv { overflow-wrap: anywhere; max-width: 28ch; }
+.btn.mono { font-family: var(--mono); font-weight: 400; }
+
 /* ---------------------------------------------------------------- motion: one sequence on arrival, then only answers to a gesture.
    Nothing animates a figure: text is true at every frame. */
 .page.enter { animation: page-in .3s var(--ease) both; }
@@ -299,4 +324,7 @@ button { background: none; border: 0; cursor: pointer; }
   .card-h, .card-b { padding-left: 20px; padding-right: 20px; }
   .tbl th, .tbl td { padding-left: 20px; padding-right: 20px; }
   .decide { padding: 24px 20px; }
+  .spec { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .spec dd { margin-bottom: 10px; }
+  .filters.row { margin: 0 20px 10px; flex-wrap: wrap; }
 }

@@ -234,3 +234,40 @@ def test_no_duplicate_key_in_the_translation_tables() -> None:
         for at, keys in _object_keys_by_literal(block):
             dupes = sorted({k for k in keys if keys.count(k) > 1})
             assert not dupes, f"duplicate keys {dupes} in the object literal at offset {at}"
+
+
+# ---- workspace screens (G01-P03 batch 1): the control library shows the specification, never its own -----------
+def test_control_library_matches_the_engine_and_the_contract() -> None:
+    """UI-19/UI-20 show each rule's owner, exposures and thresholds; they must be the engine's and the contract's."""
+    from engine.rules import RULES  # noqa: PLC0415
+
+    js = (UI / "app.js").read_text(encoding="utf-8")
+    spec = {
+        rid: (owner, set(re.findall(r'"(\w+)"', exp)), set(re.findall(r'"(\w+)"', thr)))
+        for rid, owner, exp, thr in re.findall(
+            r'(R\d_\w+): \{ owner: "([^"]+)", exposures: \[([^\]]*)\], thresholds: \[([^\]]*)\]', js
+        )
+    }
+    owners = {module.RULE_ID: module.OWNER for module in RULES}
+    assert set(spec) == set(owners)
+    assert len(owners) == 9
+    contract = (ROOT / "contracts" / "README.md").read_text(encoding="utf-8")
+    exposure_rows = re.findall(r"(?m)^\| `(\w+)` \| [^|]+ \| ([^|]+) \|$", contract.split("## Rules")[0])
+    thresholds = re.findall(r"(?m)^\| `(\w+)` \| \w+ \| [\d.]+ \| ([^|]+) \|$", contract)
+    for rid, (owner, exposures, used) in spec.items():
+        code = rid[:2]
+        assert owner == owners[rid], rid
+        assert exposures == {e for e, cited in exposure_rows if re.search(rf"\b{code}\b", cited)}, rid
+        assert used == {k for k, cited in thresholds if re.search(rf"\b{code}\b", cited)}, rid
+
+
+def test_every_workspace_screen_is_in_the_menu() -> None:
+    html = (UI / "index.html").read_text(encoding="utf-8")
+    js = (UI / "app.js").read_text(encoding="utf-8")
+    views = re.findall(r'data-view="(\w+)"', html)
+    order = re.findall(
+        r'"(\w+)"', js[js.index("const VIEW_ORDER = [") : js.index("];", js.index("const VIEW_ORDER = ["))]
+    )
+    assert sorted(views) == sorted(order) == sorted(set(views))
+    for v in views:
+        assert f"{v}: view" in js, v  # every menu entry draws a screen (VIEWS)

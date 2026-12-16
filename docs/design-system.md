@@ -56,16 +56,21 @@ navigation items 21 px. Shadows: none, except the tooltip.
 
 | Component | Rule |
 |---|---|
-| Sidebar | On the canvas: product name in Urbanist, a white card for the control in view (date and source), grouped navigation (Monitor, Proof) with the active page as a black pill and the register's count, file actions at the foot |
-| Top bar | Breadcrumb on the left; the attention pill (accent, signal mark) when findings exist; the language switch |
-| Page head | Meta line (source tag, date, data-checks tag); title in light Urbanist; one sentence; actions on the right, the main one black |
+| Sidebar | On the canvas: product name in Urbanist, a white card for the control in view (date and source), grouped navigation in the order of the journey (Monitor, Controls, Proof) with the active page as a black pill and the register's count, file actions at the foot; it scrolls on its own when the window is short |
+| Top bar | Breadcrumb on the left (group / screen / item, the screen a link back to its list when an item is open); the attention pill (accent, signal mark) when findings exist; the language switch |
+| Page head | Meta line (source tag, date, data-checks tag); title in light Urbanist; one sentence; actions on the right, the main one black, wrapping under the title on a narrow screen. When the register was opened from a headline, a ghost "Back to …" pill comes first |
 | Attention panel | Accent surface: a sentence built from the run (total, findings, share of leakage, high severity) and the four largest items, each with an "Open finding" pill |
 | Figures row | Three figures separated by hairlines, each with a "To do" link |
 | Card | Surface, title, one-line subtitle, optional light pill ("View all") |
 | Tick scale | One tick per 5 % of the total, the share in ink |
 | Flow bar | What passed in ink, what stopped hatched in `--crit`, with exact amounts below |
 | Closing pills | "Done" or "To do" rows that open in place (data checks, known limits) |
-| Register | Two panes: searchable, filterable list on the left (↑ ↓ to move); the finding on the right with three tiles (amount, EUR, entity), next step, evidence rows (`file:line`) and values compared |
+| Register | Two panes: searchable, filterable list on the left (↑ ↓ to move); the finding on the right with three tiles (amount, EUR, entity), next step, evidence rows (`file:line`) and values compared; under the next step, small pills to the finding's control, exposure and the integrity check |
+| Definition list | A specification shown as label and text in two columns (one column under 900 px): the control's trigger, amount basis and severity, in the contract's words |
+| Tiles row | Three surface tiles above a detail screen: the engine's figure in Urbanist (`--crit` when there is exposure), a count with its severity tags, and a definition |
+| Status tag | A control's state in this run: "Findings n" (filled, `--crit`), "No finding" (`--ok`), "Not run" (`--warn`, a blocked report). Never "No finding" for a control that did not run |
+| Fingerprint pair | Two SHA-256 values in Geist Mono, "Computed here" above "Expected", then a tag: "Matches" (`--ok`), "Does not match" (`--crit`), "Not computed" (`--warn`) |
+| Link pills | Small outline pills that open a related screen (an exposure, an input file); a file name in Geist Mono |
 
 ## 4. Motion
 
@@ -85,5 +90,13 @@ CSSOM or classes, so the Content-Security-Policy (`style-src 'self'`) holds.
 
 `tests/test_ui.py` keeps the CSP, the self-hosted fonts and their licences, the mono face for amounts, figures that
 never animate, French for every string, a source label for every evidence file, and the core tokens of this file in
-the stylesheet. Each change is looked at in Chromium at 1440 and 390 px, in English and French, with no console error
-and no horizontal scroll.
+the stylesheet, every menu entry drawing a screen, and the control library's owners, exposures and thresholds equal to
+the engine's and the contract's. `tests_browser/` checks every screen in Chromium at 1440 and 390 px, in English and
+French, with no page error and no horizontal scroll, and the routes and returns of `docs/frontend/navigation-map.md`.
+Each change is also looked at by eye at both widths.
+
+## 6. Screens
+
+The screen inventory, its classes and what each screen needs are in `docs/frontend/screen-map.md`. The one accent
+surface stays the attention panel of the overview; the screens added in 2026-12 use none. A screen that would need a
+service the product does not have is not drawn, not even disabled.
