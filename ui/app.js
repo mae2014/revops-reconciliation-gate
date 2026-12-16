@@ -51,7 +51,7 @@
       benchMissing: "Benchmark results are published with the demo only. Run python -m engine.benchmark for your own labelled data.",
       auditLead: "The thresholds this run applied, the fingerprints that tie the report to its exact inputs, and the limits of the method.",
       thresholds: "Active thresholds", key2: "Threshold", fingerprints: "SHA-256 fingerprints", inputs: "Input files", contracts: "Contracts",
-      engineSrc: "Engine source", reportBody: "Report body", limits: "Known limits", privacy: "Privacy",
+      engineSrc: "Engine source", reportBody: "Report body", limits: "Known limits", privacy: "Privacy", fpGroup: "Fingerprint group",
       redacted: "Names are pseudonymized with a secret salt (fingerprint", notRedacted: "Names are shown in clear. Use --redact-pii before sharing a report built on real data.",
       emptyTitle: "No report loaded", emptyBody: "Open the demo to explore the synthetic data, or load a run.json produced by the engine. A loaded file stays in this tab's memory and is gone when you clear the session or close the tab.",
       badFile: "This report was not opened, and the report on screen is unchanged: ",
@@ -122,7 +122,7 @@
       benchMissing: "Les résultats du benchmark ne sont publiés qu'avec la démo. Lancez python -m engine.benchmark sur vos propres données annotées.",
       auditLead: "Les seuils appliqués par ce rapport, les empreintes qui le lient à ses entrées exactes, et les limites de la méthode.",
       thresholds: "Seuils actifs", key2: "Seuil", fingerprints: "Empreintes SHA-256", inputs: "Fichiers d'entrée", contracts: "Contrats",
-      engineSrc: "Code du moteur", reportBody: "Corps du rapport", limits: "Limites connues", privacy: "Confidentialité",
+      engineSrc: "Code du moteur", reportBody: "Corps du rapport", limits: "Limites connues", privacy: "Confidentialité", fpGroup: "Groupe d'empreintes",
       redacted: "Les noms sont pseudonymisés avec un sel secret (empreinte", notRedacted: "Les noms apparaissent en clair. Utilisez --redact-pii avant de partager un rapport construit sur des données réelles.",
       emptyTitle: "Aucun rapport chargé", emptyBody: "Ouvrez la démo pour explorer les données fictives, ou chargez un run.json produit par le moteur. Un fichier chargé reste dans la mémoire de cet onglet et disparaît quand vous effacez la session ou fermez l'onglet.",
       badFile: "Ce rapport n'a pas été ouvert ; le rapport affiché est inchangé : ",
@@ -555,7 +555,15 @@
     document.getElementById("crumbs").replaceChildren(group, el("span", { "aria-hidden": "true" }, "/"), el("b", null, t().views[state.view]));
   }
 
+  // The stable key of the focused control (data-fk), so a redraw can give focus back (G-07).
+  const focusKey = () => (document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.fk || null : null);
+  function restoreFocus(key) {
+    if (!key) return;
+    const target = [...document.querySelectorAll("[data-fk]")].find((n) => n.dataset.fk === key);
+    if (target && document.activeElement !== target) target.focus({ preventScroll: true });
+  }
   function render() {
+    const fk = focusKey();
     renderChrome();
     const main = document.getElementById("main");
     const page = el("div", { class: "page" });
@@ -567,6 +575,19 @@
     main.replaceChildren(page);
     hideTip();
     arrive(page);
+    restoreFocus(fk);
+    markScrollRegions();
+  }
+  // A table wrapper that scrolls sideways at the current width becomes a named keyboard region; one that
+  // does not scroll has no tab stop (G-11, axe scrollable-region-focusable). Re-checked on resize.
+  function markScrollRegions() {
+    for (const w of document.querySelectorAll("#main .wrap")) {
+      if (w.scrollWidth > w.clientWidth) {
+        const title = w.closest(".card") && w.closest(".card").querySelector(".card-t");
+        w.setAttribute("role", "region"); w.setAttribute("tabindex", "0");
+        w.setAttribute("aria-label", (title && title.textContent) || t().views[state.view]);
+      } else for (const a of ["role", "tabindex", "aria-label"]) w.removeAttribute(a);
+    }
   }
   // One sequence on arrival; a page change slides the way the menu is laid out; a refresh moves nothing.
   function arrive(page) {
@@ -600,6 +621,9 @@
       state.fileError ? el("p", { class: "alert", role: "alert" }, state.fileError) : null,
     ];
   }
+  // A row that opens something is operated through a real button in its first cell (Enter and Space, one
+  // tab stop); its click bubbles to the row's own handler, so the whole row stays clickable (G-10).
+  const rowButton = (content) => el("button", { type: "button", class: "row-btn" }, content);
   const button = (label, cls, fn) => el("button", { type: "button", class: "btn " + cls, on: { click: fn } }, label);
   function openFinding(f) {
     state.sel = f ? f.id || f.entity_id + f.rule_id : null;
@@ -646,8 +670,9 @@
     for (const [e] of EXPOSURES) {
       const v = aggregateText(by[e]), n = run.findings.filter((f) => f.exposure === e).length, share = shareOf(BigInt(n), all);
       const go = () => { state.filters = { severity: "", rule: "", currency: "", owner: "", exposure: e }; state.sel = null; setView("exceptions"); };
-      tb.append(el("tr", { class: n ? "go" : null, tabindex: n ? 0 : null, on: n ? { click: go, keydown: (ev) => { if (ev.key === "Enter") go(); } } : null },
-        el("td", null, el("span", { class: "t" }, exposureName(e)), el("span", { class: "sm" }, t().findingsN(n))),
+      const label = [el("span", { class: "t" }, exposureName(e)), el("span", { class: "sm" }, t().findingsN(n))];
+      tb.append(el("tr", { class: n ? "go" : null, on: n ? { click: go } : null },
+        el("td", null, n ? rowButton(label) : label),
         el("td", null, ticks(share)),
         el("td", { class: "num" }, `${money(share)} %`),
         el("td", { class: "num" }, amount(v, "EUR"))));
@@ -679,8 +704,8 @@
     const tb = el("tbody");
     for (const f of [...run.findings].sort(byEur).slice(0, 8)) {
       const go = () => openFinding(f);
-      tb.append(el("tr", { class: "go", tabindex: 0, on: { click: go, keydown: (e) => { if (e.key === "Enter") go(); } } },
-        el("td", null, el("span", { class: "t" }, `${ruleName(f.rule_id)}${t().colon}${f.account_name || f.entity_id}`), el("span", { class: "cat" }, `${f.entity_id} · ${exposureName(f.exposure)}`)),
+      tb.append(el("tr", { class: "go", on: { click: go } },
+        el("td", null, rowButton([el("span", { class: "t" }, `${ruleName(f.rule_id)}${t().colon}${f.account_name || f.entity_id}`), el("span", { class: "cat" }, `${f.entity_id} · ${exposureName(f.exposure)}`)])),
         el("td", null, ownerLabel(f.owner)),
         el("td", null, sevTag(f.severity)),
         el("td", { class: "num" }, amount(f.amount_at_risk_reporting_eur, "EUR"))));
@@ -749,17 +774,20 @@
     if (!rows.some((x) => fid(x) === state.sel)) state.sel = rows.length ? fid(rows[0]) : null;
     const owners = [...new Set(run.findings.map((x) => x.owner))].sort();
     const select = (name, label, values, fmt) => {
-      const sel = el("select", { "aria-label": label, on: { change: (e) => { state.filters[name] = e.target.value; state.sel = null; render(); } } },
+      const sel = el("select", { "aria-label": label, "data-fk": `filter:${name}`, on: { change: (e) => { state.filters[name] = e.target.value; state.sel = null; render(); } } },
         el("option", { value: "" }, `${label} · ${t().all}`), ...values.map((v) => { const o = el("option", { value: v }, fmt(v)); if (state.filters[name] === v) o.selected = true; return o; }));
       return sel;
     };
-    const input = el("input", { type: "search", placeholder: t().searchPh, "aria-label": t().searchPh, value: state.q });
-    input.addEventListener("input", () => { state.q = input.value; state.sel = null; render(); const n = document.querySelector(".search input"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
+    const input = el("input", { type: "search", placeholder: t().searchPh, "aria-label": t().searchPh, value: state.q, "data-fk": "search" });
+    input.addEventListener("input", () => { state.q = input.value; state.sel = null; render(); const n = document.querySelector(".search input"); if (n) n.setSelectionRange(n.value.length, n.value.length); });
     const active = Object.values(state.filters).some(Boolean);
-    const list = el("div", { class: "reg-list", role: "listbox", "aria-label": t().views.exceptions });
+    // ↑ ↓ act on the list only while focus is in it; elsewhere they keep scrolling the page (G-08).
+    const list = el("div", { class: "reg-list", role: "listbox", "aria-label": t().views.exceptions, on: { keydown: (e) => moveSel(e, rows) } });
     for (const x of rows) {
       const cur = fid(x) === state.sel;
-      list.append(el("button", { type: "button", class: "ri " + x.severity, role: "option", "aria-current": cur ? "true" : null, "aria-selected": String(cur),
+      // ARIA listbox: one tab stop (the selected option), aria-selected on every option (G-09).
+      list.append(el("button", { type: "button", class: "ri " + x.severity, role: "option", "aria-selected": String(cur), tabindex: cur ? 0 : -1,
+        "data-fk": `opt:${fid(x)}`,
         on: { click: () => { state.sel = fid(x); render(); } } },
         el("b", null, `${ruleName(x.rule_id)}${t().colon}${x.account_name || x.entity_id}`),
         el("span", { class: "s" }, `${x.entity_id} · ${ownerLabel(x.owner)}`),
@@ -767,7 +795,7 @@
     }
     const left = el("section", { class: "card reg-l" },
       el("label", { class: "search" }, ico("M7 12.5a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11Zm4-1.5 3.5 3.5"), input),
-      el("div", { class: "filters" }, el("button", { type: "button", class: "btn sm" + (active ? " primary" : ""), "aria-expanded": String(state.showFilters || active),
+      el("div", { class: "filters" }, el("button", { type: "button", class: "btn sm" + (active ? " primary" : ""), "aria-expanded": String(state.showFilters || active), "data-fk": "filters",
         on: { click: () => { state.showFilters = !state.showFilters; render(); } } }, t().filter)),
       state.showFilters || active ? el("div", { class: "filters" },
         select("exposure", t().exposure, EXPOSURES.map(([e]) => e), exposureName), select("severity", t().severity, SEVERITIES, sevLabel),
@@ -779,13 +807,14 @@
     out.push(el("div", { class: "reg" }, left, el("section", { class: "card reg-d" }, ...(x ? detail(x) : [el("div", { class: "det-h" }, el("p", null, t().selectOne))]))));
     return out;
   }
+  // Selection follows focus: ↑ ↓ to the previous or next option, Home and End to the ends; never wraps.
   function moveSel(e, rows) {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) || !rows.length) return;
     e.preventDefault();
     const i = rows.findIndex((r) => fid(r) === state.sel);
-    const n = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
-    state.sel = fid(n); render();
-    const cur = document.querySelector('.ri[aria-current="true"]'); if (cur) cur.focus();
+    const to = e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+    state.sel = fid(rows[to]); render();
+    const cur = document.querySelector('.ri[aria-selected="true"]'); if (cur) cur.focus();
   }
   function detail(x) {
     const c = (x.evidence || {}).compared || {};
@@ -892,7 +921,7 @@
     for (const [n, h] of Object.entries(trail.contracts || {})) row(t().contracts, n, h);
     row(t().engineSrc, "engine/**/*.py", trail.engine_source);
     row(t().reportBody, "run.json", trail.report_body_sha256);
-    grid.append(card(t().fingerprints, table(el("thead", null, el("tr", null, el("th", null, ""), el("th", null, t().file), el("th", null, "SHA-256"))), tb),
+    grid.append(card(t().fingerprints, table(el("thead", null, el("tr", null, el("th", null, el("span", { class: "sr-only" }, t().fpGroup)), el("th", null, t().file), el("th", null, "SHA-256"))), tb),
       trail.note ? (state.lang === "fr" ? t().trailNote : trail.note) : null));
     grid.append(card(t().privacy, el("div", { class: "card-b" }, el("p", null, run.privacy && run.privacy.pii_redaction ? `${t().redacted} ${run.privacy.salt_fingerprint}).` : t().notRedacted))));
     const lim = el("tbody");
@@ -915,15 +944,12 @@
   document.addEventListener("DOMContentLoaded", () => {
     for (const b of document.querySelectorAll("[data-view]")) b.addEventListener("click", () => setView(b.dataset.view));
     for (const b of document.querySelectorAll("[data-lang]")) b.addEventListener("click", () => { state.lang = b.dataset.lang; render(); });
+    let resizeTimer = 0;
+    window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(markScrollRegions, 150); });
     document.getElementById("file-input").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) loadFile(f); });
     document.getElementById("demo-btn").addEventListener("click", () => { state.arrival = "first"; openDemo(); });
     document.getElementById("purge-btn").addEventListener("click", purge);
     document.getElementById("attn").addEventListener("click", () => { state.view = "exceptions"; state.arrival = "down"; openFinding([...state.run.findings].sort(byEur)[0]); });
-    // In the register, ↑ and ↓ move through the list from anywhere but a text field or a menu.
-    document.addEventListener("keydown", (e) => {
-      if (state.view !== "exceptions" || !state.run || ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
-      moveSel(e, visible(state.run));
-    });
     const params = new URLSearchParams(location.search);
     if (params.get("lang") === "fr") state.lang = "fr";
     render();
