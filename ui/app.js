@@ -765,7 +765,8 @@
     const input = el("input", { type: "search", placeholder: t().searchPh, "aria-label": t().searchPh, value: state.q, "data-fk": "search" });
     input.addEventListener("input", () => { state.q = input.value; state.sel = null; render(); const n = document.querySelector(".search input"); if (n) n.setSelectionRange(n.value.length, n.value.length); });
     const active = Object.values(state.filters).some(Boolean);
-    const list = el("div", { class: "reg-list", role: "listbox", "aria-label": t().views.exceptions });
+    // ↑ ↓ act on the list only while focus is in it; elsewhere they keep scrolling the page (G-08).
+    const list = el("div", { class: "reg-list", role: "listbox", "aria-label": t().views.exceptions, on: { keydown: (e) => moveSel(e, rows) } });
     for (const x of rows) {
       const cur = fid(x) === state.sel;
       list.append(el("button", { type: "button", class: "ri " + x.severity, role: "option", "aria-current": cur ? "true" : null, "aria-selected": String(cur),
@@ -928,11 +929,6 @@
     document.getElementById("demo-btn").addEventListener("click", () => { state.arrival = "first"; openDemo(); });
     document.getElementById("purge-btn").addEventListener("click", purge);
     document.getElementById("attn").addEventListener("click", () => { state.view = "exceptions"; state.arrival = "down"; openFinding([...state.run.findings].sort(byEur)[0]); });
-    // In the register, ↑ and ↓ move through the list from anywhere but a text field or a menu.
-    document.addEventListener("keydown", (e) => {
-      if (state.view !== "exceptions" || !state.run || ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
-      moveSel(e, visible(state.run));
-    });
     const params = new URLSearchParams(location.search);
     if (params.get("lang") === "fr") state.lang = "fr";
     render();
