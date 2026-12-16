@@ -94,6 +94,7 @@ button { background: none; border: 0; cursor: pointer; }
 .seg button { height: 38px; min-width: 42px; padding: 0 12px; border-radius: 19px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
 .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .main { padding: 14px 0 40px; outline: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .banner { margin: 0 0 26px; padding-top: 18px; border-top: 1px solid var(--line-2); color: var(--ink-3); font-size: 12px; }
 
 /* ---------------------------------------------------------------- page head */

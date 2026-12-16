@@ -51,7 +51,7 @@
       benchMissing: "Benchmark results are published with the demo only. Run python -m engine.benchmark for your own labelled data.",
       auditLead: "The thresholds this run applied, the fingerprints that tie the report to its exact inputs, and the limits of the method.",
       thresholds: "Active thresholds", key2: "Threshold", fingerprints: "SHA-256 fingerprints", inputs: "Input files", contracts: "Contracts",
-      engineSrc: "Engine source", reportBody: "Report body", limits: "Known limits", privacy: "Privacy",
+      engineSrc: "Engine source", reportBody: "Report body", limits: "Known limits", privacy: "Privacy", fpGroup: "Fingerprint group",
       redacted: "Names are pseudonymized with a secret salt (fingerprint", notRedacted: "Names are shown in clear. Use --redact-pii before sharing a report built on real data.",
       emptyTitle: "No report loaded", emptyBody: "Open the demo to explore the synthetic data, or load a run.json produced by the engine. A loaded file stays in this tab's memory and is gone when you clear the session or close the tab.",
       badFile: "This report was not opened, and the report on screen is unchanged: ",
@@ -122,7 +122,7 @@
       benchMissing: "Les résultats du benchmark ne sont publiés qu'avec la démo. Lancez python -m engine.benchmark sur vos propres données annotées.",
       auditLead: "Les seuils appliqués par ce rapport, les empreintes qui le lient à ses entrées exactes, et les limites de la méthode.",
       thresholds: "Seuils actifs", key2: "Seuil", fingerprints: "Empreintes SHA-256", inputs: "Fichiers d'entrée", contracts: "Contrats",
-      engineSrc: "Code du moteur", reportBody: "Corps du rapport", limits: "Limites connues", privacy: "Confidentialité",
+      engineSrc: "Code du moteur", reportBody: "Corps du rapport", limits: "Limites connues", privacy: "Confidentialité", fpGroup: "Groupe d'empreintes",
       redacted: "Les noms sont pseudonymisés avec un sel secret (empreinte", notRedacted: "Les noms apparaissent en clair. Utilisez --redact-pii avant de partager un rapport construit sur des données réelles.",
       emptyTitle: "Aucun rapport chargé", emptyBody: "Ouvrez la démo pour explorer les données fictives, ou chargez un run.json produit par le moteur. Un fichier chargé reste dans la mémoire de cet onglet et disparaît quand vous effacez la session ou fermez l'onglet.",
       badFile: "Ce rapport n'a pas été ouvert ; le rapport affiché est inchangé : ",
@@ -576,6 +576,18 @@
     hideTip();
     arrive(page);
     restoreFocus(fk);
+    markScrollRegions();
+  }
+  // A table wrapper that scrolls sideways at the current width becomes a named keyboard region; one that
+  // does not scroll has no tab stop (G-11, axe scrollable-region-focusable). Re-checked on resize.
+  function markScrollRegions() {
+    for (const w of document.querySelectorAll("#main .wrap")) {
+      if (w.scrollWidth > w.clientWidth) {
+        const title = w.closest(".card") && w.closest(".card").querySelector(".card-t");
+        w.setAttribute("role", "region"); w.setAttribute("tabindex", "0");
+        w.setAttribute("aria-label", (title && title.textContent) || t().views[state.view]);
+      } else for (const a of ["role", "tabindex", "aria-label"]) w.removeAttribute(a);
+    }
   }
   // One sequence on arrival; a page change slides the way the menu is laid out; a refresh moves nothing.
   function arrive(page) {
@@ -909,7 +921,7 @@
     for (const [n, h] of Object.entries(trail.contracts || {})) row(t().contracts, n, h);
     row(t().engineSrc, "engine/**/*.py", trail.engine_source);
     row(t().reportBody, "run.json", trail.report_body_sha256);
-    grid.append(card(t().fingerprints, table(el("thead", null, el("tr", null, el("th", null, ""), el("th", null, t().file), el("th", null, "SHA-256"))), tb),
+    grid.append(card(t().fingerprints, table(el("thead", null, el("tr", null, el("th", null, el("span", { class: "sr-only" }, t().fpGroup)), el("th", null, t().file), el("th", null, "SHA-256"))), tb),
       trail.note ? (state.lang === "fr" ? t().trailNote : trail.note) : null));
     grid.append(card(t().privacy, el("div", { class: "card-b" }, el("p", null, run.privacy && run.privacy.pii_redaction ? `${t().redacted} ${run.privacy.salt_fingerprint}).` : t().notRedacted))));
     const lim = el("tbody");
@@ -932,6 +944,8 @@
   document.addEventListener("DOMContentLoaded", () => {
     for (const b of document.querySelectorAll("[data-view]")) b.addEventListener("click", () => setView(b.dataset.view));
     for (const b of document.querySelectorAll("[data-lang]")) b.addEventListener("click", () => { state.lang = b.dataset.lang; render(); });
+    let resizeTimer = 0;
+    window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(markScrollRegions, 150); });
     document.getElementById("file-input").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) loadFile(f); });
     document.getElementById("demo-btn").addEventListener("click", () => { state.arrival = "first"; openDemo(); });
     document.getElementById("purge-btn").addEventListener("click", purge);
