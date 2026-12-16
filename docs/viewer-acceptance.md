@@ -159,3 +159,28 @@ Playwright or Chromium is missing, a module cannot be collected, any test is ski
 without it, a machine without the browser stack skips the suite. Adding the mandatory CI job and the
 dev dependency (`playwright==1.63.0`, Chromium installed by `playwright install --with-deps chromium`) is
 proposed to the workstream that owns `requirements-dev.txt`, `Makefile` and `.github/workflows`.
+
+## 10. Keyboard and accessibility
+
+Increment F3 (findings G-07 to G-11). These rules change behaviour and markup only; the look of every
+view is unchanged (`docs/design-system.md`).
+
+1. **Focus survives a redraw (G-07).** A control that redraws the page (a filter, the filter button,
+   a finding in the list, the search box) keeps the keyboard focus: after the redraw, focus returns to
+   the control with the same stable key (`data-fk`). A redraw never moves focus when nothing in the
+   page held it. Changing view still moves focus to the main region, on purpose.
+2. **Arrows belong to the list (G-08).** ↑ ↓ Home End move through the findings only while focus is on
+   an option of the list. Anywhere else they keep their default effect (scrolling the page).
+3. **The findings list is an ARIA listbox (G-09).** One tab stop: the selected option has
+   `tabindex="0"`, every other `-1`. `aria-selected` is `true` on exactly one option and `false` on the
+   others; `aria-current` is not used. ↑ ↓ move to the previous or next option, Home and End to the
+   first and last; selection follows focus, and moving past either end stays there.
+4. **Rows are operated through a button (G-10).** A table row that opens a finding has no tab stop of its
+   own; its first cell holds a `<button type="button">`, reached by Tab and activated by Enter or Space.
+   A click anywhere on the row still opens it.
+5. **Landmarks and names (G-11).** The permanent banner is in a `<footer>` (content information); every
+   column header has text; a table wrapper that scrolls sideways at the current width is a region
+   (`role="region"`, `tabindex="0"`, named after its card), and one that does not scroll has no tab stop.
+   This is re-evaluated after every redraw and on resize.
+6. **What these checks do not establish.** They cover the rules found by axe-core 4 and the scripted
+   keyboard checks of the audit. No screen reader was used; WCAG 2.2 AA conformance is not claimed.

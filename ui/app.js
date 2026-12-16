@@ -555,7 +555,15 @@
     document.getElementById("crumbs").replaceChildren(group, el("span", { "aria-hidden": "true" }, "/"), el("b", null, t().views[state.view]));
   }
 
+  // The stable key of the focused control (data-fk), so a redraw can give focus back (G-07).
+  const focusKey = () => (document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.fk || null : null);
+  function restoreFocus(key) {
+    if (!key) return;
+    const target = [...document.querySelectorAll("[data-fk]")].find((n) => n.dataset.fk === key);
+    if (target && document.activeElement !== target) target.focus({ preventScroll: true });
+  }
   function render() {
+    const fk = focusKey();
     renderChrome();
     const main = document.getElementById("main");
     const page = el("div", { class: "page" });
@@ -567,6 +575,7 @@
     main.replaceChildren(page);
     hideTip();
     arrive(page);
+    restoreFocus(fk);
   }
   // One sequence on arrival; a page change slides the way the menu is laid out; a refresh moves nothing.
   function arrive(page) {
@@ -749,12 +758,12 @@
     if (!rows.some((x) => fid(x) === state.sel)) state.sel = rows.length ? fid(rows[0]) : null;
     const owners = [...new Set(run.findings.map((x) => x.owner))].sort();
     const select = (name, label, values, fmt) => {
-      const sel = el("select", { "aria-label": label, on: { change: (e) => { state.filters[name] = e.target.value; state.sel = null; render(); } } },
+      const sel = el("select", { "aria-label": label, "data-fk": `filter:${name}`, on: { change: (e) => { state.filters[name] = e.target.value; state.sel = null; render(); } } },
         el("option", { value: "" }, `${label} · ${t().all}`), ...values.map((v) => { const o = el("option", { value: v }, fmt(v)); if (state.filters[name] === v) o.selected = true; return o; }));
       return sel;
     };
-    const input = el("input", { type: "search", placeholder: t().searchPh, "aria-label": t().searchPh, value: state.q });
-    input.addEventListener("input", () => { state.q = input.value; state.sel = null; render(); const n = document.querySelector(".search input"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
+    const input = el("input", { type: "search", placeholder: t().searchPh, "aria-label": t().searchPh, value: state.q, "data-fk": "search" });
+    input.addEventListener("input", () => { state.q = input.value; state.sel = null; render(); const n = document.querySelector(".search input"); if (n) n.setSelectionRange(n.value.length, n.value.length); });
     const active = Object.values(state.filters).some(Boolean);
     const list = el("div", { class: "reg-list", role: "listbox", "aria-label": t().views.exceptions });
     for (const x of rows) {
@@ -767,7 +776,7 @@
     }
     const left = el("section", { class: "card reg-l" },
       el("label", { class: "search" }, ico("M7 12.5a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11Zm4-1.5 3.5 3.5"), input),
-      el("div", { class: "filters" }, el("button", { type: "button", class: "btn sm" + (active ? " primary" : ""), "aria-expanded": String(state.showFilters || active),
+      el("div", { class: "filters" }, el("button", { type: "button", class: "btn sm" + (active ? " primary" : ""), "aria-expanded": String(state.showFilters || active), "data-fk": "filters",
         on: { click: () => { state.showFilters = !state.showFilters; render(); } } }, t().filter)),
       state.showFilters || active ? el("div", { class: "filters" },
         select("exposure", t().exposure, EXPOSURES.map(([e]) => e), exposureName), select("severity", t().severity, SEVERITIES, sevLabel),
