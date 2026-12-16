@@ -34,7 +34,7 @@ controls carry F3 focus keys (G-07), and UI-31 uses F2's identification vocabula
 | UI-41 | Benchmark | `#/benchmark` | benchmark files | Exists | — | Existing |
 | UI-50 | Anomaly detail | none | one `data_checks.anomalies` entry | Not built | — | To write |
 | UI-57 | Findings by rule | `#/exceptions?rule=`, control detail | findings | Exists | — | Batch 1 |
-| UI-59 | Exposure and currency | exposure detail | `kpis.by_currency`, findings | Partial | Rate "when present": the EUR closing rate is in no finding; only 2 of 21 non-EUR findings carry a rate, R6's bank conversion rates | To write |
+| UI-59 | Exposure and currency | exposure detail, register detail | `kpis.fx_closing_rates`, `kpis.fx_closing_date`, `kpis.by_currency` | Built (batch 2) | The engine's closing rate (units for 1 EUR at the as-of date) beside each currency and on each non-EUR finding, cited to `fx_rates.csv`; stated as absent when the report gives none or dates it differently | `test_reference_patterns` |
 | UI-62 | Register filters | `#/exceptions?…` | findings | Exists | — | Batch 1 |
 | UI-66 | Compared values | register detail | `evidence.compared` | Exists | No per-field source in the report: no column per file | — |
 | UI-67 | Evidence chain | register detail | `evidence.sources` | Exists | — | Existing |

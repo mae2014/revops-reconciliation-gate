@@ -217,6 +217,11 @@ button { background: none; border: 0; cursor: pointer; }
 .ri b { font-weight: 500; }
 .ri .s { color: var(--ink-3); font-size: 12.5px; }
 .ri .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.ri-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.ri-h .amt { flex: none; font-size: 12.5px; color: var(--ink-2); }
+.det-h .pos { color: var(--ink-3); }
+.link .fp { grid-column: 2 / -1; font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); }
+.cmp dt, .cmp dd { padding: 6px 0; border-top: 1px solid var(--line); }
 .reg-d { position: sticky; top: 86px; }
 .det-h { padding: 32px 36px 26px; }
 .det-h .meta { margin-bottom: 14px; }
@@ -241,6 +246,19 @@ button { background: none; border: 0; cursor: pointer; }
 .cmp dd { font-family: var(--mono); text-align: right; }
 
 /* ---------------------------------------------------------------- queue, benchmark, audit */
+.qbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 18px; }
+.qbar .search { margin: 0; flex: 1 1 240px; max-width: 360px; }
+.qseg { flex-wrap: wrap; }
+.qseg .count { margin-left: 8px; font-family: var(--mono); font-size: 12px; opacity: .7; }
+.qexp { width: 100%; }
+.qtotal { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-left: auto; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.qtotal b { font-weight: 500; color: var(--ink); }
+.events-c .search { margin: 0 0 14px; max-width: 420px; }
+.events { list-style: none; display: grid; }
+.ev { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.ev:first-child { border-top: 0; }
+.ev .evd { grid-column: 1; font-size: 12.5px; color: var(--ink-3); word-break: break-word; }
+.ev .evt { grid-column: 2; grid-row: 1; font-size: 12px; color: var(--ink-3); }
 .tickets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 18px; }
 .ticket .card-b { display: grid; gap: 14px; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
@@ -327,4 +345,6 @@ button { background: none; border: 0; cursor: pointer; }
   .spec { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .spec dd { margin-bottom: 10px; }
   .filters.row { margin: 0 20px 10px; flex-wrap: wrap; }
+  .qtotal { margin-left: 0; width: 100%; }
+  .qbar .search { max-width: none; }
 }

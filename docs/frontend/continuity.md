@@ -86,3 +86,35 @@ Its 59 C entries are not built.
 **Evidence.** `make verify`: all gates passed (351 tests). Browser suite with `RRG_BROWSER_REQUIRED=1`: 120 passed
 (62 F1 + 16 F2 + 26 F3 + 16 batch 1). axe-core was not run on batch 1's screens: F3's axe run is recorded in its
 evidence, axe is not in the repository, and fetching it needs the owner's approval.
+
+## FE-003: batches 2.1 to 2.3 on batch 1 (2026-12-16)
+
+**Ownership.** The owner gave this session exclusive ownership of batches 2.1 to 2.3 in
+`~/Desktop/revops-gate-ui-adaptation` (`ui/reference-adaptation`). The previous session's uncommitted work was
+committed unchanged as `2c0273f` (kept on `wip/reference-adaptation-c83de5c`) and rebased onto `e6b21c8`.
+
+**Kept from that work.** Register rows show the engine's EUR amount and the finding's position; detail shows each
+source row with its input file fingerprint; compared values follow the language's notation without changing; billing
+queue segments with counts and a search; an in-memory session log in Audit (events of this page only, nothing stored).
+Rebase conflicts resolved for F3: listbox `aria-selected` and roving tab stop (G-09), keys only inside the list (G-08),
+focus keys on every new control that redraws (G-07). Its duplicate `fingerprint` string key renamed `inputFp`.
+
+**The four corrections.**
+1. Exchange rate: every non-EUR finding states the engine's own closing rate (`kpis.fx_closing_rates`, units for
+   1 EUR at `fx_closing_date`), never a rate derived by the viewer. It is shown only when well formed and dated at
+   `as_of_date` (the date the engine converts every finding at, `engine/rules/common.py`); otherwise the screen says
+   the report gives none. The exposure breakdown shows the rate beside each currency.
+2. Traceability: the rate has its own line in the evidence chain (`fx_rates.csv` and its SHA-256), with the
+   `fx_closing_rate` known limit. The queue no longer shows totals the viewer added up.
+3. Aggregation: the queue spans three exposures; it now shows a count per exposure, each linking to that exposure,
+   whose EUR total is the engine's (`summary.at_risk_eur_by_exposure`). No sum across or within exposures.
+4. Colours: the risk colour used for "Report refused" in the session log is removed; the attention pill stays the one
+   accent.
+
+**Evidence.** `make verify`: all gates passed (351 tests). Browser suite: 134 passed (120 + 14 batch 2). Mutation
+checks: restoring the red event colour fails `test_no_unauthorised_accent_in_the_new_patterns`; accepting a rate
+dated off the as-of date fails `test_missing_or_misdated_rate_is_stated_never_derived`. 22 screen states at 390 px,
+EN and FR: no horizontal scroll, no console message. The test checks the shown rate reproduces the engine's EUR amount
+to the cent for every non-EUR currency in the demo.
+
+**Not done.** axe-core not run on the new patterns (not in the repository). Not pushed, no PR, not merged.

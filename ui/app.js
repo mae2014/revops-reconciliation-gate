@@ -85,7 +85,7 @@
       done: "Done", checksPassed: (p, n) => `${p} of ${n} data checks passed`, readLimits: "Read the known limits",
       searchPh: "Search a finding, an account or an owner", filter: "Filter", nOfM: (n, m) => `${n} of ${m} findings`,
       selectOne: "Select a finding on the left.", nextStep: "Next step", inEur: "In EUR, at the closing rate", entityT: "Entity",
-      details: "Details", runTitle: (d) => `Control as of ${d}`, keys: "Use ↑ ↓ to move through the list.",
+      details: "Details", runTitle: (d) => `Control as of ${d}`, keys: "Use ↑ ↓ to move through the list, Home and End to jump to its ends.",
       navControls: "Controls",
       expLead: "Six exposures, each totalled on its own: money owed to the company is never added to money it owes, so there is no grand total. Every amount is unverified until a person reviews it.",
       expNoTotal: "Not additive", expOpen: "Open exposure", expMeaning: "What it means", expDefinition: "How the engine totals it",
@@ -119,6 +119,15 @@
       intIdentT: "Identification", intIdent: "Identified as", intVersion: "Report format and engine", intAuth: "Independent verification",
       intAuthDemo: "Not applicable: synthetic data published with this viewer", intAuthLocal: "Not performed: the viewer cannot establish where a local report came from",
       intSig: "Source signature", intSigNone: "Not available: the engine does not sign its reports", intAuthTag: "Source authenticity not verified",
+      pos: (i, n) => `Finding ${i} of ${n}`, fxRate: (c, r, d) => `1 EUR = ${r} ${c}, closing rate of ${d}`, fxSource: "Rate read from the report (kpis.fx_closing_rates), taken by the engine from fx_rates.csv",
+      fxMissing: (c) => `Converted from ${c} by the engine; the report states no closing rate for ${c}`, fxRateCol: "Closing rate (1 EUR =)",
+      fxLimit: "One closing rate for every date, not the transaction-date rate (known limit fx_closing_rate).",
+      qByExp: "Tickets by exposure", qExpTotal: "EUR totals by exposure, as the engine computed them over all rules",
+      sameCcy: "Already in EUR", inputFp: "Input SHA-256", openAudit: "See every fingerprint in Audit",
+      qAll: "All", qSearch: "Search an account or an entity", qCount: (n) => `${n} tickets`, qNone: "No ticket matches.",
+      sessionT: "This session", sessionS: "What the viewer did since this page opened. Nothing is kept once it closes.",
+      evSearch: "Search the events", evNone: "No event matches.", actor: "Viewer",
+      ev: { demo: "Demo report opened", local: "Local report opened", refused: "Report refused", purge: "Session cleared" },
       situations: { no_cash: "No cash received", partial: "Partial payment", pending_only: "Covered by pending cash",
         overpaid: "Overpaid", paid_in_other_currency: "Paid in another currency" },
     },
@@ -190,7 +199,7 @@
       done: "Fait", checksPassed: (p, n) => `${p} contrôles des données sur ${n} réussis`, readLimits: "Lire les limites connues",
       searchPh: "Chercher un constat, un compte ou un responsable", filter: "Filtrer", nOfM: (n, m) => `${n} constats sur ${m}`,
       selectOne: "Choisissez un constat à gauche.", nextStep: "Prochaine étape", inEur: "En EUR, au taux de clôture", entityT: "Entité",
-      details: "Détails", runTitle: (d) => `Contrôle au ${d}`, keys: "Utilisez ↑ ↓ pour parcourir la liste.",
+      details: "Détails", runTitle: (d) => `Contrôle au ${d}`, keys: "Utilisez ↑ ↓ pour parcourir la liste, Début et Fin pour aller à ses extrémités.",
       navControls: "Contrôles",
       expLead: "Six expositions, chacune totalisée à part : l'argent dû à l'entreprise n'est jamais additionné à celui qu'elle doit, il n'y a donc pas de total général. Chaque montant reste non vérifié tant qu'une personne ne l'a pas revu.",
       expNoTotal: "Non additionnables", expOpen: "Ouvrir l'exposition", expMeaning: "Ce que cela signifie", expDefinition: "Comment le moteur la totalise",
@@ -224,6 +233,15 @@
       intIdentT: "Identification", intIdent: "Identifié comme", intVersion: "Format du rapport et moteur", intAuth: "Vérification indépendante",
       intAuthDemo: "Sans objet : données fictives publiées avec ce viewer", intAuthLocal: "Non effectuée : le viewer ne peut pas établir l'origine d'un rapport local",
       intSig: "Signature de source", intSigNone: "Non disponible : le moteur ne signe pas ses rapports", intAuthTag: "Authenticité de la source non vérifiée",
+      pos: (i, n) => `Constat ${i} sur ${n}`, fxRate: (c, r, d) => `1 EUR = ${r} ${c}, taux de clôture du ${d}`, fxSource: "Taux lu dans le rapport (kpis.fx_closing_rates), pris par le moteur dans fx_rates.csv",
+      fxMissing: (c) => `Converti depuis ${c} par le moteur ; le rapport n'indique pas de taux de clôture pour ${c}`, fxRateCol: "Taux de clôture (1 EUR =)",
+      fxLimit: "Un seul taux de clôture pour toutes les dates, pas celui de la date de transaction (limite connue fx_closing_rate).",
+      qByExp: "Tickets par exposition", qExpTotal: "Totaux EUR par exposition, tels que le moteur les a calculés sur toutes les règles",
+      sameCcy: "Déjà en EUR", inputFp: "SHA-256 de l'entrée", openAudit: "Voir toutes les empreintes dans Audit",
+      qAll: "Tous", qSearch: "Chercher un compte ou une entité", qCount: (n) => `${n} tickets`, qNone: "Aucun ticket ne correspond.",
+      sessionT: "Cette session", sessionS: "Ce que la visionneuse a fait depuis l'ouverture de cette page. Rien n'est conservé à sa fermeture.",
+      evSearch: "Chercher un événement", evNone: "Aucun événement ne correspond.", actor: "Visionneuse",
+      ev: { demo: "Rapport de démo ouvert", local: "Rapport local ouvert", refused: "Rapport refusé", purge: "Session effacée" },
       situations: { no_cash: "Aucun encaissement", partial: "Paiement partiel", pending_only: "Couvert par un encaissement en attente",
         overpaid: "Trop-perçu", paid_in_other_currency: "Payé dans une autre devise" },
       limitText: { fx_closing_rate: "La consolidation en EUR utilise le seul taux de clôture de la date de référence, pas les taux des dates de transaction.",
@@ -370,7 +388,14 @@
 
   const state = { arrival: "first", q: "", sel: null, showFilters: false, lang: "en", view: "overview", run: null, source: null, benchmarks: null,
     filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" }, demoError: null, fileError: null,
-    detail: "", from: "", dataFile: "", proof: null };
+    detail: "", from: "", dataFile: "", proof: null,
+    events: [], qSeg: "", qq: "", evq: "" };
+  // The session log (Audit): what the viewer did since the page opened, kept in memory only and capped.
+  function logEvent(kind, detail) {
+    state.events.unshift({ kind, detail: detail || "", at: new Date() });
+    state.events.length = Math.min(state.events.length, 200);
+  }
+  const logged = (kind, detail) => { logEvent(kind, detail); if (state.view === "audit") render(); };
 
   // ------------------------------------------------------------------ safe DOM helpers
   function el(tag, opts, ...children) {
@@ -421,6 +446,13 @@
   const aggregateText = (v) => (v === undefined || v === "0" ? "0.00" : v);
   // ISO date as the reader writes it: 30/11/2026 in French, 2026-11-30 (unambiguous) in English.
   const date = (iso) => (state.lang === "fr" && /^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso.split("-").reverse().join("/") : iso);
+  // The engine's closing rate for a currency (units for 1 EUR on fx_closing_date), as the report writes it.
+  // Shown only when it is well formed and dated at the as-of date the findings were converted at; never derived here.
+  function closingRate(run, ccy) {
+    const k = run.kpis || {}, r = (k.fx_closing_rates || {})[ccy];
+    return typeof r === "string" && /^\d+(\.\d+)?$/.test(r) && k.fx_closing_date === run.as_of_date ? r : null;
+  }
+  const rateText = (r) => (state.lang === "fr" ? r.replace(".", ",") : r);
   const pct = (v) => (v === null || v === undefined ? "—" : money(v) + " %");
   const num = (v) => Number(v); // bar geometry only: every displayed amount comes from run.json as text
   // An amount with its cents set apart; the text stays exactly the one money() writes.
@@ -590,6 +622,7 @@
     catch (e) { Object.assign(state, before, { fileError: t().badFile + t().renderFail, arrival: null }); render(); }
   }
   function refuse(message) {
+    logEvent("refused", message);
     Object.assign(state, { fileError: message, arrival: null });
     render();
   }
@@ -638,6 +671,7 @@
     if (mine !== intent) return;
     commit({ run, source: "demo", benchmarks: { blind, sample }, demoError: null, fileError: null, arrival: "first", sel: null, q: "", proof,
       filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" }, ...routeFromHash() });
+    if (state.run === run) logged("demo", `run.json · ${run.as_of_date}`);
   }
   function loadFile(file) {
     if (!file) return; // the picker was closed without a file: not an intent
@@ -658,6 +692,7 @@
       if (mine !== intent) return; // a newer intent arrived while the fingerprints were computed
       commit({ run: doc, source: "local", benchmarks: null, fileError: null, demoError: null, arrival: "first", sel: null, q: "", proof,
         filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" } });
+      if (state.run === doc) logged("local", `${clip(file.name)} · ${doc.as_of_date}`);
     };
     r.readAsArrayBuffer(file);
   }
@@ -674,6 +709,7 @@
   }
   function purge() {
     newIntent();
+    logEvent("purge");
     Object.assign(state, { run: null, source: null, benchmarks: null, demoError: null, fileError: null, proof: null,
       filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" } });
     document.getElementById("file-input").value = "";
@@ -964,8 +1000,9 @@
       list.append(el("button", { type: "button", class: "ri " + x.severity, role: "option", "aria-selected": String(cur), tabindex: cur ? 0 : -1,
         "data-fk": `opt:${fid(x)}`,
         on: { click: () => { state.sel = fid(x); render(); } } },
-        el("b", null, `${ruleName(x.rule_id)}${t().colon}${x.account_name || x.entity_id}`),
-        el("span", { class: "s" }, `${x.entity_id} · ${ownerLabel(x.owner)}`),
+        el("span", { class: "ri-h" }, el("b", null, `${ruleName(x.rule_id)}${t().colon}${x.account_name || x.entity_id}`),
+          el("span", { class: "amt" }, money(x.amount_at_risk_reporting_eur, "EUR"))),
+        el("span", { class: "s" }, el("span", { class: "mono" }, x.entity_id), ` · ${ownerLabel(x.owner)}`),
         el("span", { class: "tags" }, sevTag(x.severity), el("span", { class: "tag" }, exposureName(x.exposure)))));
     }
     const left = el("section", { class: "card reg-l" },
@@ -979,7 +1016,9 @@
       el("div", { class: "reg-c", "aria-live": "polite" }, el("span", null, t().nOfM(rows.length, run.findings.length))),
       rows.length ? list : el("p", { class: "note" }, t().noMatch));
     const x = rows.find((r) => fid(r) === state.sel);
-    out.push(el("div", { class: "reg" }, left, el("section", { class: "card reg-d" }, ...(x ? detail(x) : [el("div", { class: "det-h" }, el("p", null, t().selectOne))]))));
+    const at = x ? rows.indexOf(x) + 1 : 0;
+    out.push(el("div", { class: "reg" }, left, el("section", { class: "card reg-d", "aria-label": x ? t().pos(at, rows.length) : null },
+      ...(x ? detail(x, at, rows.length) : [el("div", { class: "det-h" }, el("p", null, t().selectOne))]))));
     return out;
   }
   // Selection follows focus: ↑ ↓ to the previous or next option, Home and End to the ends; never wraps.
@@ -991,25 +1030,56 @@
     state.sel = fid(rows[to]); render();
     const cur = document.querySelector('.ri[aria-selected="true"]'); if (cur) cur.focus();
   }
-  function detail(x) {
+  // A compared value is shown as the engine wrote it; only its notation follows the language (decimal comma, day first).
+  function comparedText(v) {
+    if (v === null || v === undefined) return "—";
+    if (typeof v === "string" && /^-?\d+\.\d{2}$/.test(v)) return money(v);
+    if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) return date(v);
+    return typeof v === "object" ? JSON.stringify(v) : String(v);
+  }
+  // How the EUR figure was obtained: the engine's closing rate, or a plain statement that the report gives none.
+  // The viewer never converts, so the EUR figure stays the engine's own text.
+  function fxNote(x) {
+    if (x.currency === "EUR") return [el("p", { class: "x" }, t().sameCcy)];
+    const r = closingRate(state.run, x.currency);
+    return [el("p", { class: "x fx" }, r ? t().fxRate(x.currency, rateText(r), date(state.run.kpis.fx_closing_date)) : t().fxMissing(x.currency))];
+  }
+  // The rate's own line in the evidence chain: fx_rates.csv and its fingerprint, then the method's limit.
+  function fxLink(x) {
+    const run = state.run, r = x.currency === "EUR" ? null : closingRate(run, x.currency);
+    if (!r) return [];
+    const h = ((run.audit_trail || {}).inputs || {})["fx_rates.csv"];
+    return [el("div", { class: "link" }, el("span", { class: "k" }, t().source.fx), el("b", null, `EUR/${x.currency} · ${date(run.kpis.fx_closing_date)}`),
+      el("span", { class: "w" }, "fx_rates.csv"), h ? el("span", { class: "fp", title: h }, `${t().inputFp} ${h.slice(0, 12)}…`) : null),
+      el("p", { class: "note" }, `${t().fxSource}. ${t().fxLimit}`)];
+  }
+  function detail(x, at, of) {
     const c = (x.evidence || {}).compared || {};
+    const inputs = (state.run.audit_trail || {}).inputs || {};
+    // Lineage: finding -> source row (file:line) -> the input file's fingerprint, the same one Audit lists.
     const sourceRows = el("div", { class: "chain" });
     for (const src of (x.evidence || {}).sources || []) {
       const kind = SOURCE_KIND[src.file] || "";
+      const h = inputs[src.file];
       sourceRows.append(el("div", { class: "link" }, el("span", { class: "k" }, (t().source || {})[kind] || src.file), el("b", null, src.key),
-        el("span", { class: "w" }, `${src.file}:${src.line}`)));
+        el("span", { class: "w" }, `${src.file}:${src.line}`),
+        h ? el("span", { class: "fp", title: h }, `${t().inputFp} ${h.slice(0, 12)}…`) : null));
     }
+    sourceRows.append(...fxLink(x));
+    if (Object.keys(inputs).length) sourceRows.append(el("div", null, button(t().openAudit, "sm ghost", () => setView("audit"))));
     const cmp = el("dl", { class: "cmp" });
-    for (const [k, v] of Object.entries(c)) cmp.append(el("dt", null, k), el("dd", null, v === null ? "—" : String(v)));
+    for (const [k, v] of Object.entries(c)) cmp.append(el("dt", null, k), el("dd", null, comparedText(v)));
     return [
       el("div", { class: "det-h" },
-        el("p", { class: "meta" }, `${ruleCode(x.rule_id)} · ${exposureName(x.exposure)}`, el("span", { "aria-hidden": "true" }, "·"), `${t().owner} ${ownerLabel(x.owner)}`),
+        el("p", { class: "meta" }, el("span", { class: "pos", "aria-live": "polite" }, t().pos(at, of)), el("span", { "aria-hidden": "true" }, "·"),
+          `${ruleCode(x.rule_id)} · ${exposureName(x.exposure)}`, el("span", { "aria-hidden": "true" }, "·"), `${t().owner} ${ownerLabel(x.owner)}`),
         el("h3", null, ruleName(x.rule_id)),
         el("p", { class: "lead" }, `${x.account_name || "—"} · ${x.entity_id}${x.deal_id && x.deal_id !== x.entity_id ? " · " + x.deal_id : ""}`),
         el("div", { class: "tags" }, sevTag(x.severity), el("span", { class: "tag" }, x.currency), x.account_executive ? el("span", { class: "tag" }, x.account_executive) : null)),
       el("div", { class: "tiles" },
         el("div", { class: "tile" }, el("p", { class: "l" }, t().amount), el("p", { class: "v crit" }, money(x.amount_at_risk, x.currency))),
-        el("div", { class: "tile" }, el("p", { class: "l" }, t().inEur), el("p", { class: "v" }, money(x.amount_at_risk_reporting_eur, "EUR"))),
+        el("div", { class: "tile" }, el("p", { class: "l" }, t().inEur), el("p", { class: "v" }, money(x.amount_at_risk_reporting_eur, "EUR")),
+          ...fxNote(x)),
         el("div", { class: "tile" }, el("p", { class: "l" }, t().entityT), el("p", { class: "v" }, x.entity_id), el("p", { class: "x" }, x.deal_id || ""))),
       el("div", { class: "sec" }, el("h4", null, t().nextStep), el("p", { class: "action" }, action(x.recommended_action)),
         el("div", { class: "pills" }, button(`${ruleCode(x.rule_id)} · ${t().views.controls}`, "sm", () => setView("controls", { detail: x.rule_id })),
@@ -1023,8 +1093,29 @@
   // ------------------------------------------------------------------ billing support queue
   function viewQueue() {
     const out = head(t().views.queue, t().queueLead, button(t().openRegister, "primary", () => openFinding(null)));
-    const items = state.run.findings.filter((f) => f.rule_id === "R4_FAILED_PAYMENT_DUNNING" || f.rule_id === "R5_INVOICE_CASH_GAP").sort(byEur);
-    if (!items.length) { out.push(el("p", { class: "empty" }, t().queueEmpty)); return out; }
+    const QUEUE_RULES = ["R4_FAILED_PAYMENT_DUNNING", "R5_INVOICE_CASH_GAP"];
+    const all = state.run.findings.filter((f) => QUEUE_RULES.includes(f.rule_id)).sort(byEur);
+    if (!all.length) { out.push(el("p", { class: "empty" }, t().queueEmpty)); return out; }
+    // Segments with their counts, a search, and the total of what is shown (ref. review queue): read-only, no status to set.
+    if (!QUEUE_RULES.includes(state.qSeg)) state.qSeg = "";
+    const q = state.qq.trim().toLowerCase();
+    const items = all.filter((x) => (!state.qSeg || x.rule_id === state.qSeg)
+      && (!q || [x.account_name, x.entity_id, x.deal_id, ownerLabel(x.owner)].join(" ").toLowerCase().includes(q)));
+    const seg = el("div", { class: "seg qseg", role: "group", "aria-label": t().views.queue },
+      ...[["", t().qAll, all.length], ...QUEUE_RULES.map((r) => [r, ruleName(r), all.filter((x) => x.rule_id === r).length])].map(([r, label, n]) =>
+        el("button", { type: "button", "aria-pressed": String(state.qSeg === r), "data-fk": `qseg:${r}`, on: { click: () => { state.qSeg = r; render(); } } },
+          label, el("span", { class: "count" }, n))));
+    const input = el("input", { type: "search", placeholder: t().qSearch, "aria-label": t().qSearch, value: state.qq, "data-fk": "qsearch" });
+    input.addEventListener("input", () => { state.qq = input.value; render(); const n = document.querySelector(".qbar .search input"); if (n) n.setSelectionRange(n.value.length, n.value.length); });
+    // The queue mixes collections (R4) with R5's exposures, so it shows no amount total of its own: a count per
+    // exposure, and a link to that exposure, where the total is the engine's (summary.at_risk_eur_by_exposure).
+    const byExp = countsBy(items, "exposure");
+    const totals = EXPOSURE_KEYS.filter((e) => byExp[e]).map((e) => button(`${exposureName(e)} · ${byExp[e]}`, "sm",
+      () => setView("exposure", { detail: e, from: "" })));
+    out.push(el("div", { class: "qbar" }, seg, el("label", { class: "search" }, ico("M7 12.5a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11Zm4-1.5 3.5 3.5"), input),
+      el("p", { class: "qtotal", "aria-live": "polite" }, el("b", null, t().qCount(items.length))),
+      totals.length ? el("div", { class: "pills qexp", role: "group", "aria-label": t().qExpTotal }, ...totals) : null));
+    if (!items.length) { out.push(el("p", { class: "note" }, t().qNone)); return out; }
     const list = el("div", { class: "tickets" });
     for (const x of items) {
       const c = (x.evidence || {}).compared || {};
@@ -1087,6 +1178,20 @@
     const card = (title, body, sub) => el("section", { class: "card c-12 rv" }, el("div", { class: "card-h" }, el("div", null, el("div", { class: "card-t" }, title),
       sub ? el("div", { class: "card-s" }, sub) : null)), body);
     const grid = el("div", { class: "grid" });
+    // The session log (ref. audit log): search, actor, event, one line of detail, time. In memory only.
+    const evq = state.evq.trim().toLowerCase();
+    const evs = state.events.filter((e) => !evq || `${t().ev[e.kind]} ${e.detail}`.toLowerCase().includes(evq));
+    const evInput = el("input", { type: "search", placeholder: t().evSearch, "aria-label": t().evSearch, value: state.evq, "data-fk": "evsearch" });
+    evInput.addEventListener("input", () => { state.evq = evInput.value; render(); const n = document.querySelector(".events-c .search input"); if (n) n.setSelectionRange(n.value.length, n.value.length); });
+    const fmtTime = (d) => d.toLocaleTimeString(state.lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const evList = el("ol", { class: "events" }, ...evs.map((e) => el("li", { class: "ev " + e.kind },
+      el("p", null, el("b", null, t().actor), " – ", el("span", { class: "evk" }, t().ev[e.kind])),
+      e.detail ? el("p", { class: "evd" }, e.detail) : null,
+      el("p", { class: "evt mono" }, fmtTime(e.at)))));
+    grid.append(el("section", { class: "card c-12 rv events-c" },
+      el("div", { class: "card-h" }, el("div", null, el("div", { class: "card-t" }, t().sessionT), el("div", { class: "card-s" }, t().sessionS))),
+      el("div", { class: "card-b" }, el("label", { class: "search" }, ico("M7 12.5a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11Zm4-1.5 3.5 3.5"), evInput),
+        evs.length ? evList : el("p", { class: "note" }, t().evNone))));
     if (run.policy) {
       const tb = el("tbody");
       for (const [k, v] of Object.entries(run.policy)) tb.append(el("tr", null, el("td", { class: "mono" }, k), el("td", { class: "num" }, v)));
@@ -1173,8 +1278,12 @@
       list.length ? button(t().openN(list.length), "primary", () => openPopulation({ exposure: e }, from)) : null);
     if (run.status !== "ok") return out.concat(notRun());
     const ccy = el("tbody");
-    for (const c of CURRENCIES) ccy.append(el("tr", null, el("td", null, c), el("td", { class: "num" }, String(list.filter((f) => f.currency === c).length)),
-      el("td", { class: "num" }, amount(run.kpis.by_currency[c][kpi], c))));
+    for (const c of CURRENCIES) {
+      const r = c === "EUR" ? null : closingRate(run, c);
+      ccy.append(el("tr", null, el("td", null, c), el("td", { class: "num" }, String(list.filter((f) => f.currency === c).length)),
+        el("td", { class: "num mono" }, c === "EUR" ? "—" : r ? rateText(r) : "—"),
+        el("td", { class: "num" }, amount(run.kpis.by_currency[c][kpi], c))));
+    }
     const rules = el("tbody"), n = countsBy(list, "rule_id");
     for (const r of RULES.filter((x) => n[x])) rules.append(goRow(() => openPopulation({ exposure: e, rule: r }, from),
       el("td", null, ...ruleLabel(r)), el("td", null, ownerLabel(RULE_SPEC[r].owner)), el("td", { class: "num" }, String(n[r]))));
@@ -1183,7 +1292,7 @@
       el("div", { class: "tile" }, el("p", { class: "l" }, t().statFindings), el("p", { class: "v" }, String(list.length)), el("div", { class: "x" }, sevSplit(list))),
       el("div", { class: "tile" }, el("p", { class: "l" }, t().expDefinition), el("p", { class: "x" }, state.lang === "fr" ? KPI_DEFS_FR[kpi] : ((run.kpi_definitions || {})[kpi] || "")))));
     out.push(el("div", { class: "grid" },
-      card(t().expByCcy, t().expByCcyS, table(el("thead", null, el("tr", null, el("th", null, t().currency), el("th", { class: "num" }, t().count), el("th", { class: "num" }, t().amount))), ccy), "c-6"),
+      card(t().expByCcy, t().expByCcyS, table(el("thead", null, el("tr", null, el("th", null, t().currency), el("th", { class: "num" }, t().count), el("th", { class: "num" }, t().fxRateCol), el("th", { class: "num" }, t().amount))), ccy), "c-6"),
       card(t().expByRule, null, list.length ? table(el("thead", null, el("tr", null, el("th", null, t().rule), el("th", null, t().ctlOwner), el("th", { class: "num" }, t().count))), rules)
         : el("p", { class: "card-b note" }, t().expNone), "c-6"),
       list.length ? card(t().expLargest, null, findingsTable(list, from), "c-12") : null));
