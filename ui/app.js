@@ -290,6 +290,9 @@
     const dec = d !== undefined ? (state.lang === "fr" ? "," : ".") + d : "";
     return `${neg ? "−" : ""}${grouped}${dec}${ccy ? " " + ccy : ""}`;
   }
+  // A summary aggregate as shown: the engine's legacy "0" (or an absent key), accepted only for an empty
+  // category (docs/viewer-acceptance.md §5), is displayed as 0.00. The report itself is not changed.
+  const aggregateText = (v) => (v === undefined || v === "0" ? "0.00" : v);
   // ISO date as the reader writes it: 30/11/2026 in French, 2026-11-30 (unambiguous) in English.
   const date = (iso) => (state.lang === "fr" && /^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso.split("-").reverse().join("/") : iso);
   const pct = (v) => (v === null || v === undefined ? "—" : money(v) + " %");
@@ -317,7 +320,11 @@
   function clip(v) {
     let text;
     try { text = typeof v === "string" ? JSON.stringify(v) : String(JSON.stringify(v)); } catch (e) { text = typeof v; }
-    text = text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "");
+    return bounded(text);
+  }
+  // Any text put in a refusal, imported or computed from imported amounts: at most 40 characters.
+  function bounded(text) {
+    text = String(text).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "");
     return text.length > 40 ? text.slice(0, 39) + "…" : text;
   }
   const centsText = (c) => { const neg = c < 0n, a = neg ? -c : c; return `${neg ? "-" : ""}${a / 100n}.${String(a % 100n).padStart(2, "0")}`; };
@@ -411,14 +418,16 @@
     for (const e of EXPOSURE_KEYS) {
       const v = s.at_risk_eur_by_exposure[e];
       const empty = !doc.findings.some((f) => f.exposure === e);
+      agree(v !== undefined || empty, `summary.at_risk_eur_by_exposure.${e} is missing but findings exist`);
       const got = v === undefined ? 0n : aggregate(v, empty, `summary.at_risk_eur_by_exposure.${e}`);
-      agree(got === byExp[e], `summary.at_risk_eur_by_exposure.${e} is ${clip(v)}, the findings add up to ${centsText(byExp[e])}`);
+      agree(got === byExp[e], `summary.at_risk_eur_by_exposure.${e} is ${clip(v)}, the findings add up to ${bounded(centsText(byExp[e]))}`);
     }
     check(isObj(s.at_risk_eur_by_rule) && Object.keys(s.at_risk_eur_by_rule).every((k) => RULES.includes(k)), "summary.at_risk_eur_by_rule");
     for (const r of RULES) {
       const v = s.at_risk_eur_by_rule[r];
+      agree(v !== undefined || !rulesN[r], `summary.at_risk_eur_by_rule.${r} is missing but findings exist`);
       const got = v === undefined ? 0n : aggregate(v, !rulesN[r], `summary.at_risk_eur_by_rule.${r}`);
-      agree(got === (byRule[r] || 0n), `summary.at_risk_eur_by_rule.${r} is ${clip(v)}, the findings add up to ${centsText(byRule[r] || 0n)}`);
+      agree(got === (byRule[r] || 0n), `summary.at_risk_eur_by_rule.${r} is ${clip(v)}, the findings add up to ${bounded(centsText(byRule[r] || 0n))}`);
     }
 
     const k = doc.kpis;
@@ -596,7 +605,7 @@
 
   // ------------------------------------------------------------------ overview
   function decidePanel(run) {
-    const leak = (run.summary.at_risk_eur_by_exposure || {}).revenue_leakage || "0.00";
+    const leak = aggregateText((run.summary.at_risk_eur_by_exposure || {}).revenue_leakage);
     const high = run.findings.filter((f) => f.severity === "High").length;
     const top = [...run.findings].sort(byEur).slice(0, 4);
     return el("section", { class: "decide rv" },
@@ -613,7 +622,7 @@
     const stat = (dot, label, value, todo, fn) => el("div", { class: "stat rv" },
       el("span", { class: "l" }, el("i", { class: "dot-" + dot }), label), value,
       el("span", { class: "x" }, el("b", null, t().todo), " · ", el("button", { type: "button", on: { click: fn } }, todo)));
-    const [i, d] = money((run.summary.at_risk_eur_by_exposure || {}).revenue_leakage || "0.00").split(state.lang === "fr" ? "," : ".");
+    const [i, d] = money(aggregateText((run.summary.at_risk_eur_by_exposure || {}).revenue_leakage)).split(state.lang === "fr" ? "," : ".");
     return el("div", { class: "stats" },
       stat("warn", t().statExposure, el("span", { class: "v" }, i, el("small", { class: "dec" }, `${state.lang === "fr" ? "," : "."}${d} EUR`)), t().todoLargest, () => openFinding([...run.findings].sort(byEur)[0])),
       stat("crit", t().statFindings, el("span", { class: "v" }, String(run.findings.length)), t().todoRegister, () => openFinding(null)),
@@ -629,7 +638,7 @@
     const by = run.summary.at_risk_eur_by_exposure || {}, all = BigInt(run.findings.length);
     const tb = el("tbody");
     for (const [e] of EXPOSURES) {
-      const v = by[e] || "0.00", n = run.findings.filter((f) => f.exposure === e).length, share = shareOf(BigInt(n), all);
+      const v = aggregateText(by[e]), n = run.findings.filter((f) => f.exposure === e).length, share = shareOf(BigInt(n), all);
       const go = () => { state.filters = { severity: "", rule: "", currency: "", owner: "", exposure: e }; state.sel = null; setView("exceptions"); };
       tb.append(el("tr", { class: n ? "go" : null, tabindex: n ? 0 : null, on: n ? { click: go, keydown: (ev) => { if (ev.key === "Enter") go(); } } : null },
         el("td", null, el("span", { class: "t" }, exposureName(e)), el("span", { class: "sm" }, t().findingsN(n))),
@@ -900,7 +909,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     for (const b of document.querySelectorAll("[data-view]")) b.addEventListener("click", () => setView(b.dataset.view));
     for (const b of document.querySelectorAll("[data-lang]")) b.addEventListener("click", () => { state.lang = b.dataset.lang; render(); });
-    document.getElementById("file-input").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) loadFile(f); });
+    document.getElementById("file-input").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) loadFile(f); });
     document.getElementById("demo-btn").addEventListener("click", () => { state.arrival = "first"; openDemo(); });
     document.getElementById("purge-btn").addEventListener("click", purge);
     document.getElementById("attn").addEventListener("click", () => { state.view = "exceptions"; state.arrival = "down"; openFinding([...state.run.findings].sort(byEur)[0]); });

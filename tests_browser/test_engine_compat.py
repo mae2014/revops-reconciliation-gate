@@ -10,6 +10,7 @@ its data came from (docs/viewer-acceptance.md §8).
 from __future__ import annotations
 
 import copy
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -29,7 +30,8 @@ def reports(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any
 def accept(page: Any, tmp_path: Path, doc: dict[str, Any], as_of: str = "2026-10-31") -> None:
     """Import `doc` under a distinct as_of date and wait until it is the active report."""
     import_file(page, write(tmp_path, "r.json", other_date(doc, as_of)))
-    page.locator("#run-title", has_text=as_of).wait_for()
+    y, m, d = as_of.split("-")
+    page.locator("#run-title", has_text=re.compile(f"{as_of}|{d}/{m}/{y}")).wait_for()
 
 
 def refused(page: Any, tmp_path: Path, doc: Any) -> str:
@@ -202,3 +204,101 @@ def test_blocked_report_at_the_anomalies_limit_loads_in_bounded_time(
     )
     assert took < 15
     assert not page.errors, page.errors
+
+
+# ------------------------------------------------------------------------------- PR #23 review (CodeRabbit)
+def _zero_value_report(reports: Any) -> dict[str, Any]:
+    """The one-exposure engine report with its single finding priced at 0.00 EUR, rebalanced."""
+    doc = copy.deepcopy(reports["one_exposure"])
+    f = doc["findings"][0]
+    f["amount_at_risk"] = f["amount_at_risk_reporting_eur"] = "0.00"
+    doc["summary"]["at_risk_eur_by_exposure"][f["exposure"]] = "0.00"
+    doc["summary"]["at_risk_eur_by_rule"][f["rule_id"]] = "0.00"
+    for block in [doc["kpis"]["consolidated_eur"], *doc["kpis"]["by_currency"].values()]:
+        block["revenue_leakage_at_risk"] = "0.00"
+    return doc
+
+
+@pytest.mark.parametrize("outcome", ["accepted", "refused"])
+def test_file_input_is_reset_after_each_import(
+    page: Any, base_url: str, tmp_path: Path, reports: Any, outcome: str
+) -> None:
+    """A browser fires no change event for the same file twice unless the input was emptied."""
+    open_viewer(page, base_url)
+    if outcome == "accepted":
+        accept(page, tmp_path, reports["zero_findings"])
+    else:
+        refused(page, tmp_path, {"schema_version": "2.0"})
+    assert page.eval_on_selector("#file-input", "n => n.value") == ""
+    assert page.eval_on_selector("#file-input", "n => n.files.length") == 0
+
+
+def test_zero_value_category_with_its_aggregates_is_accepted(
+    page: Any, base_url: str, tmp_path: Path, reports: Any
+) -> None:
+    open_viewer(page, base_url)
+    accept(page, tmp_path, _zero_value_report(reports))
+    assert not page.errors, page.errors
+
+
+@pytest.mark.parametrize("table", ["at_risk_eur_by_exposure", "at_risk_eur_by_rule"])
+def test_missing_aggregate_for_a_populated_category_is_refused(
+    page: Any, base_url: str, tmp_path: Path, reports: Any, table: str
+) -> None:
+    doc = _zero_value_report(reports)
+    f = doc["findings"][0]
+    del doc["summary"][table][f["exposure"] if table.endswith("exposure") else f["rule_id"]]
+    open_viewer(page, base_url)
+    assert "financial consistency" in refused(page, tmp_path, doc)
+
+
+@pytest.mark.parametrize("table", ["at_risk_eur_by_exposure", "at_risk_eur_by_rule"])
+def test_missing_aggregate_for_an_empty_category_is_accepted(
+    page: Any, base_url: str, tmp_path: Path, reports: Any, table: str
+) -> None:
+    doc = copy.deepcopy(reports["one_exposure"])
+    del doc["summary"][table]["collections" if table.endswith("exposure") else "R8_DUPLICATE_INVOICE"]
+    open_viewer(page, base_url)
+    accept(page, tmp_path, doc)
+
+
+def test_refusal_bounds_a_computed_total(page: Any, base_url: str, tmp_path: Path, reports: Any) -> None:
+    doc = copy.deepcopy(reports["one_exposure"])
+    f = doc["findings"][0]
+    f["amount_at_risk"] = f["amount_at_risk_reporting_eur"] = "9" * 5000 + ".00"  # canonical, absurdly long
+    open_viewer(page, base_url)
+    alert = refused(page, tmp_path, doc)
+    assert "financial consistency" in alert
+    assert len(alert) < 400, len(alert)
+    assert "9" * 60 not in alert
+
+
+@pytest.mark.parametrize(("lang", "zero"), [("en", "0.00 EUR"), ("fr", "0,00 EUR")])
+def test_legacy_zero_is_displayed_with_two_decimals(  # noqa: PLR0917 - pytest fixtures and parameters
+    page: Any, base_url: str, tmp_path: Path, reports: Any, lang: str, zero: str
+) -> None:
+    doc = reports["zero_findings"]
+    assert doc["summary"]["at_risk_eur_by_exposure"]["revenue_leakage"] == "0"
+    open_viewer(page, base_url, lang)
+    accept(page, tmp_path, doc)
+    text = page.inner_text("main").replace(NNBSP, " ")
+    assert "undefined" not in text
+    assert page.inner_text(".stats .v >> nth=0").replace("\n", "") == zero
+    assert page.inner_text(".decide h3").startswith(zero)
+    cells = page.locator(".card:has(th[colspan='2']) tbody tr td:last-child").all_inner_texts()
+    assert len(cells) == 6, cells
+    assert all(c.replace("\n", "") == zero for c in cells), cells
+
+
+def test_refusal_bounds_a_computed_rule_total(page: Any, base_url: str, tmp_path: Path, reports: Any) -> None:
+    """Exposure totals agree; only the rule total disagrees, so the rule message is the one shown."""
+    doc = copy.deepcopy(reports["one_exposure"])
+    f = doc["findings"][0]
+    huge = "9" * 5000 + ".00"
+    f["amount_at_risk"] = f["amount_at_risk_reporting_eur"] = huge
+    doc["summary"]["at_risk_eur_by_exposure"][f["exposure"]] = huge
+    open_viewer(page, base_url)
+    alert = refused(page, tmp_path, doc)
+    assert "at_risk_eur_by_rule" in alert
+    assert len(alert) < 400, len(alert)
+    assert "9" * 60 not in alert

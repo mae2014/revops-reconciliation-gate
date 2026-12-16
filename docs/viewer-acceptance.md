@@ -14,7 +14,8 @@ G-04, G-05, G-06, G-18, G-21 of the G01-P03 frontend audit). The report contract
 2. A response that arrives for a superseded intent (a slow demo fetch, a slow file read) is discarded.
    It never replaces a newer report and never restores a cleared session.
 3. Closing the file picker without a file is not an intent: nothing changes.
-4. The file input is reset after each import, so the same file can be imported again.
+4. The file input is emptied as soon as the selected file is captured, whether the import is then
+   accepted or refused, so the same file can be imported again without clearing the session.
 
 ## 2. Atomic state
 
@@ -26,7 +27,8 @@ G-04, G-05, G-06, G-18, G-21 of the G01-P03 frontend audit). The report contract
    **file** (it could not be read or is not JSON). Acceptance is never a statement about where the data
    came from (section 8).
 4. A refusal quotes an imported value only clipped: at most 40 characters, JSON-quoted, with control and
-   line-separator characters removed. A message never echoes an imported field at full length.
+   line-separator characters removed. A total the viewer computed from imported amounts is bounded the
+   same way. A message never carries an imported or derived value at full length.
 5. If drawing an accepted report fails anyway, the previous state is restored and the failure is shown
    the same way.
 6. Both kinds of valid report are accepted: `status: "ok"` (findings, summary, KPIs) and
@@ -66,6 +68,8 @@ G-04, G-05, G-06, G-18, G-21 of the G01-P03 frontend audit). The report contract
    that exposure or rule. `"0"` where findings exist is a financial-consistency refusal. Every other
    form (`"0.0"`, `"00"`, `"-0"`, `"0.000"`, `"0,00"`, `"1e2"`, padded text) is a structure refusal.
    KPIs and finding amounts never use the legacy form (`money()` always writes two decimals).
+   An accepted `"0"` (or absent key) is displayed as `0.00 EUR` in English and `0,00 EUR` in French;
+   the report itself is not rewritten.
 4. `net_collection_rate_pct` is text with two decimals, or null when nothing is due.
 5. Amounts are compared and sorted as exact integer cents, never as binary floating point.
 
@@ -77,9 +81,10 @@ owes". The viewer checks, to the cent:
 
 1. `summary.findings` equals the number of findings; `by_rule` and `by_severity` equal the counts.
 2. `at_risk_eur_by_exposure[e]` equals the sum of `amount_at_risk_reporting_eur` over findings of
-   exposure `e`, for each of the six exposures (a missing key counts as zero findings only if no
-   finding has that exposure).
-3. `at_risk_eur_by_rule[r]` equals the same sum over findings of rule `r`.
+   exposure `e`, for each of the six exposures. A key may be absent only if no finding has that
+   exposure; a populated category needs its key, even when its findings total `0.00`.
+3. `at_risk_eur_by_rule[r]` equals the same sum over findings of rule `r`, with the same rule for an
+   absent key.
 4. Each consolidated exposure KPI equals its exposure total (`revenue_leakage_at_risk`,
    `customer_liability_at_risk`, `to_verify_amount`, `collections_at_risk`, `unapplied_cash_amount`,
    `billing_integrity_at_risk`).
