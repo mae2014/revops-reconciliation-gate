@@ -156,7 +156,7 @@
       details: "Détails", runTitle: (d) => `Contrôle au ${d}`, keys: "Utilisez ↑ ↓ pour parcourir la liste.",
       situations: { no_cash: "Aucun encaissement", partial: "Paiement partiel", pending_only: "Couvert par un encaissement en attente",
         overpaid: "Trop-perçu", paid_in_other_currency: "Payé dans une autre devise" },
-      limits: { fx_closing_rate: "La consolidation en EUR utilise le seul taux de clôture de la date de référence, pas les taux des dates de transaction.",
+      limitText: { fx_closing_rate: "La consolidation en EUR utilise le seul taux de clôture de la date de référence, pas les taux des dates de transaction.",
         no_dunning_history: "R4 voit le statut actuel de la facture, pas l'historique des relances.",
         no_revenue_recognition: "Les ARR sont des rythmes de facturation, pas du chiffre d'affaires IFRS 15 / ASC 606.",
         no_ml: "Aucun apprentissage automatique : chaque constat vient d'une règle écrite et testée.",
@@ -890,7 +890,7 @@
       trail.note ? (state.lang === "fr" ? t().trailNote : trail.note) : null));
     grid.append(card(t().privacy, el("div", { class: "card-b" }, el("p", null, run.privacy && run.privacy.pii_redaction ? `${t().redacted} ${run.privacy.salt_fingerprint}).` : t().notRedacted))));
     const lim = el("tbody");
-    for (const l of run.known_limits || []) lim.append(el("tr", null, el("td", { class: "mono" }, l.id), el("td", null, state.lang === "fr" && t().limits[l.id] ? t().limits[l.id] : l.description)));
+    for (const l of run.known_limits || []) lim.append(el("tr", null, el("td", { class: "mono" }, l.id), el("td", null, state.lang === "fr" && t().limitText[l.id] ? t().limitText[l.id] : l.description)));
     grid.append(card(t().limits, table(lim)));
     out.push(grid, el("p", { class: "note" }, (run.disclaimer || {})[state.lang] || ""));
     return out;

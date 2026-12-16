@@ -100,7 +100,7 @@ def test_every_known_limit_and_situation_is_labelled_in_both_languages() -> None
     from engine.report import KNOWN_LIMITS  # noqa: PLC0415
 
     js = (UI / "app.js").read_text(encoding="utf-8")
-    fr_limits = js[js.index("limits: { fx_closing_rate") : js.index("trailNote:")]
+    fr_limits = js[js.index("limitText: { fx_closing_rate") : js.index("trailNote:")]
     for limit in KNOWN_LIMITS:
         assert f"{limit['id']}:" in fr_limits, limit["id"]
     for situations in re.findall(r"situations: \{(.+?)\}", js, re.S):
@@ -187,3 +187,50 @@ def test_stylesheet_follows_the_design_system() -> None:
         assert f"{token}: {value};" in css, token
     assert "prefers-reduced-motion" in css
     assert ' style="' not in (UI / "index.html").read_text(encoding="utf-8")
+
+
+# ---- F2 (G-01): no translation key is silently overridden ------------------------------------------
+def _object_keys_by_literal(source: str) -> list[tuple[int, list[str]]]:
+    """Keys of every object literal in a JS source made of object literals, strings and arrow functions.
+
+    A duplicate key in a JS object literal is legal and the last one wins, so `T.fr.limits` once replaced
+    the card title "Limites connues" by a map and the French audit view showed "[object Object]" (G-01).
+    """
+    frames: list[tuple[int, list[str]]] = []
+    done: list[tuple[int, list[str]]] = []
+    i, n, expect_key = 0, len(source), False
+    while i < n:
+        ch = source[i]
+        if ch in "\"'`":
+            end = i + 1
+            while source[end] != ch:
+                end += 2 if source[end] == "\\" else 1
+            i = end + 1
+            continue
+        if ch == "{":
+            frames.append((i, []))
+            expect_key = True
+        elif ch == "}":
+            done.append(frames.pop())
+            expect_key = False
+        elif ch == ",":
+            expect_key = True
+        elif expect_key and not ch.isspace():
+            m = re.match(r"(\w+)\s*:", source[i:])
+            if m and frames:
+                frames[-1][1].append(m.group(1))
+                i += m.end()
+            expect_key = False
+            continue
+        i += 1
+    assert not frames, "unbalanced braces"
+    return done
+
+
+def test_no_duplicate_key_in_the_translation_tables() -> None:
+    js = (UI / "app.js").read_text(encoding="utf-8")
+    for start, end in (("  const T = {", "  const RULE_NAMES"), ("  const RULE_NAMES = {", "  const OWNERS_FR")):
+        block = js[js.index(start) + len(start) - 1 : js.index(end)].rstrip().rstrip(";")
+        for at, keys in _object_keys_by_literal(block):
+            dupes = sorted({k for k in keys if keys.count(k) > 1})
+            assert not dupes, f"duplicate keys {dupes} in the object literal at offset {at}"
