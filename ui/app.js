@@ -609,6 +609,9 @@
       state.fileError ? el("p", { class: "alert", role: "alert" }, state.fileError) : null,
     ];
   }
+  // A row that opens something is operated through a real button in its first cell (Enter and Space, one
+  // tab stop); its click bubbles to the row's own handler, so the whole row stays clickable (G-10).
+  const rowButton = (content) => el("button", { type: "button", class: "row-btn" }, content);
   const button = (label, cls, fn) => el("button", { type: "button", class: "btn " + cls, on: { click: fn } }, label);
   function openFinding(f) {
     state.sel = f ? f.id || f.entity_id + f.rule_id : null;
@@ -655,8 +658,9 @@
     for (const [e] of EXPOSURES) {
       const v = aggregateText(by[e]), n = run.findings.filter((f) => f.exposure === e).length, share = shareOf(BigInt(n), all);
       const go = () => { state.filters = { severity: "", rule: "", currency: "", owner: "", exposure: e }; state.sel = null; setView("exceptions"); };
-      tb.append(el("tr", { class: n ? "go" : null, tabindex: n ? 0 : null, on: n ? { click: go, keydown: (ev) => { if (ev.key === "Enter") go(); } } : null },
-        el("td", null, el("span", { class: "t" }, exposureName(e)), el("span", { class: "sm" }, t().findingsN(n))),
+      const label = [el("span", { class: "t" }, exposureName(e)), el("span", { class: "sm" }, t().findingsN(n))];
+      tb.append(el("tr", { class: n ? "go" : null, on: n ? { click: go } : null },
+        el("td", null, n ? rowButton(label) : label),
         el("td", null, ticks(share)),
         el("td", { class: "num" }, `${money(share)} %`),
         el("td", { class: "num" }, amount(v, "EUR"))));
@@ -688,8 +692,8 @@
     const tb = el("tbody");
     for (const f of [...run.findings].sort(byEur).slice(0, 8)) {
       const go = () => openFinding(f);
-      tb.append(el("tr", { class: "go", tabindex: 0, on: { click: go, keydown: (e) => { if (e.key === "Enter") go(); } } },
-        el("td", null, el("span", { class: "t" }, `${ruleName(f.rule_id)}${t().colon}${f.account_name || f.entity_id}`), el("span", { class: "cat" }, `${f.entity_id} · ${exposureName(f.exposure)}`)),
+      tb.append(el("tr", { class: "go", on: { click: go } },
+        el("td", null, rowButton([el("span", { class: "t" }, `${ruleName(f.rule_id)}${t().colon}${f.account_name || f.entity_id}`), el("span", { class: "cat" }, `${f.entity_id} · ${exposureName(f.exposure)}`)])),
         el("td", null, ownerLabel(f.owner)),
         el("td", null, sevTag(f.severity)),
         el("td", { class: "num" }, amount(f.amount_at_risk_reporting_eur, "EUR"))));

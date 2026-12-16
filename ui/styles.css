@@ -156,6 +156,7 @@ button { background: none; border: 0; cursor: pointer; }
 .tbl th.num { font-family: var(--sans); }
 .tbl tr:last-child td { border-bottom: 0; }
 .tbl tr.go { cursor: pointer; }
+.tbl .row-btn { display: block; width: 100%; padding: 0; text-align: left; }
 .tbl tr.go:hover td, .tbl tr.go:focus-within td { background: var(--raised); }
 .tbl .sm { display: block; font-size: 12px; color: var(--ink-3); }
 .tbl .t { font-weight: 500; }
