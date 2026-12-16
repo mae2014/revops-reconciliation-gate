@@ -769,7 +769,9 @@
     const list = el("div", { class: "reg-list", role: "listbox", "aria-label": t().views.exceptions, on: { keydown: (e) => moveSel(e, rows) } });
     for (const x of rows) {
       const cur = fid(x) === state.sel;
-      list.append(el("button", { type: "button", class: "ri " + x.severity, role: "option", "aria-current": cur ? "true" : null, "aria-selected": String(cur),
+      // ARIA listbox: one tab stop (the selected option), aria-selected on every option (G-09).
+      list.append(el("button", { type: "button", class: "ri " + x.severity, role: "option", "aria-selected": String(cur), tabindex: cur ? 0 : -1,
+        "data-fk": `opt:${fid(x)}`,
         on: { click: () => { state.sel = fid(x); render(); } } },
         el("b", null, `${ruleName(x.rule_id)}${t().colon}${x.account_name || x.entity_id}`),
         el("span", { class: "s" }, `${x.entity_id} · ${ownerLabel(x.owner)}`),
@@ -789,13 +791,14 @@
     out.push(el("div", { class: "reg" }, left, el("section", { class: "card reg-d" }, ...(x ? detail(x) : [el("div", { class: "det-h" }, el("p", null, t().selectOne))]))));
     return out;
   }
+  // Selection follows focus: ↑ ↓ to the previous or next option, Home and End to the ends; never wraps.
   function moveSel(e, rows) {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) || !rows.length) return;
     e.preventDefault();
     const i = rows.findIndex((r) => fid(r) === state.sel);
-    const n = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
-    state.sel = fid(n); render();
-    const cur = document.querySelector('.ri[aria-current="true"]'); if (cur) cur.focus();
+    const to = e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+    state.sel = fid(rows[to]); render();
+    const cur = document.querySelector('.ri[aria-selected="true"]'); if (cur) cur.focus();
   }
   function detail(x) {
     const c = (x.evidence || {}).compared || {};
