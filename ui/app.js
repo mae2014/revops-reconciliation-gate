@@ -42,7 +42,8 @@
       failure: "Failure reason", daysPastDue: "Days past due", attempts: "Attempts", mrr: "MRR impact", situation: "Situation",
       invoiceTotal: "Invoice total", settled: "Cash settled", pending: "Cash pending", converted: "Other-currency cash (converted)",
       outstanding: "Still owed", copy: "Copy ticket", copied: "Copied", close: "Close",
-      banner: "Synthetic Demo Data · Deterministic Rule Engine · Amount at risk = unverified exposure requiring human review.",
+      banner: "Deterministic Rule Engine · Amount at risk = unverified exposure requiring human review.",
+      identity: { demo: "Synthetic demonstration data", local: "Local report — source authenticity not independently verified" },
       benchLead: "The engine runs without the answers; the benchmark then compares its findings to the planted ones. The blind set was built by a separate generator, with other thresholds and another as-of date, and was scored once without changing any rule.",
       blind: "Blind validation set", sample: "Demo set", recall: "Recall", precision: "Precision", severityAgree: "Severity agreement",
       amountsExact: "Amounts exact to the cent", eurGap: "Gap on total EUR exposure", decoys: "Decoys fired", passed: "Pass", failed: "Fail",
@@ -112,7 +113,8 @@
       failure: "Motif d'échec", daysPastDue: "Jours de retard", attempts: "Tentatives", mrr: "Impact MRR", situation: "Situation",
       invoiceTotal: "Total facture", settled: "Encaissé", pending: "En attente", converted: "Encaissé dans une autre devise (converti)",
       outstanding: "Reste dû", copy: "Copier le ticket", copied: "Copié", close: "Fermer",
-      banner: "Données de démonstration synthétiques · Moteur de règles déterministe · Montant à risque = exposition non vérifiée, à revoir par une personne.",
+      banner: "Moteur de règles déterministe · Montant à risque = exposition non vérifiée, à revoir par une personne.",
+      identity: { demo: "Données de démonstration fictives", local: "Rapport local — authenticité de la source non vérifiée indépendamment" },
       benchLead: "Le moteur s'exécute sans les réponses ; le benchmark compare ensuite ses constats aux cas plantés. Le jeu en aveugle vient d'un générateur séparé, avec d'autres seuils et une autre date de référence, et a été noté une seule fois sans modifier aucune règle.",
       blind: "Jeu de validation en aveugle", sample: "Jeu de démo", recall: "Rappel", precision: "Précision", severityAgree: "Sévérités concordantes",
       amountsExact: "Montants exacts au centime", eurGap: "Écart sur l'exposition totale en EUR", decoys: "Leurres déclenchés", passed: "Réussi", failed: "Échec",
@@ -535,7 +537,11 @@
     document.getElementById("load-label").textContent = t().load;
     document.getElementById("demo-btn").textContent = t().openDemo;
     document.getElementById("purge-btn").textContent = t().purge;
-    document.getElementById("banner").textContent = t().banner;
+    // Identification comes from the loading path held in state.source ("demo" or "local"), set only by
+    // openDemo() and loadFile(); no field of the report, its own banner included, can change it
+    // (docs/viewer-acceptance.md §8).
+    const identity = run && (state.source === "demo" || state.source === "local") ? t().identity[state.source] : null;
+    document.getElementById("banner").textContent = identity ? `${identity} · ${t().banner}` : t().banner;
     const attn = document.getElementById("attn");
     attn.hidden = !(run && run.status === "ok" && run.findings.length);
     document.getElementById("attn-label").textContent = t().attn;

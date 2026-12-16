@@ -120,10 +120,34 @@ The tests assert an upper bound of 15 s per step, to catch a change of order, no
 
 ## 8. Identification and authenticity
 
-Out of scope for F1 (increment F2): the viewer does not treat any field of an imported report, its
-`banner` included, as proof of where its data comes from. Structural validation and financial
-consistency show that a report is whole and agrees with itself; neither shows that it came from the
-engine or from real data.
+Increment F2 (findings G-01, G-02). The viewer says what the report on screen is from **how it was
+loaded**, never from a field of the report.
+
+1. **Two identifications, one per loading path.** The permanent banner at the foot of every view starts
+   with the identification of the active report, then the engine statement
+   ("Deterministic Rule Engine · Amount at risk = unverified exposure requiring human review."):
+
+   | Loading path | English | French |
+   |---|---|---|
+   | *Open demo*, or the demo opened on arrival (`sample_run.json` fetched from the viewer's own origin) | Synthetic demonstration data | Données de démonstration fictives |
+   | *Load run.json* (a file chosen by the reader) | Local report — source authenticity not independently verified | Rapport local — authenticité de la source non vérifiée indépendamment |
+   | No active report (before the demo arrives, after *Clear session*, or when the demo cannot be read) | no identification: the banner carries the engine statement only | idem |
+
+2. **Nothing in the report can change it.** The report's `banner` field, its fingerprints, its
+   `tool` or `engine_version`, and the fact that it is byte-identical to the demo do not make a local
+   report "demonstration data", and are never displayed as an identification. Structural validity and
+   financial consistency (sections 3 to 6) show that a report is whole and agrees with itself; neither
+   shows that it came from the engine, nor from real or synthetic data.
+3. **The identification moves only with the active report.** An accepted import or demo sets it; a
+   refusal (section 2) leaves it as it was; a draw that fails restores it with the previous report
+   (section 2.5); *Clear session* removes it; a reload starts again from the demo, since a local report
+   lives in memory only. A language switch translates it and never changes it.
+4. The sidebar badge and the page-head tag follow the same loading path ("Demo · Synthetic data",
+   "Local file · in memory only").
+5. **Translations.** No key of the translation tables may be defined twice: a duplicate key is legal in
+   JavaScript and silently replaces the first value (G-01: the French "Known limits" card title showed
+   "[object Object]"). `tests/test_ui.py::test_no_duplicate_key_in_the_translation_tables` checks every
+   object literal of the tables.
 
 ## 9. Browser tests
 
