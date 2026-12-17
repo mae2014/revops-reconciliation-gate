@@ -1,5 +1,7 @@
 # Atlas reconciliation (P0)
 
+The full 94-entry matrix, one row per atlas entry, is [atlas-matrix.md](atlas-matrix.md).
+
 Input: `G01-P03-Gate-UI-Atlas` (16/12/2026): 82 views and 12 states, desktop 1440 and mobile 390, static mockups,
 not browser captures. Compared with branch `ui/workspace-screens` at `af95e03` (batch 1 on F1 `c83de5c`).
 The atlas's status: **V** = adapt the viewer with data the report already has; **C** = concept, needs a contract,
@@ -41,7 +43,7 @@ controls carry F3 focus keys (G-07), and UI-31 uses F2's identification vocabula
 | UI-68 | Report metadata | `#/integrity`, card "Declared in the file" | `schema_version`, `tool`, `engine_version`, `as_of_date`, `status`, `kpis`, `privacy`, `row_counts` | Built (batch 3) | Labelled a declaration, not a certificate | `test_atlas_batch3` |
 | UI-70 | Billing support queue | `#/queue` | R4, R5 findings | Exists | — | Existing |
 | UI-78 | Audit and governance | `#/audit` | `policy`, `audit_trail`, `known_limits` | Exists | Batch 1 called this UI-38; the atlas's UI-38 is a server audit log (C) | Existing |
-| UI-82 | Benchmark method | none | benchmark files and README text | Not built | Owner-approved text needed | To write |
+| UI-82 | Benchmark method | `#/benchmark/method` | `engine/benchmark.py`, `tools/generate_blind_test.py`, README Benchmark; figures from `ui/benchmark_*.json` | Built (batch 3) | States the procedure, each score, the pass criteria (tested against the scorer) and what the result does not establish | `test_atlas_batch3`, `test_ui` |
 | ETAT-01 | No report | empty state | — | Exists | — | Existing |
 | ETAT-02 | Loading | `#loading` live region outside the report | — | Built (batch 3) | Announced; the report on screen is not redrawn until the candidate validated | `test_atlas_batch3`, F1 G-04 |
 | ETAT-03 to 05 | Refused, invalid, inconsistent | alert, last report kept | — | Exists (F1) | — | F1 suite |

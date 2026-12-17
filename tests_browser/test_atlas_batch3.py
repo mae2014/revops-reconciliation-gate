@@ -12,6 +12,7 @@ import copy
 import csv
 import hashlib
 import io
+import json
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -217,4 +218,25 @@ def test_a_valid_report_with_no_finding(page: Any, base_url: str, tmp_path: Path
     page.wait_for_timeout(150)
     assert "has no finding" in text(page, "main")
     assert page.locator("#attn").is_hidden()
+    assert not page.errors, page.errors
+
+
+# ------------------------------------------------------------------------------ UI-82 benchmark method
+def test_benchmark_method_is_read_from_the_published_results(page: Any, base_url: str) -> None:
+    go(page, base_url, "benchmark")
+    page.get_by_role("button", name="How it is measured").click()
+    page.wait_for_selector(".head h2:has-text('How the benchmark is measured')")
+    assert page.evaluate("location.hash") == "#/benchmark/method"
+    blind = json.loads((ROOT / "ui" / "benchmark_blind.json").read_text(encoding="utf-8"))
+    body = text(page, "main")
+    assert f"As of {blind['as_of_date']}" in body
+    assert f"Decoys {blind['decoys']['count']}" in body
+    assert f"Expected findings {blind['recall']['expected']}" in body
+    assert "At least 95 %" in body
+    assert "not an exposure figure" in body
+    assert "does not show coverage of real-world leakage" in body
+    page.get_by_role("button", name="Back to Benchmark").click()
+    page.wait_for_selector(".head h2:has-text('Benchmark')")
+    go(page, base_url, "benchmark/method", "fr")
+    assert "Ce que le résultat n'établit pas" in text(page, "main")
     assert not page.errors, page.errors

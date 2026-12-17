@@ -147,3 +147,23 @@ shown without the hash match, no loading state, a rule limit not in the specific
 in EN and FR: no horizontal scroll, no console message.
 
 **Not done.** axe-core not run. Not pushed, no PR, not merged.
+
+## FE-005: UI-82 benchmark method and the 94-entry matrix (2026-12-17)
+
+**Repository isolation checked first.** This session's own folder is a worktree of the CIO repository
+(`/Users/maempah/.git`, origin `cio-portfolio-briefing-agent`, branch `claude/revops-frontend-build-7b87fa` at
+`032574b`, clean). Its "−30,879" is the comparison of that branch with the CIO `main`: the branch has no common
+ancestor with it. No Gate commit exists there and nothing was written there. Every Gate change is in the Gate
+repository (`~/Desktop/revops-reconciliation-gate/.git`, origin `revops-reconciliation-gate`).
+
+**Bundle.** `~/Desktop/G01-P03-Frontend-Integrated-B3.bundle` holds `ui/batch3-atlas-screens` (`3339fa5`),
+`ui/reference-adaptation` (`0fc8884`) and `ui/batch2-reference-patterns` (`c40d69b`). The first bundle is kept
+unchanged. An independent clone matched commit counts (50, 49, 49) and trees, `git fsck` clean, all gates passed.
+
+**UI-82** (`#/benchmark/method`): procedure, what each score measures, pass criteria, the two datasets, and what
+the result does not establish, all stated from `engine/benchmark.py`, `tools/generate_blind_test.py` and the
+README. The criteria are tested against the scorer's constants; dates and counts are read from
+`ui/benchmark_*.json`. The EUR gap is described as a scoring check that adds every exposure, not an exposure figure.
+
+**Matrix.** `atlas-matrix.md` lists all 94 atlas entries from `atlas-screen-map.csv` (the atlas file, unchanged):
+35 V entries built or covered, 59 C entries not built, each with its backend dependency. A test checks the list.

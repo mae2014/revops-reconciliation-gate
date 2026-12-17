@@ -1242,8 +1242,95 @@
           el("div", null, `${t().decoys}${t().colon}${s.decoys.fired.length} / ${s.decoys.count}`))),
       table(el("thead", null, el("tr", null, el("th", null, t().perRule), el("th", { class: "num" }, t().found), el("th", { class: "num" }, t().falsePos))), tb));
   }
+  // UI-82: how the benchmark is measured, stated from engine/benchmark.py, tools/generate_blind_test.py and the
+  // README's Benchmark section. The pass criteria are the engine's constants (MIN_RECALL, MIN_PRECISION; a unit
+  // test compares them); dates and counts are read from the published benchmark files, never written here.
+  const BENCH_CRITERIA = { minRecall: "95", minPrecision: "100" };
+  const BENCH_METHOD = {
+    en: {
+      title: "How the benchmark is measured", open: "How it is measured",
+      lead: "What each score measures, how engine/benchmark.py computes it, and what the result does not establish.",
+      procT: "Procedure",
+      proc: [
+        "The engine runs on the dataset exactly as on real exports (report.build). It never reads expected_findings.csv; only the scorer does, after the run.",
+        "The as-of date is the one manifest.json declares. A dataset blocked by the data checks scores as a failure.",
+        "A finding matches an expected one when both its rule and its entity are the same (rule_id, entity_id).",
+        "The published figures in this viewer are the scorer's own output (make ui-sync writes ui/benchmark_*.json).",
+      ],
+      measT: "What each score measures", colScore: "Score", colHow: "How it is computed", colGate: "Pass criterion",
+      meas: [
+        ["Recall", "Matched findings ÷ expected findings.", (c) => `At least ${c.minRecall} %`],
+        ["Precision", "Matched findings ÷ every finding the engine produced.", (c) => `Exactly ${c.minPrecision} %`],
+        ["Severity agreement", "Matched findings whose severity equals the expected severity.", () => "Reported, not a criterion"],
+        ["Amounts exact to the cent", "Matched findings whose amount at risk and currency equal the expected ones, as text.", () => "Reported, not a criterion"],
+        ["Gap on total EUR exposure", "The absolute difference between the sum of expected and detected EUR amounts over the whole set. It adds every exposure together, so it is a scoring check, not an exposure figure.", () => "Reported, not a criterion"],
+        ["Decoys fired", "Planted cases that must not fire (manifest.json, decoys), matched on entity or deal.", () => "None may fire"],
+      ],
+      setsT: "The two datasets", setDev: "Development set", setBlind: "Blind validation set",
+      setDevS: "sample_data, built by tools/generate_sample_data.py alongside the engine.",
+      setBlindS: "blind_test_data, built by tools/generate_blind_test.py: an independent author who received the specification and the contract files only, never the engine, its tests or the development set, and computed every expected finding itself. Different as-of date and different thresholds.",
+      asOf: "As of", decoys: "Decoys", expected: "Expected findings",
+      notT: "What the result does not establish",
+      not: [
+        "The rules and the blind set come from the same written specification, and the blind author is the same model family as the engine's author. A perfect score shows the engine implements that specification; it does not show coverage of real-world leakage patterns the specification does not describe. Only a pilot on real exports can.",
+        "The Git history shows the blind data existed before the engine commit that was scored. It does not show that the engine was not edited between the scored run and that commit. Anyone can rerun the score on any later commit.",
+        "Fixes made after the score (double counting between rules on one invoice) are not covered by the blind set: no invoice in it appears in two findings.",
+        "An earlier version of the rules scored 29 of 29 on an earlier blind set. The rules changed since, so that score no longer applies.",
+      ],
+      src: "Sources: engine/benchmark.py, tools/generate_blind_test.py, blind_test_data/manifest.json, README.md (Benchmark).",
+    },
+    fr: {
+      title: "Comment le benchmark est mesuré", open: "Comment il est mesuré",
+      lead: "Ce que mesure chaque score, comment engine/benchmark.py le calcule, et ce que le résultat n'établit pas.",
+      procT: "Procédure",
+      proc: [
+        "Le moteur tourne sur le jeu de données exactement comme sur des exports réels (report.build). Il ne lit jamais expected_findings.csv ; seul l'outil de notation le lit, après l'exécution.",
+        "La date de référence est celle déclarée par manifest.json. Un jeu bloqué par les contrôles des données est noté en échec.",
+        "Un constat correspond à un constat attendu quand sa règle et son entité sont les mêmes (rule_id, entity_id).",
+        "Les chiffres publiés dans cette visionneuse sont la sortie même de l'outil de notation (make ui-sync écrit ui/benchmark_*.json).",
+      ],
+      measT: "Ce que mesure chaque score", colScore: "Score", colHow: "Comment il est calculé", colGate: "Critère de réussite",
+      meas: [
+        ["Rappel", "Constats correspondants ÷ constats attendus.", (c) => `Au moins ${c.minRecall} %`],
+        ["Précision", "Constats correspondants ÷ tous les constats produits par le moteur.", (c) => `Exactement ${c.minPrecision} %`],
+        ["Sévérités concordantes", "Constats correspondants dont la sévérité est celle attendue.", () => "Indiqué, pas un critère"],
+        ["Montants exacts au centime", "Constats correspondants dont le montant à risque et la devise sont ceux attendus, au caractère près.", () => "Indiqué, pas un critère"],
+        ["Écart sur l'exposition totale en EUR", "La différence absolue entre la somme des montants EUR attendus et détectés sur tout le jeu. Elle additionne toutes les expositions : c'est un contrôle de notation, pas un chiffre d'exposition.", () => "Indiqué, pas un critère"],
+        ["Leurres déclenchés", "Cas plantés qui ne doivent pas se déclencher (manifest.json, decoys), reconnus par entité ou par deal.", () => "Aucun ne doit se déclencher"],
+      ],
+      setsT: "Les deux jeux de données", setDev: "Jeu de développement", setBlind: "Jeu de validation en aveugle",
+      setDevS: "sample_data, construit par tools/generate_sample_data.py avec le moteur.",
+      setBlindS: "blind_test_data, construit par tools/generate_blind_test.py : un auteur indépendant qui n'a reçu que la spécification et les fichiers de contrat, jamais le moteur, ses tests ni le jeu de développement, et qui a calculé lui-même chaque constat attendu. Autre date de référence et autres seuils.",
+      asOf: "Au", decoys: "Leurres", expected: "Constats attendus",
+      notT: "Ce que le résultat n'établit pas",
+      not: [
+        "Les règles et le jeu en aveugle viennent de la même spécification écrite, et l'auteur du jeu est de la même famille de modèles que l'auteur du moteur. Un score parfait montre que le moteur applique cette spécification ; il ne montre pas qu'il couvre les fuites réelles que la spécification ne décrit pas. Seul un pilote sur des exports réels le peut.",
+        "L'historique Git montre que les données en aveugle existaient avant le commit du moteur noté. Il ne montre pas que le moteur n'a pas été modifié entre l'exécution notée et ce commit. Chacun peut relancer la notation sur tout commit ultérieur.",
+        "Les corrections faites après la notation (double comptage entre règles sur une même facture) ne sont pas couvertes par le jeu en aveugle : aucune facture n'y figure dans deux constats.",
+        "Une version antérieure des règles avait obtenu 29 sur 29 sur un jeu en aveugle antérieur. Les règles ont changé depuis : ce score ne s'applique plus.",
+      ],
+      src: "Sources : engine/benchmark.py, tools/generate_blind_test.py, blind_test_data/manifest.json, README.md (Benchmark).",
+    },
+  };
+  function viewBenchmarkMethod() {
+    const m = BENCH_METHOD[state.lang], b = state.benchmarks || {};
+    const out = head(m.title, m.lead, button(t().backTo(t().views.benchmark), "ghost", () => setView("benchmark", { detail: "" })));
+    const proc = el("ol", { class: "card-b plain limits steps" }, ...m.proc.map((x) => el("li", null, x)));
+    const mt = el("tbody");
+    for (const [name, how, gate] of m.meas) mt.append(el("tr", null, el("td", null, el("span", { class: "t" }, name)), el("td", null, how), el("td", null, gate(BENCH_CRITERIA))));
+    const set = (label, text, r) => el("div", { class: "tile" }, el("p", { class: "l" }, label), el("p", { class: "x" }, text),
+      r && r.status === "ok" ? el("p", { class: "x mono" }, `${m.asOf} ${date(r.as_of_date)} · ${m.expected} ${r.recall.expected} · ${m.decoys} ${r.decoys.count}`) : null);
+    out.push(el("div", { class: "grid" },
+      card(m.procT, null, proc, "c-12"),
+      card(m.measT, null, table(el("thead", null, el("tr", null, el("th", null, m.colScore), el("th", null, m.colHow), el("th", null, m.colGate))), mt), "c-12"),
+      card(m.setsT, null, el("div", { class: "card-b tiles wide" }, set(m.setDev, m.setDevS, b.sample), set(m.setBlind, m.setBlindS, b.blind)), "c-12"),
+      card(m.notT, null, el("ul", { class: "card-b plain limits" }, ...m.not.map((x) => el("li", null, x))), "c-12")));
+    out.push(el("p", { class: "note" }, m.src));
+    return out;
+  }
   function viewBenchmark() {
-    const out = head(t().views.benchmark, t().benchLead);
+    if (state.detail === "method") return viewBenchmarkMethod();
+    const out = head(t().views.benchmark, t().benchLead, button(BENCH_METHOD[state.lang].open, "", () => setView("benchmark", { detail: "method" })));
     if (!state.benchmarks) { out.push(el("p", { class: "empty" }, t().benchMissing)); return out; }
     out.push(el("div", { class: "grid" }, scoreCard(t().blind, state.benchmarks.blind), scoreCard(t().sample, state.benchmarks.sample)));
     return out;
@@ -1695,7 +1782,7 @@
     }
     if (state.view === "data" && state.dataFile) q.set("file", state.dataFile);
     if (state.view === "source") { if (state.srcLine) q.set("line", state.srcLine); if (state.srcKey) q.set("key", state.srcKey); if (state.from) q.set("from", state.from); }
-    const detail = ["controls", "exposure", "data", "source"].includes(state.view) && state.detail ? `/${state.detail}` : "";
+    const detail = ["controls", "exposure", "data", "source", "benchmark"].includes(state.view) && state.detail ? `/${state.detail}` : "";
     return `#/${state.view}${detail}${q.toString() ? "?" + q : ""}`;
   }
   function syncHash(push) {

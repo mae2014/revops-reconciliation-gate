@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import csv
+import json
 import re
 
+from engine import benchmark
 from engine.audit import dumps
 from engine.benchmark import score
 from engine.report import BANNER, build
@@ -293,3 +296,35 @@ def test_rule_limits_match_the_specification() -> None:
     for heading, rules in ours.items():
         assert {r[1] for r in rules} == spec[heading], heading
         assert all(r in js for r in rules), rules
+
+
+# ---- UI-82: the benchmark method states the scorer's own criteria and scores ------------------------------------
+def test_benchmark_method_matches_the_scorer() -> None:
+    js = (UI / "app.js").read_text(encoding="utf-8")
+    m = re.search(r'BENCH_CRITERIA = \{ minRecall: "(\d+)", minPrecision: "(\d+)" \}', js)
+    assert m, "BENCH_CRITERIA not found"
+    assert m.group(1) == str(benchmark.MIN_RECALL)
+    assert m.group(2) == str(benchmark.MIN_PRECISION)
+    published = json.loads((UI / "benchmark_blind.json").read_text(encoding="utf-8"))
+    for key in ("recall", "precision", "severity_agreement", "amount_exact", "financial", "decoys"):
+        assert key in published, key
+    assert published["criteria"] == {"min_recall_pct": m.group(1), "min_precision_pct": m.group(2)}
+    block = js[js.index("const BENCH_METHOD = {") : js.index("function viewBenchmarkMethod")]
+    assert "2027" not in block, "a dataset date is written in the method instead of read from the results"
+
+
+# ---- the atlas matrix lists every atlas entry exactly once -----------------------------------------------------
+def test_atlas_matrix_lists_every_atlas_entry() -> None:
+    docs = ROOT / "docs" / "frontend"
+    with (docs / "atlas-screen-map.csv").open(encoding="utf-8-sig", newline="") as f:
+        atlas = [(r["Identifiant"], r["Statut"].startswith("Viewer")) for r in csv.DictReader(f)]
+    assert len(atlas) == 94
+    rows = [
+        ln.split("|")
+        for ln in (docs / "atlas-matrix.md").read_text(encoding="utf-8").splitlines()
+        if re.match(r"\| (UI|ETAT)-\d", ln)
+    ]
+    listed = [(c[1].strip(), c[3].strip() == "V", c[4].strip()) for c in rows]
+    assert [(i, v) for i, v, _ in listed] == atlas
+    for i, v, status in listed:
+        assert status.startswith(("Built", "Covered")) if v else status.startswith("Not built"), i
