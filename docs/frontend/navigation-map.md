@@ -13,7 +13,10 @@ How the reader moves through the viewer, and how every population opened from a 
 | Monitor | Billing support queue | `#/queue` | (part of UI-32, read-only) |
 | Controls | Control library | `#/controls`, `#/controls/<rule>` | UI-19, UI-20 |
 | Controls | Data sources and quality | `#/data`, `#/data?file=<file>` | UI-08, UI-13, UI-14 |
-| Proof | Identification and integrity | `#/integrity` | UI-31 |
+| Proof | Identification and integrity | `#/integrity` | UI-31, UI-68 |
+| Proof | Report preview | `#/report` | UI-37 |
+| (detail) | Source record | `#/source/<file>?line=<n>&key=<k>&from=<view>` | UI-30 |
+| (detail) | Validation anomaly | `#/data/a<n>` | UI-50 |
 | Proof | Audit and governance | `#/audit` | UI-38 (one run) |
 | Proof | Benchmark | `#/benchmark` | preserved |
 

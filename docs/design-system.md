@@ -72,6 +72,14 @@ navigation items 21 px. Shadows: none, except the tooltip.
 | Fingerprint pair | Two SHA-256 values in Geist Mono, "Computed here" above "Expected", then a tag: "Matches" (`--ok`), "Does not match" (`--crit`), "Not computed" (`--warn`) |
 | Link pills | Small outline pills that open a related screen (an exposure, an input file); a file name in Geist Mono |
 
+### Batch 3 additions
+
+- **Loading line** (`#loading`): a quiet surface strip with `role="status"` above the page, outside `#main`. It
+  announces a load without redrawing the report on screen.
+- **Labelled lists** (`.plain.limits` with `.lim-h`): each list names its source (this report, the specification).
+- **Print**: `@media print` hides the sidebar, top bar, page actions, alerts and footer; cards print flat on white.
+- **Row content** (`.row-content`): a definition list of header → value, shown only from a verified copy.
+
 ## 4. Motion
 
 One sequence on arrival, then movement only answers a gesture.

@@ -21,7 +21,7 @@
       subtitle: "Contract, invoice and cash controls",
       demo: "Demo · Synthetic data", local: "Local file · in memory only",
       load: "Load run.json", openDemo: "Open demo", purge: "Clear session",
-      views: { overview: "Overview", exposure: "Exposure", exceptions: "Exceptions register", queue: "Billing support queue",
+      views: { report: "Report preview", source: "Source record", overview: "Overview", exposure: "Exposure", exceptions: "Exceptions register", queue: "Billing support queue",
         controls: "Control library", data: "Data sources and quality", integrity: "Identification and integrity",
         benchmark: "Benchmark", audit: "Audit and governance" },
       asOf: "As of", findings: "findings", blocked: "Blocked: no rule was run", consolidated: "Consolidated in EUR",
@@ -128,6 +128,31 @@
       sessionT: "This session", sessionS: "What the viewer did since this page opened. Nothing is kept once it closes.",
       evSearch: "Search the events", evNone: "No event matches.", actor: "Viewer",
       ev: { demo: "Demo report opened", local: "Local report opened", refused: "Report refused", purge: "Session cleared" },
+      loading: "Checking the report… The report on screen stays until the new one is validated.", loadingFirst: "Opening the report…",
+      noFindings: "This report is valid and has no finding: the nine controls ran and none fired. That covers only what each rule checks (see the known limits).",
+      srcLead: "The row a finding cites, as the report records it. The report holds the citation, not the row: its content is shown only from a copy you load and that matches the engine's fingerprint.",
+      srcCite: "Citation", srcLine: "Line in the file", srcKey: "Key", srcRecorded: "SHA-256 recorded by the engine", srcUnknown: "This report cites no such file.",
+      srcCitedBy: "Findings citing this row", srcAnoms: "Validation anomalies on this row", srcNone: "No finding cites this row.",
+      srcRowT: "Row content", srcRowS: "Load the same file from your copy of the inputs. It is read in this tab only, checked against the SHA-256 the engine recorded, and never sent anywhere.",
+      srcLoad: (f) => `Load ${f}`, srcMatch: "Same file as the engine read: SHA-256 matches.", srcNotLoaded: "Not loaded. The original file is not part of the report.",
+      srcMismatch: "Not the file the engine read: its SHA-256 differs, so the row is not shown.",
+      srcNoCrypto: "This browser cannot compute SHA-256 here (it needs HTTPS or localhost), so the row is not shown.",
+      srcNoHash: "The report records no SHA-256 for this file, so a loaded copy cannot be checked and the row is not shown.",
+      srcNoLine: (n) => `The file has no record on line ${n}.`, srcKeyMissing: (k) => `The record on that line does not contain ${k}: the citation and the file disagree, so the row is not shown.`,
+      srcTooLarge: "This file is larger than the 50 MB the contracts allow.", srcNotText: "This file is not UTF-8 text.", openRecord: "Open the record",
+      anT: "Validation anomaly", anOf: (i, n) => `Anomaly ${i} of ${n}`, anValue: "Value as written", anExpected: "What the contract expects",
+      anEffect: "Effect", anBlocks: "The run is blocked: no control ran on this report.", anOpen: "Open the row", anWhole: "Whole file",
+      metaT: "Declared in the file", metaS: "As the report states them. A declaration, not a certificate: the viewer verifies none of it.",
+      metaSchema: "Report format", metaTool: "Tool", metaEngine: "Engine version", metaAsOf: "As-of date", metaStatus: "Status", metaCcy: "Reporting currency",
+      metaFxDate: "Closing-rate date", metaPii: "Name pseudonymization", metaAlgo: "Fingerprint algorithm", metaRows: "Rows read", metaOn: "On", metaOff: "Off",
+      limRun: "Listed by this report", limSpec: "In the specification (contracts/README.md)",
+      ctlLimits: "Known limits", ctlLimitsS: "From contracts/README.md (Known limits) and the limits this report lists.",
+      ctlNoLimit: "The specification names no limit specific to this control. The run's general limits still apply.",
+      ctlMulti: "This control produces several exposures with different economic meanings, so its amounts are not combined. See each exposure.",
+      ctlMultiS: "Several exposures", expShare: "Share of findings",
+      rptLead: "A read-only synthesis of this report: each exposure on its own, as the engine totalled it. Use Print to keep a paper or PDF copy.",
+      rptPrint: "Print", rptHigh: "High severity", rptChecks: "Data checks", rptByRule: "Findings by control", rptAsOf: "As of",
+      rptScope: "Amounts are unverified exposures for human review, consolidated in EUR at the closing rate. They are never added across exposures.",
       situations: { no_cash: "No cash received", partial: "Partial payment", pending_only: "Covered by pending cash",
         overpaid: "Overpaid", paid_in_other_currency: "Paid in another currency" },
     },
@@ -135,7 +160,7 @@
       subtitle: "Contrôles contrat, facture et encaissement",
       demo: "Démo · Données fictives", local: "Fichier local · en mémoire uniquement",
       load: "Charger run.json", openDemo: "Ouvrir la démo", purge: "Effacer la session",
-      views: { overview: "Vue d'ensemble", exposure: "Exposition", exceptions: "Registre des exceptions", queue: "File support facturation",
+      views: { report: "Aperçu du rapport", source: "Enregistrement source", overview: "Vue d'ensemble", exposure: "Exposition", exceptions: "Registre des exceptions", queue: "File support facturation",
         controls: "Bibliothèque de contrôles", data: "Sources et qualité des données", integrity: "Identification et intégrité",
         benchmark: "Benchmark", audit: "Audit et gouvernance" },
       asOf: "Au", findings: "constats", blocked: "Bloqué : aucune règle exécutée", consolidated: "Consolidé en EUR",
@@ -242,6 +267,31 @@
       sessionT: "Cette session", sessionS: "Ce que la visionneuse a fait depuis l'ouverture de cette page. Rien n'est conservé à sa fermeture.",
       evSearch: "Chercher un événement", evNone: "Aucun événement ne correspond.", actor: "Visionneuse",
       ev: { demo: "Rapport de démo ouvert", local: "Rapport local ouvert", refused: "Rapport refusé", purge: "Session effacée" },
+      loading: "Vérification du rapport… Le rapport affiché reste en place tant que le nouveau n'est pas validé.", loadingFirst: "Ouverture du rapport…",
+      noFindings: "Ce rapport est valide et ne contient aucun constat : les neuf contrôles ont tourné sans se déclencher. Cela ne couvre que ce que chaque règle vérifie (voir les limites connues).",
+      srcLead: "La ligne citée par un constat, telle que le rapport l'enregistre. Le rapport contient la citation, pas la ligne : son contenu n'est affiché qu'à partir d'une copie que vous chargez et dont l'empreinte concorde avec celle du moteur.",
+      srcCite: "Citation", srcLine: "Ligne dans le fichier", srcKey: "Clé", srcRecorded: "SHA-256 enregistré par le moteur", srcUnknown: "Ce rapport ne cite aucun fichier de ce nom.",
+      srcCitedBy: "Constats citant cette ligne", srcAnoms: "Anomalies de validation sur cette ligne", srcNone: "Aucun constat ne cite cette ligne.",
+      srcRowT: "Contenu de la ligne", srcRowS: "Chargez le même fichier depuis votre copie des entrées. Il est lu dans cet onglet seulement, vérifié contre le SHA-256 enregistré par le moteur, et n'est envoyé nulle part.",
+      srcLoad: (f) => `Charger ${f}`, srcMatch: "Même fichier que celui lu par le moteur : le SHA-256 concorde.", srcNotLoaded: "Non chargé. Le fichier d'origine ne fait pas partie du rapport.",
+      srcMismatch: "Ce n'est pas le fichier lu par le moteur : son SHA-256 diffère, la ligne n'est donc pas affichée.",
+      srcNoCrypto: "Ce navigateur ne peut pas calculer le SHA-256 ici (il faut HTTPS ou localhost) : la ligne n'est pas affichée.",
+      srcNoHash: "Le rapport n'enregistre aucun SHA-256 pour ce fichier : une copie chargée ne peut pas être vérifiée et la ligne n'est pas affichée.",
+      srcNoLine: (n) => `Le fichier n'a pas d'enregistrement à la ligne ${n}.`, srcKeyMissing: (k) => `L'enregistrement de cette ligne ne contient pas ${k} : la citation et le fichier divergent, la ligne n'est donc pas affichée.`,
+      srcTooLarge: "Ce fichier dépasse les 50 Mo admis par les contrats.", srcNotText: "Ce fichier n'est pas du texte UTF-8.", openRecord: "Ouvrir l'enregistrement",
+      anT: "Anomalie de validation", anOf: (i, n) => `Anomalie ${i} sur ${n}`, anValue: "Valeur telle qu'écrite", anExpected: "Ce que le contrat attend",
+      anEffect: "Effet", anBlocks: "Le contrôle est bloqué : aucune règle n'a tourné sur ce rapport.", anOpen: "Ouvrir la ligne", anWhole: "Fichier entier",
+      metaT: "Déclaré dans le fichier", metaS: "Tel que le rapport l'indique. Une déclaration, pas un certificat : la visionneuse n'en vérifie rien.",
+      metaSchema: "Format du rapport", metaTool: "Outil", metaEngine: "Version du moteur", metaAsOf: "Date de référence", metaStatus: "Statut", metaCcy: "Devise de reporting",
+      metaFxDate: "Date du taux de clôture", metaPii: "Pseudonymisation des noms", metaAlgo: "Algorithme d'empreinte", metaRows: "Lignes lues", metaOn: "Activée", metaOff: "Désactivée",
+      limRun: "Listées par ce rapport", limSpec: "Dans la spécification (contracts/README.md)",
+      ctlLimits: "Limites connues", ctlLimitsS: "D'après contracts/README.md (Known limits) et les limites listées par ce rapport.",
+      ctlNoLimit: "La spécification ne nomme aucune limite propre à ce contrôle. Les limites générales du rapport s'appliquent.",
+      ctlMulti: "Ce contrôle produit plusieurs expositions de sens économique différent : ses montants ne sont pas additionnés. Voir chaque exposition.",
+      ctlMultiS: "Plusieurs expositions", expShare: "Part des constats",
+      rptLead: "Une synthèse en lecture seule de ce rapport : chaque exposition à part, telle que le moteur l'a totalisée. Imprimer permet d'en garder une copie papier ou PDF.",
+      rptPrint: "Imprimer", rptHigh: "Gravité élevée", rptChecks: "Contrôles des données", rptByRule: "Constats par contrôle", rptAsOf: "Au",
+      rptScope: "Les montants sont des expositions non vérifiées, à revoir par une personne, consolidées en EUR au taux de clôture. Ils ne sont jamais additionnés entre expositions.",
       situations: { no_cash: "Aucun encaissement", partial: "Paiement partiel", pending_only: "Couvert par un encaissement en attente",
         overpaid: "Trop-perçu", paid_in_other_currency: "Payé dans une autre devise" },
       limitText: { fx_closing_rate: "La consolidation en EUR utilise le seul taux de clôture de la date de référence, pas les taux des dates de transaction.",
@@ -334,6 +384,20 @@
   // The nine controls as contracts/README.md (section Rules, Exposure and Thresholds) defines them. The viewer shows
   // this text; it never applies it. tests/test_ui.py keeps owners, exposures and thresholds equal to the engine's.
   const BANDS = { en: "By EUR amount: High ≥ 1,000; Medium ≥ 100; Low otherwise.", fr: "Selon le montant en EUR : élevée ≥ 1 000 ; moyenne ≥ 100 ; faible sinon." };
+  // Rule-specific limits, quoted from contracts/README.md, section "Known limits" (the heading of each is the key the
+  // test checks against the README). A report limit whose text names the rule code is shown with them.
+  const RULE_LIMITS = {
+    statuses: { heading: "Statuses are read as exported.", rules: ["R5_INVOICE_CASH_GAP"], en: "Statuses are read as exported: an invoice paid after the as-of date shows as paid with no cash, and R5 reports no_cash.",
+      fr: "Les statuts sont lus tels qu'exportés : une facture payée après la date de référence apparaît payée sans encaissement, et R5 signale no_cash." },
+    periods: { heading: "Periods are matched by calendar month.", rules: ["R9_BILLING_GAP"], en: "Periods are matched by calendar month: a contract closed on the 31st and billed on the 1st is one period out of step.",
+      fr: "Les périodes sont rapprochées par mois civil : un contrat signé le 31 et facturé le 1er est décalé d'une période." },
+    one_invoice: { heading: "One invoice bills one period.", rules: ["R2_CONTRACT_INVOICE_MISMATCH", "R9_BILLING_GAP"], en: "One invoice bills one period: a prepaid multi-period invoice shows as overbilled (R2) and leaves later periods unbilled (R9).",
+      fr: "Une facture couvre une période : une facture prépayée sur plusieurs périodes apparaît surfacturée (R2) et laisse les suivantes non facturées (R9)." },
+    r4_currency: { heading: "R4 counts cash in the invoice currency only.", rules: ["R4_FAILED_PAYMENT_DUNNING"], en: "R4 counts cash in the invoice currency only: part of an unpaid invoice paid in another currency is still chased.",
+      fr: "R4 ne compte que l'encaissement dans la devise de la facture : une partie payée dans une autre devise est encore relancée." },
+    end_date: { heading: "No contract end date.", rules: ["R9_BILLING_GAP"], en: "No contract end date: a churned contract still closed_won keeps generating R9 findings until the CRM is updated.",
+      fr: "Pas de date de fin de contrat : un contrat résilié encore closed_won continue de produire des constats R9 tant que le CRM n'est pas mis à jour." },
+  };
   const RULE_SPEC = {
     R1_UNBILLED_WON: { owner: "Billing Lead", exposures: ["revenue_leakage"], thresholds: ["max_days_close_to_invoice"],
       en: ["Won deal with no non-void invoice at all, and at least one due period.", "Due periods × expected amount.", "High."],
@@ -389,7 +453,7 @@
   const state = { arrival: "first", q: "", sel: null, showFilters: false, lang: "en", view: "overview", run: null, source: null, benchmarks: null,
     filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" }, demoError: null, fileError: null,
     detail: "", from: "", dataFile: "", proof: null,
-    events: [], qSeg: "", qq: "", evq: "" };
+    events: [], qSeg: "", qq: "", evq: "", loading: false, srcLine: "", srcKey: "", srcFile: null };
   // The session log (Audit): what the viewer did since the page opened, kept in memory only and capped.
   function logEvent(kind, detail) {
     state.events.unshift({ kind, detail: detail || "", at: new Date() });
@@ -615,15 +679,16 @@
   };
   // The candidate becomes the active report only after it validated and drew; otherwise the last valid state stays.
   function commit(patch) {
+    if ("run" in patch) Object.assign(patch, { loading: false, srcFile: null });
     const keys = Object.keys(patch);
     const before = Object.fromEntries(keys.map((k) => [k, state[k]]));
     Object.assign(state, patch);
     try { render(); }
-    catch (e) { Object.assign(state, before, { fileError: t().badFile + t().renderFail, arrival: null }); render(); }
+    catch (e) { Object.assign(state, before, { fileError: t().badFile + t().renderFail, arrival: null, loading: false }); render(); }
   }
   function refuse(message) {
     logEvent("refused", message);
-    Object.assign(state, { fileError: message, arrival: null });
+    Object.assign(state, { fileError: message, arrival: null, loading: false });
     render();
   }
   async function getBytes(path) {
@@ -650,8 +715,18 @@
     return { file: await sha256(bytes), body: bodySha, sealed: (doc.audit_trail || {}).report_body_sha256 || null, published: null, sidecar: null };
   }
   const HEX64 = /^([0-9a-f]{64})(?:[ \t]+\*?\S.*)?\s*$/i;
+  // ETAT-02: the loading state is announced; the report on screen stays until the candidate validated (commit).
+  // It is its own live region outside #main, so announcing it never redraws (or risks) the report on screen.
+  function showLoading() {
+    const n = document.getElementById("loading");
+    if (!n) return;
+    n.hidden = !state.loading;
+    n.textContent = state.loading ? (state.run ? t().loading : t().loadingFirst) : "";
+  }
+  function startLoading() { state.loading = true; showLoading(); }
   async function openDemo() {
     const mine = newIntent();
+    startLoading();
     let run, blind, sample, proof;
     try {
       const bytes = await getBytes("sample_run.json");
@@ -665,7 +740,7 @@
       } catch (e) { proof.published = null; /* the sidecar is optional: the check then says it is not available */ }
     } catch (e) {
       if (mine !== intent) return;
-      if (state.run) refuse(t().badFile + t().fetchFail); else commit({ demoError: t().fetchFail });
+      if (state.run) refuse(t().badFile + t().fetchFail); else commit({ demoError: t().fetchFail, loading: false });
       return;
     }
     if (mine !== intent) return;
@@ -679,6 +754,7 @@
     if (file.size > LIMITS.bytes) { refuse(t().badFile + t().tooLarge(LIMITS.bytes / 1024 / 1024)); return; }
     const r = new FileReader();
     reader = r;
+    startLoading();
     r.onerror = () => { if (mine === intent) { reader = null; refuse(t().badFile + `${t().kind.read}${t().colon}the file could not be read`); } };
     r.onload = async () => {
       if (mine !== intent) return;
@@ -710,7 +786,7 @@
   function purge() {
     newIntent();
     logEvent("purge");
-    Object.assign(state, { run: null, source: null, benchmarks: null, demoError: null, fileError: null, proof: null,
+    Object.assign(state, { run: null, source: null, benchmarks: null, demoError: null, fileError: null, proof: null, loading: false, srcFile: null,
       filters: { severity: "", rule: "", currency: "", owner: "", exposure: "" } });
     document.getElementById("file-input").value = "";
     state.sel = null; state.q = "";
@@ -718,10 +794,11 @@
   }
 
   // ------------------------------------------------------------------ chrome
-  const VIEW_ORDER = ["overview", "exposure", "exceptions", "queue", "controls", "data", "integrity", "audit", "benchmark"];
+  const VIEW_ORDER = ["overview", "exposure", "exceptions", "queue", "controls", "data", "integrity", "report", "audit", "benchmark"];
   // Largest first, compared as exact cents (validated at load), never as binary floats.
   const byEur = (a, b) => { const x = cents(a.amount_at_risk_reporting_eur), y = cents(b.amount_at_risk_reporting_eur); return x === y ? 0 : x > y ? -1 : 1; };
   function renderChrome() {
+    showLoading();
     document.documentElement.lang = state.lang;
     document.getElementById("subtitle").textContent = t().subtitle;
     const run = state.run;
@@ -1014,7 +1091,7 @@
         select("rule", t().rule, RULES, (r) => `${ruleCode(r)} · ${ruleName(r)}`), select("currency", t().currency, CURRENCIES, (c) => c),
         select("owner", t().owner, owners, ownerLabel)) : null,
       el("div", { class: "reg-c", "aria-live": "polite" }, el("span", null, t().nOfM(rows.length, run.findings.length))),
-      rows.length ? list : el("p", { class: "note" }, t().noMatch));
+      rows.length ? list : el("p", { class: "note" }, run.findings.length ? t().noMatch : t().noFindings));
     const x = rows.find((r) => fid(r) === state.sel);
     const at = x ? rows.indexOf(x) + 1 : 0;
     out.push(el("div", { class: "reg" }, left, el("section", { class: "card reg-d", "aria-label": x ? t().pos(at, rows.length) : null },
@@ -1063,7 +1140,8 @@
       const h = inputs[src.file];
       sourceRows.append(el("div", { class: "link" }, el("span", { class: "k" }, (t().source || {})[kind] || src.file), el("b", null, src.key),
         el("span", { class: "w" }, `${src.file}:${src.line}`),
-        h ? el("span", { class: "fp", title: h }, `${t().inputFp} ${h.slice(0, 12)}…`) : null));
+        h ? el("span", { class: "fp", title: h }, `${t().inputFp} ${h.slice(0, 12)}…`) : null,
+        button(t().openRecord, "sm ghost", () => openSource(src.file, src.line, src.key, "exceptions"))));
     }
     sourceRows.append(...fxLink(x));
     if (Object.keys(inputs).length) sourceRows.append(el("div", null, button(t().openAudit, "sm ghost", () => setView("audit"))));
@@ -1233,11 +1311,24 @@
     const [v, d] = String(from || "").split("/");
     if (v === "controls" && RULES.includes(d)) return `${ruleCode(d)} · ${ruleName(d)}`;
     if (v === "exposure" && EXPOSURE_KEYS.includes(d)) return exposureName(d);
+    if (v === "data" && /^a\d+$/.test(d || "")) return t().anT;
+    if (v === "source") return t().views.source;
     return t().views[v] || "";
   };
   function backFrom() {
     const [v, d] = String(state.from || "").split("/");
     return VIEWS[v] ? button(t().backTo(fromLabel(state.from)), "ghost", () => setView(v, { detail: d || "", from: "" })) : null;
+  }
+  // A rule's limits, each list labelled with its source: the report's own known_limits that name the rule code,
+  // then the specification's (contracts/README.md, Known limits). Nothing is merged or reworded.
+  function ruleLimits(run, r) {
+    const code = ruleCode(r), re = new RegExp(`\\b${code}\\b`);
+    const fromRun = (run.known_limits || []).filter((l) => typeof l.description === "string" && re.test(l.description))
+      .map((l) => (state.lang === "fr" && t().limitText[l.id] ? t().limitText[l.id] : l.description));
+    const fromSpec = Object.values(RULE_LIMITS).filter((l) => l.rules.includes(r)).map((l) => l[state.lang]);
+    if (!fromRun.length && !fromSpec.length) return el("p", { class: "card-b note" }, t().ctlNoLimit);
+    const group = (label, list) => (list.length ? [el("h4", { class: "lim-h" }, label), el("ul", { class: "plain limits" }, ...list.map((x) => el("li", null, x)))] : []);
+    return el("div", { class: "card-b stack" }, ...group(t().limRun, fromRun), ...group(t().limSpec, fromSpec));
   }
   const notRun = () => el("p", { class: "alert", role: "status" }, t().ctlNotRunS);
   const sevSplit = (list) => { const n = countsBy(list, "severity"); return el("span", { class: "tags" }, ...SEVERITIES.filter((s0) => n[s0]).map((s0) => el("span", { class: "tag fill " + ({ High: "crit", Medium: "warn", Low: "" }[s0]) }, `${sevLabel(s0)} ${n[s0]}`))); };
@@ -1261,11 +1352,12 @@
         tb.append(goRow(() => setView("exposure", { detail: x }),
           el("td", null, el("span", { class: "t" }, exposureName(x)), el("span", { class: "sm" }, EXPOSURE_MEANING[state.lang][x])),
           el("td", null, list.length ? sevSplit(list) : el("span", { class: "sm" }, t().ctlClear)),
+          el("td", null, ticks(shareOf(BigInt(list.length), BigInt(run.findings.length)))),
           el("td", { class: "num" }, String(list.length)),
           el("td", { class: "num" }, amount(aggregateText(run.summary.at_risk_eur_by_exposure[x]), "EUR"))));
       }
       out.push(card(t().exposureT, null,
-        table(el("thead", null, el("tr", null, el("th", null, t().exposure), el("th", null, t().sevSplit), el("th", { class: "num" }, t().count), el("th", { class: "num" }, t().atRiskEur))), tb),
+        table(el("thead", null, el("tr", null, el("th", null, t().exposure), el("th", null, t().sevSplit), el("th", null, t().expShare), el("th", { class: "num" }, t().count), el("th", { class: "num" }, t().atRiskEur))), tb),
         null, el("span", { class: "tag warn" }, t().expNoTotal)));
       out.push(el("p", { class: "note" }, (run.disclaimer || {})[state.lang] || ""));
       return out;
@@ -1315,7 +1407,8 @@
         el("td", null, el("span", { class: "t" }, ...ruleLabel(x)), el("span", { class: "sm" }, RULE_SPEC[x][state.lang][0])),
         el("td", null, ownerLabel(RULE_SPEC[x].owner)),
         el("td", null, controlStatus(run, x)),
-        el("td", { class: "num" }, run.status === "ok" ? amount(aggregateText(run.summary.at_risk_eur_by_rule[x]), "EUR") : "—")));
+        el("td", { class: "num" }, run.status !== "ok" ? "—" : RULE_SPEC[x].exposures.length > 1 ? el("span", { class: "sm" }, t().ctlMultiS)
+          : amount(aggregateText(run.summary.at_risk_eur_by_rule[x]), "EUR"))));
       out.push(card(t().views.controls, t().ctlSpec,
         table(el("thead", null, el("tr", null, el("th", null, t().rule), el("th", null, t().ctlOwner), el("th", null, t().ctlResult), el("th", { class: "num" }, t().atRiskEur))), tb)));
       return out;
@@ -1335,13 +1428,15 @@
     out.push(el("div", { class: "grid" },
       card(t().ctlResult, run.status === "ok" && !list.length ? t().ctlClearS : null, el("div", { class: "card-b stack" },
         controlStatus(run, r),
-        run.status === "ok" ? el("p", { class: "big" }, money(aggregateText(run.summary.at_risk_eur_by_rule[r]), "EUR")) : null,
+        run.status !== "ok" ? null : spec.exposures.length > 1 ? el("p", { class: "note" }, t().ctlMulti)
+          : el("p", { class: "big" }, money(aggregateText(run.summary.at_risk_eur_by_rule[r]), "EUR")),
         list.length ? sevSplit(list) : null), "c-5"),
       card(t().ctlDefinition, null, el("div", { class: "card-b" }, def), "c-7"),
       card(t().ctlThresholds, null, spec.thresholds.length ? table(el("thead", null, el("tr", null, el("th", null, t().key2), el("th", { class: "num" }, t().value))), th)
         : el("p", { class: "card-b note" }, t().ctlNoThreshold), "c-6"),
       card(t().ctlExposures, null, el("div", { class: "card-b pills" }, ...spec.exposures.map((e) =>
         button(`${exposureName(e)} · ${list.filter((f) => f.exposure === e).length}`, "sm", () => setView("exposure", { detail: e })))), "c-6"),
+      card(t().ctlLimits, t().ctlLimitsS, ruleLimits(run, r), "c-12"),
       list.length ? card(t().toReview, null, findingsTable(list, from), "c-12") : null,
       files.length ? card(t().ctlFiles, null, el("div", { class: "card-b pills" }, ...files.map((f) =>
         button(f, "sm mono", () => setView("data", { dataFile: f })))), "c-12") : null));
@@ -1352,6 +1447,8 @@
   // ------------------------------------------------------------------ UI-08 data sources, UI-13 data quality, UI-14 validation errors
   function viewData() {
     const run = state.run, d = run.data_checks, trail = run.audit_trail || {}, rc = run.row_counts || {};
+    const am = /^a(\d{1,5})$/.exec(state.detail || "");
+    if (am && d.anomalies[Number(am[1])]) return viewAnomaly(Number(am[1]));
     const out = head(t().views.data, t().dataLead);
     const perFile = countsBy(d.anomalies, "file");
     const names = [...new Set([...Object.keys(trail.inputs || {}), ...Object.keys(rc).map((k) => `${k}.csv`), ...Object.keys(perFile)])].sort();
@@ -1376,8 +1473,11 @@
     const pick = el("select", { "aria-label": t().file, "data-fk": "data-file", on: { change: (e) => { state.dataFile = e.target.value; render(); } } },
       el("option", { value: "" }, t().allFiles), ...Object.keys(perFile).sort().map((f) => { const o = el("option", { value: f }, `${f} · ${perFile[f]}`); if (f === file) o.selected = true; return o; }));
     const errs = el("tbody");
-    for (const a of shown.slice(0, 500)) errs.append(el("tr", null, el("td", { class: "mono" }, a.file), el("td", { class: "num" }, a.row ?? "—"),
-      el("td", { class: "mono" }, a.column ?? "—"), el("td", { class: "mono wrapv" }, a.value ?? "—"), el("td", null, a.expected)));
+    for (const a of shown.slice(0, 500)) {
+      const i = d.anomalies.indexOf(a);
+      errs.append(goRow(() => setView("data", { detail: `a${i}` }), el("td", { class: "mono" }, a.file), el("td", { class: "num" }, a.row ?? "—"),
+        el("td", { class: "mono" }, a.column ?? "—"), el("td", { class: "mono wrapv" }, a.value ?? "—"), el("td", null, a.expected)));
+    }
     out.push(el("div", { class: "grid" },
       card(t().dataErrors, t().dataErrorsS, d.anomalies.length
         ? el("div", null, el("div", { class: "filters row" }, pick, el("span", { class: "sm", "aria-live": "polite" }, t().shown(shown.length, d.anomalies.length))),
@@ -1419,22 +1519,172 @@
       card(t().intBody, t().intBodyS, sealBody, "c-6"),
       card(t().intInputs, null, el("div", { class: "card-b" }, button(t().views.audit, "sm", () => setView("audit")), " ",
         button(t().views.data, "sm", () => setView("data"))), "c-12")));
+    out.push(card(t().metaT, t().metaS, declared(run), "c-12"));
     out.push(el("p", { class: "note" }, t().intScope));
+    return out;
+  }
+  function declared(run) {
+    const k = run.kpis || {}, trail = run.audit_trail || {}, rc = run.row_counts || {}, dl = el("dl", { class: "card-b spec" });
+    const row = (label, v, mono) => { if (v !== undefined && v !== null && v !== "") dl.append(el("dt", null, label), el("dd", mono ? { class: "mono" } : null, String(v))); };
+    row(t().metaSchema, run.schema_version, true); row(t().metaTool, run.tool, true); row(t().metaEngine, run.engine_version, true);
+    row(t().metaAsOf, date(run.as_of_date)); row(t().metaStatus, run.status, true); row(t().metaCcy, k.reporting_currency, true);
+    row(t().metaFxDate, k.fx_closing_date ? date(k.fx_closing_date) : null); row(t().metaAlgo, trail.algorithm, true);
+    row(t().metaPii, run.privacy ? (run.privacy.pii_redaction ? t().metaOn : t().metaOff) : null);
+    const counts = Object.entries(rc).filter(([, v]) => typeof v === "number").map(([f, v]) => `${f} ${v}`).join(" · ");
+    row(t().metaRows, counts, true);
+    return dl;
+  }
+
+  // ------------------------------------------------------------------ UI-50 one validation anomaly
+  function viewAnomaly(i) {
+    const run = state.run, d = run.data_checks, a = d.anomalies[i], trail = run.audit_trail || {};
+    const contractName = `${String(a.file).replace(/\.csv$/, "")}.contract.json`;
+    const out = head(t().anT, t().anOf(i + 1, d.anomalies.length), button(t().backTo(t().views.data), "ghost", () => setView("data", { detail: "" })),
+      Number.isInteger(a.row) ? button(t().anOpen, "", () => openSource(a.file, a.row, "", `data/a${i}`)) : null);
+    const dl = el("dl", { class: "card-b spec" },
+      el("dt", null, t().file), el("dd", { class: "mono" }, a.file),
+      el("dt", null, t().srcLine), el("dd", { class: "mono" }, a.row ?? t().anWhole),
+      el("dt", null, t().column), el("dd", { class: "mono" }, a.column ?? "—"),
+      el("dt", null, t().anValue), el("dd", { class: "mono wrapv" }, a.value ?? "—"),
+      el("dt", null, t().anExpected), el("dd", null, a.expected),
+      el("dt", null, t().contract), el("dd", { class: "mono" }, (trail.contracts || {})[contractName] ? contractName : "—"),
+      el("dt", null, t().srcRecorded), el("dd", { class: "hash" }, (trail.inputs || {})[a.file] || "—"),
+      el("dt", null, t().anEffect), el("dd", null, t().anBlocks));
+    out.push(card(t().anT, null, dl, "c-12"));
+    return out;
+  }
+
+  // ------------------------------------------------------------------ UI-30 source record: the citation, and the row only from a verified copy
+  function openSource(file, line, key, from) {
+    setView("source", { detail: String(file), srcLine: String(line), srcKey: key ? String(key) : "", from: from || "" });
+  }
+  function citedFiles(run) {
+    const names = new Set(Object.keys((run.audit_trail || {}).inputs || {}));
+    for (const f of run.findings) for (const s0 of (f.evidence || {}).sources || []) names.add(s0.file);
+    for (const a of run.data_checks.anomalies) names.add(a.file);
+    return names;
+  }
+  // CSV records with the physical line each one ends on, the way Python's csv.reader counts line_num (engine/schema.py).
+  function csvRecords(text) {
+    const out = [];
+    let field = "", rec = [], quoted = false, line = 1, i = text.charCodeAt(0) === 0xfeff ? 1 : 0, open = false;
+    const end = () => { rec.push(field); out.push({ line, cells: rec }); rec = []; field = ""; open = false; };
+    for (; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else quoted = false; }
+        else { if (c === "\n" || (c === "\r" && text[i + 1] !== "\n")) line++; field += c; }
+      } else if (c === '"') { quoted = true; open = true; }
+      else if (c === ",") { rec.push(field); field = ""; open = true; }
+      else if (c === "\r" || c === "\n") { if (c === "\r" && text[i + 1] === "\n") i++; end(); line++; }
+      else { field += c; open = true; }
+    }
+    if (open || field || rec.length) end();
+    return out;
+  }
+  function loadSourceFile(file, name) {
+    if (!file) return;
+    const run = state.run, expected = ((run.audit_trail || {}).inputs || {})[name];
+    const done = (patch) => { if (state.run === run) { state.srcFile = Object.assign({ name }, patch); render(); } };
+    if (file.size > 50 * 1024 * 1024) { done({ status: "large" }); return; }
+    const r = new FileReader();
+    r.onload = async () => {
+      if (!expected) { done({ status: "nohash" }); return; }
+      const got = await sha256(r.result);
+      if (!got) { done({ status: "nocrypto" }); return; }
+      if (got !== expected) { done({ status: "mismatch", got }); return; }
+      let text;
+      try { text = new TextDecoder("utf-8", { fatal: true }).decode(r.result); } catch (e) { done({ status: "text", got }); return; }
+      done({ status: "match", got, records: csvRecords(text) });
+    };
+    r.readAsArrayBuffer(file);
+  }
+  function viewSource() {
+    const run = state.run, file = state.detail, trail = run.audit_trail || {};
+    const line = /^\d{1,7}$/.test(state.srcLine) ? Number(state.srcLine) : null, key = state.srcKey;
+    const out = head(t().views.source, t().srcLead, backFrom());
+    if (!citedFiles(run).has(file) || !line) { out.push(el("p", { class: "alert", role: "status" }, t().srcUnknown)); return out; }
+    const contractName = `${file.replace(/\.csv$/, "")}.contract.json`, recorded = (trail.inputs || {})[file];
+    const cite = el("dl", { class: "card-b spec" },
+      el("dt", null, t().file), el("dd", { class: "mono" }, file), el("dt", null, t().srcLine), el("dd", { class: "mono" }, String(line)),
+      ...(key ? [el("dt", null, t().srcKey), el("dd", { class: "mono" }, key)] : []),
+      el("dt", null, t().contract), el("dd", { class: "mono" }, (trail.contracts || {})[contractName] ? contractName : "—"),
+      el("dt", null, t().srcRecorded), el("dd", { class: "hash" }, recorded || "—"));
+    const citing = run.findings.filter((f) => ((f.evidence || {}).sources || []).some((s0) => s0.file === file && s0.line === line));
+    const anoms = run.data_checks.anomalies.map((a, i) => [a, i]).filter(([a]) => a.file === file && a.row === line);
+    const here = `source/${file}`;
+    // The row: only from a copy whose SHA-256 is the engine's, and only if the cited key is on that line.
+    const input = el("input", { type: "file", accept: ".csv,text/csv,text/plain", "aria-label": t().srcLoad(file), "data-fk": "srcfile" });
+    input.addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; loadSourceFile(f, file); });
+    const body = el("div", { class: "card-b stack" }, el("div", { class: "head-a" }, el("label", { class: "btn sm file" }, el("span", null, t().srcLoad(file)), input)));
+    const sf = state.srcFile && state.srcFile.name === file ? state.srcFile : null;
+    const msg = { large: t().srcTooLarge, nohash: t().srcNoHash, nocrypto: t().srcNoCrypto, mismatch: t().srcMismatch, text: t().srcNotText };
+    if (!sf) body.append(el("p", { class: "note" }, t().srcNotLoaded));
+    else if (sf.status !== "match") body.append(el("p", { class: "alert", role: "alert" }, msg[sf.status]));
+    else {
+      const header = sf.records[0] ? sf.records[0].cells : [], rec = sf.records.find((x) => x.line === line);
+      body.append(el("span", { class: "tag fill ok" }, t().srcMatch));
+      if (!rec) body.append(el("p", { class: "alert", role: "alert" }, t().srcNoLine(line)));
+      else if (key && !rec.cells.includes(key)) body.append(el("p", { class: "alert", role: "alert" }, t().srcKeyMissing(key)));
+      else body.append(el("dl", { class: "spec row-content" }, ...rec.cells.flatMap((v, i) => [el("dt", { class: "mono" }, header[i] ?? `#${i + 1}`), el("dd", { class: "mono wrapv" }, v)])));
+    }
+    const anomTb = el("tbody");
+    for (const [a, i] of anoms) anomTb.append(goRow(() => setView("data", { detail: `a${i}` }), el("td", { class: "mono" }, a.column ?? "—"), el("td", null, a.expected)));
+    out.push(el("div", { class: "grid" },
+      card(t().srcCite, null, cite, "c-6"),
+      card(t().srcRowT, t().srcRowS, body, "c-6"),
+      citing.length ? card(t().srcCitedBy, null, findingsTable(citing, here), "c-12") : null,
+      anoms.length ? card(t().srcAnoms, null, table(el("thead", null, el("tr", null, el("th", null, t().column), el("th", null, t().expected))), anomTb), "c-12") : null,
+      !citing.length && !anoms.length ? card(t().srcCitedBy, null, el("p", { class: "card-b note" }, t().srcNone), "c-12") : null));
+    return out;
+  }
+
+  // ------------------------------------------------------------------ UI-37 report preview: read-only, printable, never a combined total
+  function viewReport() {
+    const run = state.run, s = run.summary, d = run.data_checks;
+    const out = head(t().views.report, t().rptLead, button(t().rptPrint, "primary", () => window.print()));
+    const tile = (l, v, x) => el("div", { class: "tile" }, el("p", { class: "l" }, l), el("p", { class: "v" }, v), x ? el("p", { class: "x" }, x) : null);
+    out.push(el("div", { class: "tiles wide rv" },
+      tile(t().rptAsOf, date(run.as_of_date), t().identity[state.source] || ""),
+      tile(t().statFindings, String(run.findings.length), run.findings.length ? sevSplit(run.findings) : null),
+      tile(t().rptChecks, `${d.files_passed} / ${d.files_checked}`, run.status === "ok" ? null : t().dataBlocked(d.anomalies.length))));
+    if (run.status !== "ok") { out.push(notRun()); return out; }
+    const all = BigInt(run.findings.length), ex = el("tbody");
+    for (const [e] of EXPOSURES) {
+      const n = run.findings.filter((f) => f.exposure === e).length, share = shareOf(BigInt(n), all);
+      ex.append(el("tr", null, el("td", null, el("span", { class: "t" }, exposureName(e)), el("span", { class: "sm" }, t().findingsN(n))),
+        el("td", null, ticks(share)), el("td", { class: "num" }, `${money(share)} %`),
+        el("td", { class: "num" }, amount(aggregateText(s.at_risk_eur_by_exposure[e]), "EUR"))));
+    }
+    const rb = el("tbody");
+    for (const r of RULES) {
+      const n = (s.by_rule || {})[r] || 0, multi = RULE_SPEC[r].exposures.length > 1;
+      rb.append(el("tr", null, el("td", null, el("span", { class: "t" }, `${ruleCode(r)} · ${ruleName(r)}`), el("span", { class: "sm" }, ownerLabel(RULE_SPEC[r].owner))),
+        el("td", { class: "num" }, String(n)),
+        el("td", { class: "num" }, !n ? "—" : multi ? el("span", { class: "sm" }, t().ctlMultiS) : amount(aggregateText(s.at_risk_eur_by_rule[r]), "EUR"))));
+    }
+    out.push(el("div", { class: "grid" },
+      card(t().exposureT, t().expByCcyS ? null : null, table(el("thead", null, el("tr", null, el("th", null, t().exposure), el("th", null, t().expShare),
+        el("th", { class: "num" }, "%"), el("th", { class: "num" }, t().atRiskEur))), ex), "c-12", el("span", { class: "tag warn" }, t().expNoTotal)),
+      card(t().rptByRule, null, table(el("thead", null, el("tr", null, el("th", null, t().rule), el("th", { class: "num" }, t().count), el("th", { class: "num" }, t().atRiskEur))), rb), "c-12"),
+      card(t().limits, null, el("ul", { class: "card-b plain limits" }, ...(run.known_limits || []).map((l) =>
+        el("li", null, el("span", null, state.lang === "fr" && t().limitText[l.id] ? t().limitText[l.id] : l.description || l.id)))), "c-12")));
+    out.push(el("p", { class: "note" }, t().rptScope), el("p", { class: "note" }, (run.disclaimer || {})[state.lang] || ""));
     return out;
   }
 
   // ------------------------------------------------------------------ routing: every screen has an address, back returns
   const VIEWS = { overview: viewOverview, exposure: viewExposure, exceptions: viewExceptions, queue: viewQueue, controls: viewControls,
-    data: viewData, integrity: viewIntegrity, audit: viewAudit, benchmark: viewBenchmark };
+    data: viewData, integrity: viewIntegrity, report: viewReport, source: viewSource, audit: viewAudit, benchmark: viewBenchmark };
   const GROUP = { overview: "navMonitor", exposure: "navMonitor", exceptions: "navMonitor", queue: "navMonitor", controls: "navControls",
-    data: "navControls", integrity: "navProof", audit: "navProof", benchmark: "navProof" };
+    data: "navControls", integrity: "navProof", report: "navProof", source: "navProof", audit: "navProof", benchmark: "navProof" };
   // The address holds only the screen, identifiers and filters the reader chose; it never leaves the browser (a fragment).
   function routeFromHash() {
     const m = /^#\/(\w+)(?:\/([\w.-]+))?(?:\?(.*))?$/.exec(location.hash || "");
     if (!m || !VIEWS[m[1]]) return { view: "overview", detail: "" };
     const q = new URLSearchParams(m[3] || ""), f = blank();
     for (const k of Object.keys(f)) f[k] = q.get(k) || "";
-    return { view: m[1], detail: m[2] || "", filters: f, sel: q.get("sel") || null, from: q.get("from") || "", dataFile: q.get("file") || "", q: "" };
+    return { view: m[1], detail: m[2] || "", filters: f, sel: q.get("sel") || null, from: q.get("from") || "", dataFile: q.get("file") || "", q: "", srcLine: q.get("line") || "", srcKey: q.get("key") || "" };
   }
   function hashOf() {
     const q = new URLSearchParams();
@@ -1444,7 +1694,8 @@
       if (state.from) q.set("from", state.from);
     }
     if (state.view === "data" && state.dataFile) q.set("file", state.dataFile);
-    const detail = ["controls", "exposure"].includes(state.view) && state.detail ? `/${state.detail}` : "";
+    if (state.view === "source") { if (state.srcLine) q.set("line", state.srcLine); if (state.srcKey) q.set("key", state.srcKey); if (state.from) q.set("from", state.from); }
+    const detail = ["controls", "exposure", "data", "source"].includes(state.view) && state.detail ? `/${state.detail}` : "";
     return `#/${state.view}${detail}${q.toString() ? "?" + q : ""}`;
   }
   function syncHash(push) {
@@ -1458,7 +1709,7 @@
   function setView(v, extra) {
     const from = VIEW_ORDER.indexOf(state.view), to = VIEW_ORDER.indexOf(v);
     state.arrival = to === from ? null : to > from ? "down" : "up";
-    if (v !== state.view) Object.assign(state, { detail: "", dataFile: "", from: v === "exceptions" ? state.from : "" });
+    if (v !== state.view) Object.assign(state, { detail: "", dataFile: "", from: v === "exceptions" ? state.from : "", srcLine: "", srcKey: "" });
     Object.assign(state, extra || {});
     state.view = v;
     if (state.run) syncHash(true);

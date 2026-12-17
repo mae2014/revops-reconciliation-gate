@@ -271,3 +271,25 @@ def test_every_workspace_screen_is_in_the_menu() -> None:
     assert sorted(views) == sorted(order) == sorted(set(views))
     for v in views:
         assert f"{v}: view" in js, v  # every menu entry draws a screen (VIEWS)
+
+
+# ---- batch 3: the rule-specific limits quote the specification's "Known limits", no more and no less -------------
+def test_rule_limits_match_the_specification() -> None:
+    js = (UI / "app.js").read_text(encoding="utf-8")
+    block = js[js.index("const RULE_LIMITS = {") : js.index("const RULE_SPEC = {")]
+    ours = {
+        h: set(rules.replace('"', "").replace(" ", "").split(","))
+        for h, rules in re.findall(r'heading: "([^"]+)", rules: \[([^\]]+)\]', block)
+    }
+    readme = (ROOT / "contracts" / "README.md").read_text(encoding="utf-8")
+    section = readme[readme.index("## Known limits") : readme.index("\n## ", readme.index("## Known limits") + 3)]
+    spec = {}
+    for bullet in re.split(r"\n- ", section)[1:]:
+        m = re.match(r"\*\*(.+?)\*\*(.*)", bullet, re.S)
+        assert m, bullet
+        codes = set(re.findall(r"\bR(\d)\b", m.group(1) + m.group(2)))
+        spec[m.group(1)] = codes
+    assert set(ours) == set(spec), set(ours) ^ set(spec)
+    for heading, rules in ours.items():
+        assert {r[1] for r in rules} == spec[heading], heading
+        assert all(r in js for r in rules), rules

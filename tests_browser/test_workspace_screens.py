@@ -21,8 +21,13 @@ from helpers import DEMO, EXPOSURE_KPI, import_file, write
 from tools.serve_ui import UI
 
 RULES = list(DEMO["summary"]["by_rule"])
+MULTI_EXPOSURE = ("R2_CONTRACT_INVOICE_MISMATCH", "R5_INVOICE_CASH_GAP", "R6_FX_RATE_DISCREPANCY")
+
 SCREENS = [
     "overview",
+    "report",
+    "source/crm_deals.csv?line=33&key=D-1032",
+    "data/a0",
     "exposure",
     "exposure/collections",
     "exceptions",
@@ -117,7 +122,11 @@ def test_control_library_lists_the_nine_controls_with_the_engine_counts(page: An
         row = rows.nth(i).inner_text()
         assert r[:2] in row
         assert f"Findings {DEMO['summary']['by_rule'][r]}" in row
-        assert money_en(DEMO["summary"]["at_risk_eur_by_rule"][r], "EUR") in row
+        if r in MULTI_EXPOSURE:  # batch 3: an amount across exposures of opposite meaning is never shown
+            assert "Several exposures" in row
+            assert money_en(DEMO["summary"]["at_risk_eur_by_rule"][r], "EUR") not in row
+        else:
+            assert money_en(DEMO["summary"]["at_risk_eur_by_rule"][r], "EUR") in row
 
 
 def test_control_detail_shows_the_thresholds_of_this_run_and_opens_its_findings(page: Any, base_url: str) -> None:
