@@ -184,3 +184,17 @@ view is unchanged (`docs/design-system.md`).
    This is re-evaluated after every redraw and on resize.
 6. **What these checks do not establish.** They cover the rules found by axe-core 4 and the scripted
    keyboard checks of the audit. No screen reader was used; WCAG 2.2 AA conformance is not claimed.
+
+## 11. Small screens and empty reports
+
+Viewer evaluation, front end and browser checks. The report schema, calculation rules and storage are unchanged.
+
+- In both languages, all views fit at 320, 390 and 1440 CSS pixels. Only designated regions such as
+  tables may scroll sideways. Both language choices must stay within the frame.
+- The link to the parent control or exposure list stays fully visible, operable and at least 24 by
+  24 CSS pixels. It must never be clipped by the breadcrumb or covered by the review button.
+- The Audit limits table names the identifier and description columns. A card containing subheadings
+  must introduce them with a heading at the preceding level.
+- A valid report without findings explains the outcome on the overview and register. The overview
+  does not offer a largest finding or draw an empty ranking. A blocked run still shows its anomalies.
+- Refreshing a cleared session loads the synthetic demo again. No imported file is persisted.

@@ -192,8 +192,14 @@ def test_exposure_list_shows_the_share_of_findings(page: Any, base_url: str) -> 
 def test_loading_is_announced_and_the_report_stays(page: Any, base_url: str) -> None:
     open_viewer(page, base_url)
     held: list[Any] = []
-    page.route("**/sample_run.json", held.append)
-    page.click("#demo-btn")
+
+    # Playwright 1.63 stores metadata on its handler. A built-in list.append cannot hold it.
+    def hold(route: Any) -> None:
+        held.append(route)
+
+    page.route("**/sample_run.json", hold)
+    with page.expect_request("**/sample_run.json"):
+        page.click("#demo-btn")
     page.wait_for_selector("#loading[role=status]", state="visible")
     assert "stays until the new one is validated" in page.locator(".loading").inner_text()
     assert page.locator(".decide").count() == 1, "the report on screen was dropped while loading"

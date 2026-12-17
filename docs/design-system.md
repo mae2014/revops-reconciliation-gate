@@ -57,7 +57,7 @@ navigation items 21 px. Shadows: none, except the tooltip.
 | Component | Rule |
 |---|---|
 | Sidebar | On the canvas: product name in Urbanist, a white card for the control in view (date and source), grouped navigation in the order of the journey (Monitor, Controls, Proof) with the active page as a black pill and the register's count, file actions at the foot; it scrolls on its own when the window is short |
-| Top bar | Breadcrumb on the left (group / screen / item, the screen a link back to its list when an item is open); the attention pill (accent, signal mark) when findings exist; the language switch |
+| Top bar | Breadcrumb on the left (group / screen / item, the screen a link back to its list when an item is open); the attention pill (accent, signal mark) when findings exist; the language switch. At 650 px and below the breadcrumb gets its own row and the parent button stays fully visible |
 | Page head | Meta line (source tag, date, data-checks tag); title in light Urbanist; one sentence; actions on the right, the main one black, wrapping under the title on a narrow screen. When the register was opened from a headline, a ghost "Back to …" pill comes first |
 | Attention panel | Accent surface: a sentence built from the run (total, findings, share of leakage, high severity) and the four largest items, each with an "Open finding" pill |
 | Figures row | Three figures separated by hairlines, each with a "To do" link |
@@ -99,9 +99,9 @@ CSSOM or classes, so the Content-Security-Policy (`style-src 'self'`) holds.
 `tests/test_ui.py` keeps the CSP, the self-hosted fonts and their licences, the mono face for amounts, figures that
 never animate, French for every string, a source label for every evidence file, and the core tokens of this file in
 the stylesheet, every menu entry drawing a screen, and the control library's owners, exposures and thresholds equal to
-the engine's and the contract's. `tests_browser/` checks every screen in Chromium at 1440 and 390 px, in English and
+the engine's and the contract's. `tests_browser/` checks every screen in Chromium at 1440, 390 and 320 px, in English and
 French, with no page error and no horizontal scroll, and the routes and returns of `docs/frontend/navigation-map.md`.
-Each change is also looked at by eye at both widths.
+Each change is also looked at by eye at all three widths.
 
 ## 6. Screens
 

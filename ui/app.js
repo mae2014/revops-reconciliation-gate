@@ -52,7 +52,7 @@
       benchMissing: "Benchmark results are published with the demo only. Run python -m engine.benchmark for your own labelled data.",
       auditLead: "The thresholds this run applied, the fingerprints that tie the report to its exact inputs, and the limits of the method.",
       thresholds: "Active thresholds", key2: "Threshold", fingerprints: "SHA-256 fingerprints", inputs: "Input files", contracts: "Contracts",
-      engineSrc: "Engine source", reportBody: "Report body", limits: "Known limits", privacy: "Privacy", fpGroup: "Fingerprint group",
+      engineSrc: "Engine source", reportBody: "Report body", limits: "Known limits", limitId: "Identifier", limitDescription: "Description", privacy: "Privacy", fpGroup: "Fingerprint group",
       redacted: "Names are pseudonymized with a secret salt (fingerprint", notRedacted: "Names are shown in clear. Use --redact-pii before sharing a report built on real data.",
       emptyTitle: "No report loaded", emptyBody: "Open the demo to explore the synthetic data, or load a run.json produced by the engine. A loaded file stays in this tab's memory and is gone when you clear the session or close the tab.",
       badFile: "This report was not opened, and the report on screen is unchanged: ",
@@ -191,7 +191,7 @@
       benchMissing: "Les résultats du benchmark ne sont publiés qu'avec la démo. Lancez python -m engine.benchmark sur vos propres données annotées.",
       auditLead: "Les seuils appliqués par ce rapport, les empreintes qui le lient à ses entrées exactes, et les limites de la méthode.",
       thresholds: "Seuils actifs", key2: "Seuil", fingerprints: "Empreintes SHA-256", inputs: "Fichiers d'entrée", contracts: "Contrats",
-      engineSrc: "Code du moteur", reportBody: "Corps du rapport", limits: "Limites connues", privacy: "Confidentialité", fpGroup: "Groupe d'empreintes",
+      engineSrc: "Code du moteur", reportBody: "Corps du rapport", limits: "Limites connues", limitId: "Identifiant", limitDescription: "Description", privacy: "Confidentialité", fpGroup: "Groupe d'empreintes",
       redacted: "Les noms sont pseudonymisés avec un sel secret (empreinte", notRedacted: "Les noms apparaissent en clair. Utilisez --redact-pii avant de partager un rapport construit sur des données réelles.",
       emptyTitle: "Aucun rapport chargé", emptyBody: "Ouvrez la démo pour explorer les données fictives, ou chargez un run.json produit par le moteur. Un fichier chargé reste dans la mémoire de cet onglet et disparaît quand vous effacez la session ou fermez l'onglet.",
       badFile: "Ce rapport n'a pas été ouvert ; le rapport affiché est inchangé : ",
@@ -830,7 +830,7 @@
       if (b.dataset.view === "exceptions" && run) b.append(el("span", { class: "count" }, run.findings.length));
       if (b.dataset.view === state.view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     }
-    const crumbs = [t()[GROUP[state.view]], el("span", { "aria-hidden": "true" }, "/")];
+    const crumbs = [el("span", { class: "crumb-group" }, t()[GROUP[state.view]]), el("span", { class: "crumb-group", "aria-hidden": "true" }, "/")];
     const sub = run && state.view === "controls" && RULES.includes(state.detail) ? `${ruleCode(state.detail)} · ${ruleName(state.detail)}`
       : run && state.view === "exposure" && EXPOSURE_KEYS.includes(state.detail) ? exposureName(state.detail) : "";
     if (sub) crumbs.push(el("button", { type: "button", class: "crumb", on: { click: () => setView(state.view, { detail: "" }) } }, t().views[state.view]),
@@ -922,6 +922,9 @@
     const leak = aggregateText((run.summary.at_risk_eur_by_exposure || {}).revenue_leakage);
     const high = run.findings.filter((f) => f.severity === "High").length;
     const top = [...run.findings].sort(byEur).slice(0, 4);
+    if (!top.length) return el("section", { class: "decide clear rv" },
+      el("div", null, el("p", { class: "lbl" }, t().statExposure), el("h3", null, `${money(leak)} EUR`)),
+      el("p", null, t().noFindings));
     return el("section", { class: "decide rv" },
       el("div", null, el("p", { class: "lbl" }, el("span", { class: "sig" }), t().attn),
         el("h3", null, t().decideHead(money(leak), run.findings.length, high))),
@@ -935,10 +938,10 @@
     const k = run.kpis.consolidated_eur;
     const stat = (dot, label, value, todo, fn) => el("div", { class: "stat rv" },
       el("span", { class: "l" }, el("i", { class: "dot-" + dot }), label), value,
-      el("span", { class: "x" }, el("b", null, t().todo), " · ", el("button", { type: "button", on: { click: fn } }, todo)));
+      todo ? el("span", { class: "x" }, el("b", null, t().todo), " · ", el("button", { type: "button", on: { click: fn } }, todo)) : null);
     const [i, d] = money(aggregateText((run.summary.at_risk_eur_by_exposure || {}).revenue_leakage)).split(state.lang === "fr" ? "," : ".");
     return el("div", { class: "stats" },
-      stat("warn", t().statExposure, el("span", { class: "v" }, i, el("small", { class: "dec" }, `${state.lang === "fr" ? "," : "."}${d} EUR`)), t().todoLargest, () => openFinding([...run.findings].sort(byEur)[0])),
+      stat("warn", t().statExposure, el("span", { class: "v" }, i, el("small", { class: "dec" }, `${state.lang === "fr" ? "," : "."}${d} EUR`)), run.findings.length ? t().todoLargest : null, () => openFinding([...run.findings].sort(byEur)[0])),
       stat("crit", t().statFindings, el("span", { class: "v" }, String(run.findings.length)), t().todoRegister, () => openFinding(null)),
       stat("info", t().statRate, el("span", { class: "v" }, k.net_collection_rate_pct === null ? "—" : money(k.net_collection_rate_pct), el("small", null, "%")), t().todoQueue, () => setView("queue")));
   }
@@ -1021,7 +1024,7 @@
     const out = head(t().views.overview, t().overviewLead, button(t().todoQueue, "ghost", () => setView("queue")), button(t().openRegister, "primary", () => openFinding(null)));
     if (run.status !== "ok") return out.concat(anomalyTable(run.data_checks.anomalies));
     const k = run.kpis.consolidated_eur;
-    out.push(decidePanel(run), statsRow(run), el("div", { class: "grid" }, exposureCard(run), flowCard(k), reviewCard(run)), closers(run));
+    out.push(decidePanel(run), statsRow(run), el("div", { class: "grid" }, exposureCard(run), flowCard(k), run.findings.length ? reviewCard(run) : null), closers(run));
     const tb = el("tbody");
     const defs = run.kpi_definitions || {};
     for (const key of KPI_ORDER) {
@@ -1374,14 +1377,15 @@
     grid.append(card(t().privacy, el("div", { class: "card-b" }, el("p", null, run.privacy && run.privacy.pii_redaction ? `${t().redacted} ${run.privacy.salt_fingerprint}).` : t().notRedacted))));
     const lim = el("tbody");
     for (const l of run.known_limits || []) lim.append(el("tr", null, el("td", { class: "mono" }, l.id), el("td", null, state.lang === "fr" && t().limitText[l.id] ? t().limitText[l.id] : l.description)));
-    grid.append(card(t().limits, table(lim)));
+    grid.append(card(t().limits, table(el("thead", null, el("tr", null,
+      el("th", { scope: "col" }, t().limitId), el("th", { scope: "col" }, t().limitDescription))), lim)));
     out.push(grid, el("p", { class: "note" }, (run.disclaimer || {})[state.lang] || ""));
     return out;
   }
 
   // ------------------------------------------------------------------ shared pieces of the new screens
   const card = (title, sub, body, cls, ...actions) => el("section", { class: "card " + (cls || "c-12") + " rv" },
-    el("div", { class: "card-h" }, el("div", null, el("div", { class: "card-t" }, title), sub ? el("div", { class: "card-s" }, sub) : null),
+    el("div", { class: "card-h" }, el("div", null, el("h3", { class: "card-t" }, title), sub ? el("div", { class: "card-s" }, sub) : null),
       actions.length ? el("div", { class: "head-a" }, ...actions) : null), body);
   // Rows follow F3 (G-10): the first cell's content moves into a real button; its click bubbles to the row.
   const goRow = (fn, first, ...cells) => { first.replaceChildren(rowButton([...first.childNodes])); return el("tr", { class: "go", on: { click: fn } }, first, ...cells); };

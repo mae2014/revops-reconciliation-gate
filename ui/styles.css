@@ -85,12 +85,12 @@ button { background: none; border: 0; cursor: pointer; }
 .frame { min-width: 0; display: flex; flex-direction: column; padding: 0 40px 0 22px; }
 .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; height: 72px; background: var(--canvas); }
 .crumbs { margin-right: auto; font-size: 13px; color: var(--ink-3); display: flex; gap: 8px; white-space: nowrap; overflow: hidden; }
-.crumbs b { color: var(--ink); font-weight: 500; }
+.crumbs b { color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 .attn { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 18px; border-radius: 20px; background: var(--accent); color: #fff;
         font-size: 13.5px; font-weight: 500; transition: transform .16s var(--ease); }
 .attn[hidden] { display: none; }
 .attn { white-space: nowrap; flex: none; }
-.crumbs { min-width: 0; text-overflow: ellipsis; }
+.crumbs { min-width: 0; align-items: center; padding: 4px; }
 .sig { width: 7px; height: 7px; border-radius: 2px; background: var(--signal); flex: none; }
 .seg { display: inline-flex; padding: 3px; border-radius: 22px; background: var(--raised); }
 .seg button { height: 38px; min-width: 42px; padding: 0 12px; border-radius: 19px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
@@ -121,6 +121,8 @@ button { background: none; border: 0; cursor: pointer; }
 .decide .lbl { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--on-accent-2); }
 .decide h3 { margin-top: 18px; font: 300 clamp(26px, 2.6vw, 36px)/1.14 var(--display); letter-spacing: -.025em; max-width: 22ch; }
 .decide .when { font-size: 13px; color: var(--on-accent-2); margin-bottom: 10px; }
+.decide.clear { background: var(--surface); color: var(--ink); align-items: center; }
+.decide.clear .lbl { color: var(--ink-3); }
 .items { display: grid; gap: 8px; }
 .item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 12px 11px 14px; border-radius: 14px;
         background: rgba(255, 255, 255, .11); text-align: left; width: 100%; color: #fff; transition: background .16s; }
@@ -278,7 +280,7 @@ button { background: none; border: 0; cursor: pointer; }
 .tip[hidden] { display: none; }
 
 /* ---------------------------------------------------------------- exposure, controls, data, integrity (UI-08 to UI-31) */
-.crumb { color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
+.crumb { flex: none; min-height: 32px; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
 .crumb:hover { color: var(--ink); text-decoration-color: currentColor; }
 .pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .sec .pills { margin-top: 14px; }
@@ -359,4 +361,16 @@ button { background: none; border: 0; cursor: pointer; }
   .filters.row { margin: 0 20px 10px; flex-wrap: wrap; }
   .qtotal { margin-left: 0; width: 100%; }
   .qbar .search { max-width: none; }
+}
+@media (max-width: 1000px) {
+  .crumbs:has(.crumb) .crumb-group { display: none; }
+}
+@media (max-width: 650px) {
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; height: auto; row-gap: 0; padding: 4px 0 8px; }
+  .crumbs { grid-column: 1 / -1; margin: 0; }
+  .attn { justify-self: start; max-width: 100%; height: auto; min-height: 40px; white-space: normal; }
+  .seg { grid-column: 2; }
+}
+@media (max-width: 350px) {
+  .attn { padding: 0 10px; }
 }

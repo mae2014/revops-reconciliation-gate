@@ -59,12 +59,18 @@ def money_en(v: str, ccy: str) -> str:
 
 # ------------------------------------------------------------------------------------------ every screen
 @pytest.mark.parametrize("lang", ["en", "fr"])
-@pytest.mark.parametrize("width", [1440, 390])
+@pytest.mark.parametrize("width", [1440, 390, 320])
 def test_every_screen_draws_without_error_or_horizontal_scroll(page: Any, base_url: str, lang: str, width: int) -> None:
     page.set_viewport_size({"width": width, "height": 900})
     for route in SCREENS:
         go(page, base_url, route, lang)
+        page.evaluate("document.fonts.ready")
         assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, route
+        if width <= 390:
+            assert page.locator("#crumbs").evaluate("""n =>
+                n.getBoundingClientRect().bottom <= document.querySelector('.seg').getBoundingClientRect().top
+                && n.querySelector('b').clientWidth > 0
+            """), route
         assert page.evaluate("document.documentElement.lang") == lang
     assert not page.errors, page.errors
 
