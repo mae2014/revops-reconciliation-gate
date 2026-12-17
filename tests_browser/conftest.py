@@ -1,6 +1,6 @@
 """Shared fixtures for the browser suite, and its enforcement switch.
 
-With RRG_BROWSER_REQUIRED=1 (the future mandatory CI job), a missing Playwright or Chromium, a module that
+With RRG_BROWSER_REQUIRED=1 (the mandatory browser target), a missing Playwright or Chromium, a module that
 cannot be collected, any skipped test, or an empty run makes the session fail instead of passing quietly.
 Without it (a developer machine), the suite is skipped when the browser stack is absent.
 """
@@ -20,7 +20,11 @@ from tools.serve_ui import UI, Handler
 
 REQUIRED = os.environ.get("RRG_BROWSER_REQUIRED") == "1"
 _skipped: list[str] = []
-_ran: list[str] = []
+_ran: set[str] = set()
+
+
+def pytest_addoption(parser: Any) -> None:
+    parser.addoption("--min-browser-passed", type=int, default=1, help="Minimum distinct passing browser cases")
 
 
 def pytest_collectreport(report: Any) -> None:
@@ -30,14 +34,15 @@ def pytest_collectreport(report: Any) -> None:
 
 def pytest_runtest_logreport(report: Any) -> None:
     if report.when == "call" and report.passed:
-        _ran.append(report.nodeid)
+        _ran.add(report.nodeid)
     if report.skipped:
         _skipped.append(report.nodeid)
 
 
 def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
-    if REQUIRED and (_skipped or not _ran):
-        reason = f"{len(_skipped)} skipped or uncollected" if _skipped else "no browser test ran"
+    minimum = max(1, session.config.getoption("--min-browser-passed"))
+    if REQUIRED and (_skipped or len(_ran) < minimum):
+        reason = f"{len(_skipped)} skipped or uncollected, {len(_ran)} distinct passes, minimum {minimum}"
         session.config.pluginmanager.get_plugin("terminalreporter").write_line(
             f"RRG_BROWSER_REQUIRED=1: browser suite incomplete ({reason}): {_skipped[:5]}", red=True
         )

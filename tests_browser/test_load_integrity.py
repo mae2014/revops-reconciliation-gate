@@ -2,8 +2,8 @@
 
 The viewer is served with exactly the headers of ui/vercel.json (CSP included) by tools/serve_ui.py.
 This suite lives outside tests/ so `make verify` and the README test count are unchanged; it runs with
-`python -m pytest tests_browser` once Playwright and a Chromium build are installed. Adding it to CI is
-proposed to the workstream that owns the dependency files and workflows (docs/viewer-acceptance.md).
+`python -m pytest tests_browser` once Playwright and a Chromium build are installed. The CI viewer job
+runs it as part of the mandatory browser target (docs/viewer-acceptance.md).
 """
 
 # ruff: noqa: S101  # pytest assertions; pyproject.toml (shared, not edited here) exempts only tests/*.py

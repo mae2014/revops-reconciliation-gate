@@ -8,6 +8,7 @@ dist/
 venv/
 
 # Tool caches and reports
+/tests_browser/node_modules/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/

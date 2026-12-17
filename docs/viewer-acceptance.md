@@ -154,11 +154,25 @@ loaded**, never from a field of the report.
 `tests_browser/` runs these rules in Chromium against the viewer served with the headers of
 `ui/vercel.json`. `test_engine_compat.py` uses reports written by the engine CLI itself
 (`tests_browser/engine_reports.py`: zero findings, one exposure, signed KPIs, blocked). The suite sits
-outside `tests/`, so `make verify` does not run it yet. With `RRG_BROWSER_REQUIRED=1` the session fails if
-Playwright or Chromium is missing, a module cannot be collected, any test is skipped, or no test runs;
-without it, a machine without the browser stack skips the suite. Adding the mandatory CI job and the
-dev dependency (`playwright==1.63.0`, Chromium installed by `playwright install --with-deps chromium`) is
-proposed to the workstream that owns `requirements-dev.txt`, `Makefile` and `.github/workflows`.
+outside `tests/`. The read-only CI job **viewer (Chromium + axe-core)** runs `make browser` separately
+from `make verify`. It requires 175 distinct passing browser cases and six accessibility runs across
+both languages and three widths. Skips, incomplete collection and a missing browser fail the job.
+A local developer can still run one browser test with pytest. The minimum applies only to the full job.
+The count is a floor, not proof that every individual case is still present.
+
+For CPython 3.12 on Linux x86-64 or macOS arm64, in a clean environment with Node and npm available,
+
+```sh
+python -m pip install --require-hashes --only-binary=:all: -r requirements-browser.txt
+npm ci --prefix tests_browser --ignore-scripts --no-audit --no-fund
+python -m playwright install --only-shell chromium
+make browser PYTHON=python
+```
+
+On a clean Linux runner the workflow also installs system libraries with `--with-deps`.
+Axe-core runs in the test browser only. Violations in the configured WCAG and best-practice rules fail
+the job. Incomplete checks still require review. The CI/CD and front-end changes add no runtime assets.
+Making this job a required status check on a protected branch is a separate repository setting.
 
 ## 10. Keyboard and accessibility
 

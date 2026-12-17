@@ -71,7 +71,7 @@ def test_no_untrusted_expression_inside_shell_scripts(path: Path) -> None:
 
 def test_dependabot_watches_actions_and_dev_tools() -> None:
     config = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
-    assert {u["package-ecosystem"] for u in config["updates"]} == {"github-actions", "pip"}
+    assert {u["package-ecosystem"] for u in config["updates"]} == {"github-actions", "pip", "npm"}
 
 
 def test_dev_tools_are_pinned_exactly() -> None:
@@ -88,3 +88,17 @@ def test_release_job_with_write_access_installs_nothing() -> None:
     assert release["needs"] == "verify"
     assert "permissions" not in wf["jobs"]["verify"]
     assert not any("pip install" in step.get("run", "") for step in release["steps"])
+
+
+def test_viewer_ci_uses_locked_tools_and_requires_full_browser_suites() -> None:
+    job = _load(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]["viewer"]
+    assert "continue-on-error" not in job
+    assert "if" not in job
+    commands = [step.get("run", "") for step in job["steps"]]
+    assert any("--require-hashes" in cmd and "requirements-browser.txt" in cmd for cmd in commands)
+    assert any("npm ci" in cmd and "--ignore-scripts" in cmd for cmd in commands)
+    assert "make browser PYTHON=python" in commands
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    assert "browser: test-browser test-accessibility" in makefile
+    for n, suite in ((175, "tests_browser"), (6, "tests_browser/axe_checks.py")):
+        assert f"RRG_BROWSER_REQUIRED=1 $(PYTHON) -m pytest -q --min-browser-passed={n} {suite}\n" in makefile
