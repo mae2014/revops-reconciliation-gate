@@ -230,3 +230,9 @@ Viewer evaluation, front end and data handling. These checks operate in memory o
    fragment. The local source key, selected finding and filters stay out of browser history.
    Refresh returns to the synthetic overview in the reader's language. Demo links still open
    their named views. A route must be an own entry of the view registry.
+
+## 13. Queue counter contrast
+
+Viewer evaluation, front end and CI. Single digits can be marked inconclusive by axe-core.
+Check the effective foreground against the button or group background in the rendered queue
+for every segment. Require a contrast ratio of at least 4.5 to 1 for the small counters.

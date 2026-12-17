@@ -46,6 +46,34 @@ def prepare(page: Any, base_url: str, lang: str, route: str, tmp_path: Path) -> 
     page.evaluate("document.fonts.ready")
 
 
+def check_queue_counters(page: Any) -> None:
+    # The queue uses opaque sRGB surfaces and small text. Include the count's own opacity.
+    readings = page.locator(".qseg button .count").evaluate_all("""nodes => {
+        const rgb = value => value.match(/[0-9.]+/g).map(Number);
+        const luminance = values => values.reduce((sum, n, i) => {
+            const v = n / 255;
+            return sum + [0.2126, 0.7152, 0.0722][i] *
+                (v <= 0.04045 ? v/12.92 : ((v+0.055)/1.055)**2.4);
+        }, 0);
+        return nodes.map(node => {
+            const style = getComputedStyle(node), alpha = Number(style.opacity);
+            let background;
+            for (let p = node; p; p = p.parentElement) {
+                background = rgb(getComputedStyle(p).backgroundColor);
+                if (background.length === 3) break;
+                if (background[3] !== 0) throw Error("Expected a solid queue surface");
+            }
+            const ink = rgb(style.color);
+            if (ink.length !== 3 || background.length !== 3) throw Error("Expected sRGB colours");
+            const effective = ink.map((x, i) => x * alpha + background[i] * (1 - alpha));
+            const fg = luminance(effective), bg = luminance(background);
+            return (Math.max(fg, bg)+0.05) / (Math.min(fg, bg)+0.05);
+        });
+    }""")
+    assert len(readings) == 3
+    assert min(readings) >= 4.5, readings
+
+
 @pytest.mark.parametrize("width", [320, 390, 1440])
 @pytest.mark.parametrize("lang", ["en", "fr"])
 def test_viewer_accessibility(page: Any, base_url: str, width: int, lang: str, tmp_path: Path, *, request: Any) -> None:
@@ -61,6 +89,8 @@ def test_viewer_accessibility(page: Any, base_url: str, width: int, lang: str, t
         prepare(page, base_url, lang, route, tmp_path)
         assert page.evaluate("document.documentElement.lang") == lang
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), route
+        if route == "queue":
+            check_queue_counters(page)
         page.evaluate("() => {" + source + "\n}")
         result = page.evaluate(RUN, TAGS)
         assert result["passes"] > 0, route
