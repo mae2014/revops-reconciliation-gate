@@ -68,32 +68,28 @@ def test_g03_demo_reopened_after_clear_is_shown(page: Any, base_url: str) -> Non
 
 
 def test_g03_repeated_imports_last_one_wins(page: Any, base_url: str, tmp_path: Path) -> None:
-    # The first file's read is made slow, so it completes after the second: the second must stay active.
-    page.add_init_script(
-        """(() => {
-        const Real = window.FileReader;
-        window.FileReader = class extends Real {
-          readAsText(file) {
-            if (file && file.name === 'slow.json') {
-              const self = this, r = new Real();
-              r.onload = () => setTimeout(() => {
-                Object.defineProperty(self, 'result', { value: r.result, configurable: true });
-                Object.defineProperty(self, 'readyState', { value: 2, configurable: true });
-                if (self.onload) self.onload({ target: self });
-                self.dispatchEvent(new ProgressEvent('load'));
-              }, 700);
-              r.readAsText(file);
-              return;
-            }
-            return super.readAsText(file);
-          }
-        };
-    })()"""
-    )
+    # Pause the first fingerprint after the actual ArrayBuffer read. The second import finishes first.
     open_viewer(page, base_url)
+    page.evaluate("""() => {
+        const digest = crypto.subtle.digest.bind(crypto.subtle);
+        crypto.subtle.digest = async (...args) => {
+            crypto.subtle.digest = digest;
+            await new Promise(resolve => { window.releaseFirst = resolve; });
+            // The report has a seal and a file digest. Observe the second, then the UI update.
+            crypto.subtle.digest = async (...second) => {
+                const value = await digest(...second);
+                setTimeout(() => { window.firstFinished = true; }, 0);
+                return value;
+            };
+            return digest(...args);
+        };
+    }""")
     import_file(page, write(tmp_path, "slow.json", other_date(DEMO, "2026-09-30")))
+    page.wait_for_function("() => typeof window.releaseFirst === 'function'")
     import_file(page, write(tmp_path, "fast.json", other_date(DEMO, "2026-10-31")))
-    page.wait_for_timeout(1500)
+    page.wait_for_selector("#run-title:has-text('2026-10-31')")
+    page.evaluate("window.releaseFirst()")
+    page.wait_for_function("() => window.firstFinished === true")
     assert "2026-10-31" in active(page)["title"], active(page)
 
 

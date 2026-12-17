@@ -3,6 +3,10 @@
 How the reader moves through the viewer, and how every population opened from a headline returns to it
 (`USER_JOURNEY.md` §6). Built screens only; class 3 and 4 screens of `screen-map.md` have no entry.
 
+Addresses below describe synthetic demo links. When a local report is active the viewer
+keeps only the overview and language in the fragment. Local identifiers and filters stay
+in memory. A page refresh returns to the synthetic demo. See viewer acceptance §12.
+
 ## 1. Menu
 
 | Group | Screen | Address | Inventory |

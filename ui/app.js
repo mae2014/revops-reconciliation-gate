@@ -112,9 +112,10 @@
       intPublished: "Published fingerprint", intSidecar: "Compare with a run.json.sha256 file", intSidecarBtn: "Load run.json.sha256",
       intComputed: "Computed here", intExpected: "Expected", intMatch: "Matches", intMismatch: "Does not match", intNotComputed: "Not computed",
       intNoCrypto: "This browser did not compute the fingerprint: it needs a secure page (HTTPS or localhost).",
+      evidenceReading: "Checking this file…", evidenceReadError: "The file could not be read. Select it again.",
       intBadSidecar: "This file is not a sha256 checksum: expected 64 hexadecimal characters.",
       intMismatchBody: "The seal recomputed here differs from the one in the report: the body was changed after the engine sealed it, or it was written by another serializer. Check it with the engine before relying on it.",
-      intScope: "A matching fingerprint shows that the report was not altered after it was written. It does not show where the source data came from or that it is complete.",
+      intScope: "A matching fingerprint means the bytes agree with the reference supplied. The same person can produce both. The origin and completeness of the data remain unverified.",
       intInputs: "Input and contract fingerprints, as recorded by the engine",
       intIdentT: "Identification", intIdent: "Identified as", intVersion: "Report format and engine", intAuth: "Independent verification",
       intAuthDemo: "Not applicable: synthetic data published with this viewer", intAuthLocal: "Not performed: the viewer cannot establish where a local report came from",
@@ -134,8 +135,8 @@
       srcCite: "Citation", srcLine: "Line in the file", srcKey: "Key", srcRecorded: "SHA-256 recorded by the engine", srcUnknown: "This report cites no such file.",
       srcCitedBy: "Findings citing this row", srcAnoms: "Validation anomalies on this row", srcNone: "No finding cites this row.",
       srcRowT: "Row content", srcRowS: "Load the same file from your copy of the inputs. It is read in this tab only, checked against the SHA-256 the engine recorded, and never sent anywhere.",
-      srcLoad: (f) => `Load ${f}`, srcMatch: "Same file as the engine read: SHA-256 matches.", srcNotLoaded: "Not loaded. The original file is not part of the report.",
-      srcMismatch: "Not the file the engine read: its SHA-256 differs, so the row is not shown.",
+      srcLoad: (f) => `Load ${f}`, srcMatch: "SHA-256 matches the fingerprint in this report.", srcNotLoaded: "Not loaded. The original file is not part of the report.",
+      srcMismatch: "File rejected because its SHA-256 differs from the report. The row is hidden.",
       srcNoCrypto: "This browser cannot compute SHA-256 here (it needs HTTPS or localhost), so the row is not shown.",
       srcNoHash: "The report records no SHA-256 for this file, so a loaded copy cannot be checked and the row is not shown.",
       srcNoLine: (n) => `The file has no record on line ${n}.`, srcKeyMissing: (k) => `The record on that line does not contain ${k}: the citation and the file disagree, so the row is not shown.`,
@@ -251,9 +252,10 @@
       intPublished: "Empreinte publiée", intSidecar: "Comparer avec un fichier run.json.sha256", intSidecarBtn: "Charger run.json.sha256",
       intComputed: "Calculée ici", intExpected: "Attendue", intMatch: "Concorde", intMismatch: "Ne concorde pas", intNotComputed: "Non calculée",
       intNoCrypto: "Ce navigateur n'a pas calculé l'empreinte : il faut une page sécurisée (HTTPS ou localhost).",
+      evidenceReading: "Vérification du fichier…", evidenceReadError: "Échec de la lecture. Sélectionnez à nouveau le fichier.",
       intBadSidecar: "Ce fichier n'est pas une somme sha256 : 64 caractères hexadécimaux attendus.",
       intMismatchBody: "Le sceau recalculé ici diffère de celui du rapport : le corps a été modifié après le scellement, ou il a été écrit par un autre sérialiseur. Vérifiez-le avec le moteur avant de vous y fier.",
-      intScope: "Une empreinte concordante montre que le rapport n'a pas été modifié après son écriture. Elle ne dit ni d'où viennent les données sources, ni qu'elles sont complètes.",
+      intScope: "La concordance indique que les octets correspondent à la référence fournie. Une même personne peut produire les deux. L’origine et l’exhaustivité des données restent à vérifier.",
       intInputs: "Empreintes des entrées et des contrats, telles qu'enregistrées par le moteur",
       intIdentT: "Identification", intIdent: "Identifié comme", intVersion: "Format du rapport et moteur", intAuth: "Vérification indépendante",
       intAuthDemo: "Sans objet : données fictives publiées avec ce viewer", intAuthLocal: "Non effectuée : le viewer ne peut pas établir l'origine d'un rapport local",
@@ -273,8 +275,8 @@
       srcCite: "Citation", srcLine: "Ligne dans le fichier", srcKey: "Clé", srcRecorded: "SHA-256 enregistré par le moteur", srcUnknown: "Ce rapport ne cite aucun fichier de ce nom.",
       srcCitedBy: "Constats citant cette ligne", srcAnoms: "Anomalies de validation sur cette ligne", srcNone: "Aucun constat ne cite cette ligne.",
       srcRowT: "Contenu de la ligne", srcRowS: "Chargez le même fichier depuis votre copie des entrées. Il est lu dans cet onglet seulement, vérifié contre le SHA-256 enregistré par le moteur, et n'est envoyé nulle part.",
-      srcLoad: (f) => `Charger ${f}`, srcMatch: "Même fichier que celui lu par le moteur : le SHA-256 concorde.", srcNotLoaded: "Non chargé. Le fichier d'origine ne fait pas partie du rapport.",
-      srcMismatch: "Ce n'est pas le fichier lu par le moteur : son SHA-256 diffère, la ligne n'est donc pas affichée.",
+      srcLoad: (f) => `Charger ${f}`, srcMatch: "Le SHA-256 concorde avec l’empreinte indiquée dans ce rapport.", srcNotLoaded: "Non chargé. Le fichier d'origine ne fait pas partie du rapport.",
+      srcMismatch: "Le SHA-256 diffère de celui du rapport. La ligne reste masquée.",
       srcNoCrypto: "Ce navigateur ne peut pas calculer le SHA-256 ici (il faut HTTPS ou localhost) : la ligne n'est pas affichée.",
       srcNoHash: "Le rapport n'enregistre aucun SHA-256 pour ce fichier : une copie chargée ne peut pas être vérifiée et la ligne n'est pas affichée.",
       srcNoLine: (n) => `Le fichier n'a pas d'enregistrement à la ligne ${n}.`, srcKeyMissing: (k) => `L'enregistrement de cette ligne ne contient pas ${k} : la citation et le fichier divergent, la ligne n'est donc pas affichée.`,
@@ -775,11 +777,19 @@
   // A run.json.sha256 the reader supplies to compare with the loaded report (UI-31). It never changes the report.
   function loadSidecar(file) {
     if (!file || !state.proof) return;
+    const proof = state.proof, pending = { reading: true };
+    proof.sidecar = pending;
+    render();
+    const finish = (result) => {
+      if (state.proof !== proof || proof.sidecar !== pending) return;
+      proof.sidecar = result;
+      render();
+    };
     const r = new FileReader();
+    r.onerror = () => finish({ error: "evidenceReadError" });
     r.onload = () => {
       const m = HEX64.exec(typeof r.result === "string" && r.result.length <= 4096 ? r.result.split(/\r?\n/)[0] : "");
-      state.proof.sidecar = m ? { expected: m[1].toLowerCase(), error: null } : { expected: null, error: t().intBadSidecar };
-      render();
+      finish(m ? { expected: m[1].toLowerCase() } : { error: "intBadSidecar" });
     };
     r.readAsText(file.size > 4096 ? file.slice(0, 4096) : file);
   }
@@ -1408,7 +1418,7 @@
   };
   function backFrom() {
     const [v, d] = String(state.from || "").split("/");
-    return VIEWS[v] ? button(t().backTo(fromLabel(state.from)), "ghost", () => setView(v, { detail: d || "", from: "" })) : null;
+    return Object.hasOwn(VIEWS, v) ? button(t().backTo(fromLabel(state.from)), "ghost", () => setView(v, { detail: d || "", from: "" })) : null;
   }
   // A rule's limits, each list labelled with its source: the report's own known_limits that name the rule code,
   // then the specification's (contracts/README.md, Known limits). Nothing is merged or reworded.
@@ -1601,7 +1611,8 @@
       const sc = p.sidecar || {};
       fileBody.append(el("dl", { class: "cmp hashes" }, ...pair(t().intComputed, p.file), ...(sc.expected ? pair(t().intExpected, sc.expected) : [])),
         el("div", { class: "head-a" }, el("label", { class: "btn sm file" }, el("span", null, t().intSidecarBtn), input), sc.expected ? verdict(p.file, sc.expected) : null),
-        sc.error ? el("p", { class: "alert", role: "alert" }, sc.error) : null);
+        sc.reading ? el("p", { role: "status" }, t().evidenceReading) : null,
+        sc.error ? el("p", { class: "alert", role: "alert" }, t()[sc.error]) : null);
     }
     const sealBody = el("div", { class: "card-b stack" }, el("dl", { class: "cmp hashes" }, ...pair(t().intComputed, p.body), ...pair(`${t().intExpected} · report_body_sha256`, p.sealed)),
       verdict(p.body, p.sealed), p.body && p.sealed && p.body !== p.sealed ? el("p", { class: "note" }, t().intMismatchBody) : null);
@@ -1676,12 +1687,22 @@
   function loadSourceFile(file, name) {
     if (!file) return;
     const run = state.run, expected = ((run.audit_trail || {}).inputs || {})[name];
-    const done = (patch) => { if (state.run === run) { state.srcFile = Object.assign({ name }, patch); render(); } };
+    const pending = { name, status: "reading" };
+    state.srcFile = pending;
+    const current = () => state.run === run && state.srcFile === pending;
+    const done = (patch) => {
+      if (!current()) return;
+      state.srcFile = Object.assign({ name }, patch);
+      render();
+    };
     if (file.size > 50 * 1024 * 1024) { done({ status: "large" }); return; }
+    render();
     const r = new FileReader();
+    r.onerror = () => done({ status: "read" });
     r.onload = async () => {
       if (!expected) { done({ status: "nohash" }); return; }
-      const got = await sha256(r.result);
+      const got = await sha256(r.result).catch(() => null);
+      if (!current()) return;
       if (!got) { done({ status: "nocrypto" }); return; }
       if (got !== expected) { done({ status: "mismatch", got }); return; }
       let text;
@@ -1709,8 +1730,9 @@
     input.addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; loadSourceFile(f, file); });
     const body = el("div", { class: "card-b stack" }, el("div", { class: "head-a" }, el("label", { class: "btn sm file" }, el("span", null, t().srcLoad(file)), input)));
     const sf = state.srcFile && state.srcFile.name === file ? state.srcFile : null;
-    const msg = { large: t().srcTooLarge, nohash: t().srcNoHash, nocrypto: t().srcNoCrypto, mismatch: t().srcMismatch, text: t().srcNotText };
+    const msg = { read: t().evidenceReadError, large: t().srcTooLarge, nohash: t().srcNoHash, nocrypto: t().srcNoCrypto, mismatch: t().srcMismatch, text: t().srcNotText };
     if (!sf) body.append(el("p", { class: "note" }, t().srcNotLoaded));
+    else if (sf.status === "reading") body.append(el("p", { role: "status" }, t().evidenceReading));
     else if (sf.status !== "match") body.append(el("p", { class: "alert", role: "alert" }, msg[sf.status]));
     else {
       const header = sf.records[0] ? sf.records[0].cells : [], rec = sf.records.find((x) => x.line === line);
@@ -1769,16 +1791,20 @@
     data: viewData, integrity: viewIntegrity, report: viewReport, source: viewSource, audit: viewAudit, benchmark: viewBenchmark };
   const GROUP = { overview: "navMonitor", exposure: "navMonitor", exceptions: "navMonitor", queue: "navMonitor", controls: "navControls",
     data: "navControls", integrity: "navProof", report: "navProof", source: "navProof", audit: "navProof", benchmark: "navProof" };
-  // The address holds only the screen, identifiers and filters the reader chose; it never leaves the browser (a fragment).
+  // Only demo citations may be linked. Browser history must never store an imported record key.
+  const initialLang = () => new URLSearchParams(location.search).get("lang") === "fr" ? "fr" : "en";
   function routeFromHash() {
     const m = /^#\/(\w+)(?:\/([\w.-]+))?(?:\?(.*))?$/.exec(location.hash || "");
-    if (!m || !VIEWS[m[1]]) return { view: "overview", detail: "" };
+    if (!m || !Object.hasOwn(VIEWS, m[1])) return { view: "overview", detail: "" };
     const q = new URLSearchParams(m[3] || ""), f = blank();
     for (const k of Object.keys(f)) f[k] = q.get(k) || "";
-    return { view: m[1], detail: m[2] || "", filters: f, sel: q.get("sel") || null, from: q.get("from") || "", dataFile: q.get("file") || "", q: "", srcLine: q.get("line") || "", srcKey: q.get("key") || "" };
+    const lang = q.get("lang");
+    return { ...(lang === "fr" || lang === "en" ? { lang } : {}), view: m[1], detail: m[2] || "", filters: f, sel: q.get("sel") || null, from: q.get("from") || "", dataFile: q.get("file") || "", q: "", srcLine: q.get("line") || "", srcKey: q.get("key") || "" };
   }
   function hashOf() {
+    if (state.source === "local") return "#/overview?lang=" + state.lang;
     const q = new URLSearchParams();
+    if (state.lang !== initialLang()) q.set("lang", state.lang);
     if (state.view === "exceptions") {
       for (const [k, v] of Object.entries(state.filters)) if (v) q.set(k, v);
       if (state.sel) q.set("sel", state.sel);
@@ -1810,7 +1836,7 @@
   }
   window.addEventListener("popstate", () => { Object.assign(state, routeFromHash(), { arrival: null }); render(); });
   document.addEventListener("DOMContentLoaded", () => {
-    Object.assign(state, routeFromHash());
+    Object.assign(state, { lang: initialLang() }, routeFromHash());
     for (const b of document.querySelectorAll("[data-view]")) b.addEventListener("click", () => setView(b.dataset.view, { detail: "", from: "", dataFile: "" }));
     for (const b of document.querySelectorAll("[data-lang]")) b.addEventListener("click", () => { state.lang = b.dataset.lang; render(); });
     let resizeTimer = 0;
@@ -1819,8 +1845,6 @@
     document.getElementById("demo-btn").addEventListener("click", () => { state.arrival = "first"; openDemo(); });
     document.getElementById("purge-btn").addEventListener("click", purge);
     document.getElementById("attn").addEventListener("click", () => { state.view = "exceptions"; state.arrival = "down"; openFinding([...state.run.findings].sort(byEur)[0]); });
-    const params = new URLSearchParams(location.search);
-    if (params.get("lang") === "fr") state.lang = "fr";
     render();
     openDemo(); // demo by default, and for ?sample
   });

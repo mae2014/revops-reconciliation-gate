@@ -198,3 +198,21 @@ Viewer evaluation, front end and browser checks. The report schema, calculation 
 - A valid report without findings explains the outcome on the overview and register. The overview
   does not offer a largest finding or draw an empty ranking. A blocked run still shows its anomalies.
 - Refreshing a cleared session loads the synthetic demo again. No imported file is persisted.
+
+## 12. Local evidence checks
+
+Viewer evaluation, front end and data handling. These checks operate in memory only.
+
+1. Each local checksum selection belongs to the active report. A later selection supersedes it.
+   A delayed read cannot attach a checksum to a replacement report or revive a cleared session.
+2. The same rule applies to a source CSV, including while its SHA-256 is being computed.
+   Clear the earlier result as soon as another file is selected. Display the row only after
+   verifying the file against the active report and matching the cited line and key.
+3. A failed read leaves an explicit message in the current language. The previous match and
+   source row are no longer current. A reader can retry without reopening the report.
+4. A match shows agreement with the supplied reference. It establishes neither provenance
+   nor completeness. A checksum supplied alongside a file may have the same author.
+5. While a local report is active, the viewer writes only the overview and language to the URL
+   fragment. The local source key, selected finding and filters stay out of browser history.
+   Refresh returns to the synthetic overview in the reader's language. Demo links still open
+   their named views. A route must be an own entry of the view registry.
