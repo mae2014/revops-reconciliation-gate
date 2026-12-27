@@ -143,6 +143,13 @@ The first situation that applies wins:
 - R1 and R9 never report the same deal: R1 covers deals never billed, R9 deals whose billing
   stopped or skipped periods.
 - R4 covers unpaid invoices and R5 paid ones, so one invoice is never in both.
+- **An R4 or R5 finding is not permission to contact or debit the customer.** In two cases, the next step of
+  R4, and of R5 `no_cash` and `partial`, asks for a reconciliation instead of a reminder or a retry:
+  - (a) the invoice currency differs from the contract, so R2 disputes the invoice;
+  - (b) a movement linked to the invoice, dated on or before `as_of_date` and above zero, is `pending`, or is
+    `settled` with an effective instructed currency other than the invoice's.
+  Case (a) wins. A `reversed` movement alone changes nothing. The situation, amount, severity, exposure and
+  escalation are the same in every case.
 - R4 and R5 skip R8 copies and invoices without a won deal: those are R8's and R2's, and nobody owes them.
 - On an `overbilled` invoice, R4 and R5 work on the collectible total, so the overbilled part is
   counted once, by R2, as a customer liability.
@@ -173,7 +180,7 @@ the rules above already imply.
 - **One invoice bills one period.** A prepaid invoice covering several periods shows as `overbilled`
   (R2) and leaves the later periods unbilled (R9).
 - **R4 counts cash in the invoice currency only.** Part of an unpaid invoice paid in another currency is
-  still chased.
+  still reported as outstanding, but its next step suspends the reminder until the payment is reconciled.
 - **No contract end date.** The CRM export has none, so a churned contract still in `closed_won` keeps
   generating R9 findings until the CRM is updated.
 

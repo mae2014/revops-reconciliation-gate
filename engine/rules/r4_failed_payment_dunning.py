@@ -10,7 +10,7 @@ from decimal import Decimal
 
 from ..schema import Row
 from .common import Context, Finding, collectible_range, is_won, money, source
-from .r5_invoice_cash_gap import instructed
+from .r5_invoice_cash_gap import contact_hold, instructed
 from .r8_duplicate_invoice import duplicate_copy_ids
 
 OWNER = "Billing Support"
@@ -62,7 +62,7 @@ def evaluate(ctx: Context) -> list[Finding]:
         critical = (
             inv["attempt_count"] >= policy.dunning_critical_attempts or days >= policy.dunning_critical_days_past_due
         )
-        action = ACTIONS[inv["last_failure_reason"]]
+        action = contact_hold(inv, d, moves) or ACTIONS[inv["last_failure_reason"]]
         out.append(
             Finding(
                 RULE_ID,
