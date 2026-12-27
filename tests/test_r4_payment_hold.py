@@ -2,7 +2,8 @@
 
 import pytest
 
-from engine.rules.r4_failed_payment_dunning import ACTIONS, CURRENCY_HOLD, PAYMENT_HOLD
+from engine.rules.r4_failed_payment_dunning import ACTIONS
+from engine.rules.r5_invoice_cash_gap import CURRENCY_HOLD, PAYMENT_HOLD
 from tests.conftest import findings, make_dataset
 
 R4 = "R4_FAILED_PAYMENT_DUNNING"

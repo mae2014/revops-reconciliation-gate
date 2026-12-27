@@ -19,6 +19,12 @@ RULE_ID = "R5_INVOICE_CASH_GAP"
 ZERO = Decimal(0)
 HUNDRED = Decimal(100)
 
+CURRENCY_HOLD = (
+    "Pause customer reminders. Check the invoice currency and reconcile payments before contacting the customer."
+)
+PAYMENT_HOLD = (
+    "Pause customer reminders and retries. Reconcile payment status, currency and balance before any contact."
+)
 SEVERITY = {
     "paid_in_other_currency": "Low",
     "overpaid": "Medium",
@@ -41,12 +47,36 @@ ACTIONS = {
     "pending_only": "Keep the invoice under watch until the pending debit settles.",
     "partial": "Reopen the invoice for the unpaid balance and contact the customer.",
 }
+CONTACTS_CUSTOMER = {"no_cash", "partial"}  # the situations whose next step asks for the missing money
 
 
 def instructed(s: Row) -> tuple[str, Decimal]:
     if s["instructed_currency"]:
         return s["instructed_currency"], s["instructed_amount"]
     return s["currency"], s["settled_amount"]
+
+
+def needs_payment_review(currency: str, moves: list[Row]) -> bool:
+    """A linked payment is pending or in another currency. It guides the next step, never the amount."""
+    for s in moves:
+        effective, amount = instructed(s)
+        if amount <= ZERO and s["settled_amount"] <= ZERO:
+            continue
+        if s["status"] == "pending" or (s["status"] == "settled" and effective != currency):
+            return True
+    return False
+
+
+def contact_hold(inv: Row, deal: Row, moves: list[Row]) -> str | None:
+    """The step that replaces a reminder or a retry in R4 and R5, or None when contact may go ahead."""
+    if inv["currency"] != deal["currency"]:  # R2 disputes this invoice
+        return CURRENCY_HOLD
+    return PAYMENT_HOLD if needs_payment_review(inv["currency"], moves) else None
+
+
+def next_step(situation: str, inv: Row, deal: Row, moves: list[Row]) -> str:
+    hold = contact_hold(inv, deal, moves) if situation in CONTACTS_CUSTOMER else None
+    return hold or ACTIONS[situation]
 
 
 def evaluate(ctx: Context) -> list[Finding]:
@@ -121,7 +151,7 @@ def evaluate(ctx: Context) -> list[Finding]:
                 },
                 sources=[source("billing_invoices.csv", inv["invoice_id"], inv)]
                 + [source("bank_settlements.csv", s["settlement_id"], s) for s in moves],
-                recommended_action=ACTIONS[situation],
+                recommended_action=next_step(situation, inv, deal, moves),
                 exposure=EXPOSURE[situation],
             )
         )

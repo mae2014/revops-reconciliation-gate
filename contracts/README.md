@@ -143,11 +143,13 @@ The first situation that applies wins:
 - R1 and R9 never report the same deal: R1 covers deals never billed, R9 deals whose billing
   stopped or skipped periods.
 - R4 covers unpaid invoices and R5 paid ones, so one invoice is never in both.
-- **An R4 finding is not permission to contact or debit the customer.** In two cases, its
-  next step asks for a reconciliation instead of a reminder or a retry. (a) The invoice currency differs from the contract, so R2 disputes the invoice. (b) A
-  movement linked to the invoice, dated on or before `as_of_date` and above zero, is `pending`, or is `settled`
-  with an effective instructed currency other than the invoice's. Case (a) wins. A `reversed` movement
-  alone changes nothing. The amount, severity, exposure and escalation are the same in every case.
+- **An R4 or R5 finding is not permission to contact or debit the customer.** In two cases, the next step of
+  R4, and of R5 `no_cash` and `partial`, asks for a reconciliation instead of a reminder or a retry:
+  - (a) the invoice currency differs from the contract, so R2 disputes the invoice;
+  - (b) a movement linked to the invoice, dated on or before `as_of_date` and above zero, is `pending`, or is
+    `settled` with an effective instructed currency other than the invoice's.
+  Case (a) wins. A `reversed` movement alone changes nothing. The situation, amount, severity, exposure and
+  escalation are the same in every case.
 - R4 and R5 skip R8 copies and invoices without a won deal: those are R8's and R2's, and nobody owes them.
 - On an `overbilled` invoice, R4 and R5 work on the collectible total, so the overbilled part is
   counted once, by R2, as a customer liability.

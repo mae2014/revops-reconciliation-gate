@@ -10,19 +10,13 @@ from decimal import Decimal
 
 from ..schema import Row
 from .common import Context, Finding, collectible_range, is_won, money, source
-from .r5_invoice_cash_gap import instructed
+from .r5_invoice_cash_gap import contact_hold, instructed
 from .r8_duplicate_invoice import duplicate_copy_ids
 
 OWNER = "Billing Support"
 RULE_ID = "R4_FAILED_PAYMENT_DUNNING"
 ZERO = Decimal(0)
 
-CURRENCY_HOLD = (
-    "Pause customer reminders. Check the invoice currency and reconcile payments before contacting the customer."
-)
-PAYMENT_HOLD = (
-    "Pause customer reminders and retries. Reconcile payment status, currency and balance before any contact."
-)
 ACTIONS = {
     "card_declined": "Ask the customer for another card or a bank transfer; retry after confirmation.",
     "insufficient_funds": "Agree a payment date or plan with the customer before the next retry.",
@@ -37,25 +31,6 @@ def cash_received(inv: Row, moves: list[Row]) -> Decimal:
         (instructed(s)[1] for s in moves if s["status"] == "settled" and instructed(s)[0] == inv["currency"]),
         ZERO,
     )
-
-
-def needs_payment_review(currency: str, moves: list[Row]) -> bool:
-    """A linked payment is pending or in another currency. It guides the next step, never the amount."""
-    for s in moves:
-        effective, amount = instructed(s)
-        if amount <= ZERO and s["settled_amount"] <= ZERO:
-            continue
-        if s["status"] == "pending" or (s["status"] == "settled" and effective != currency):
-            return True
-    return False
-
-
-def next_step(inv: Row, deal: Row, moves: list[Row]) -> str:
-    if inv["currency"] != deal["currency"]:  # R2 disputes this invoice
-        return CURRENCY_HOLD
-    if needs_payment_review(inv["currency"], moves):
-        return PAYMENT_HOLD
-    return ACTIONS[inv["last_failure_reason"]]
 
 
 def evaluate(ctx: Context) -> list[Finding]:
@@ -87,7 +62,7 @@ def evaluate(ctx: Context) -> list[Finding]:
         critical = (
             inv["attempt_count"] >= policy.dunning_critical_attempts or days >= policy.dunning_critical_days_past_due
         )
-        action = next_step(inv, d, moves)
+        action = contact_hold(inv, d, moves) or ACTIONS[inv["last_failure_reason"]]
         out.append(
             Finding(
                 RULE_ID,

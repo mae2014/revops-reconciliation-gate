@@ -7,9 +7,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
-- **No reminder while a payment is being reconciled.** R4 told the billing team to remind or retry even when a
-  linked payment was pending or in another currency, or when R2 disputed the invoice currency. Its next step now
-  suspends both. Amounts, severities and exposures are unchanged.
+- **No reminder while a payment is being reconciled.** R4, and R5 on an invoice marked paid, told the billing
+  team to remind, retry or contact the customer even when a linked payment was pending or in another currency,
+  or when R2 disputed the invoice currency. Their next step now asks for a reconciliation first. Situations,
+  amounts, severities and exposures are unchanged.
 
 ## [1.1.0] - 2026-12-08
 
