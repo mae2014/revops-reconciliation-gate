@@ -28,8 +28,9 @@ Exit codes are the engine's: 0 done, 1 files to correct, 2 usage or unsafe path,
    - `03/04/2026` when no date in the file shows which of day and month comes first, unless `--dates jma`
      or `--dates mja` says so.
 4. **Every conversion is announced:** separator, encoding, date order, dropped time of day, ignored columns.
-5. **Every assumption is announced.** It applies only when a whole optional column or file is missing. An empty
-   cell in a column that is present is an error when the contract requires it.
+5. **Every assumption is announced.** It applies only when a whole optional column or file is missing, or when
+   the column is empty on every line. An empty cell in a column used elsewhere in the file is an error when the
+   contract requires it, except for the salesperson, which is only a label.
 
    | Missing | Value used | Said to the client |
    | --- | --- | --- |

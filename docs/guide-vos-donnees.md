@@ -17,6 +17,9 @@ python -m onboarding modeles mes-donnees
 Cinq fichiers sont créés. Les trois premiers sont obligatoires. Remplissez-les, ou remplacez-les par vos exports en
 gardant le nom du fichier et en renommant les colonnes. Les colonnes en trop sont ignorées.
 
+Une colonne facultative peut rester vide, mais sur toutes les lignes. Si vous donnez une remise pour une affaire,
+mettez 0 et « non requise » pour les autres.
+
 ## 2. Que mettre dans chaque fichier
 
 ### `affaires.csv` : une ligne par contrat, depuis votre CRM

@@ -32,6 +32,8 @@ def _c(name: str, label: str, kind: str = "text", default: str | None = None, *,
     return Column(name, label, kind, default, hidden)
 
 
+NO_OWNER = "Non renseigné"
+
 SOURCES = (
     Source(
         "crm_deals",
@@ -46,7 +48,7 @@ SOURCES = (
             _c("contracted_mrr", "montant_mensuel_ht", "amount"),
             _c("discount_pct", "remise_pct", "number", "0"),
             _c("approval_status", "approbation_remise", "word", "not_required"),
-            _c("owner", "commercial", "text", "Non renseigné"),
+            _c("owner", "commercial", "text", NO_OWNER),
             _c("plan_tier", "formule", "text", "growth", hidden=True),
             _c("payment_terms_days", "delai_paiement_jours", "number", "30", hidden=True),
         ),

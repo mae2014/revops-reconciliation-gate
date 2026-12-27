@@ -265,6 +265,43 @@ def test_later_documents_are_left_out_and_announced():
     assert "1 facture(s) émise(s) après cette date" in Path(f"{OUT}/{PAGE}").read_text(encoding="utf-8")
 
 
+def test_optional_columns_of_a_template_can_stay_empty(capsys):
+    assert main(["modeles", "client"]) == 0
+    with open("client/affaires.csv", "a", encoding="utf-8", newline="") as f:
+        f.write("HS-1;Client A;gagnée;20/11/2026;mensuel;EUR;1000,00;;;\r\n")
+        f.write("HS-2;Client B;négociation;20/11/2026;mensuel;EUR;500,00;;;Paul\r\n")
+    with open("client/factures.csv", "a", encoding="utf-8", newline="") as f:
+        f.write("F-1;HS-1;Client A;20/11/2026;20/11/2026;20/12/2026;EUR;1000,00;200,00;payée;;\r\n")
+    with open("client/paiements.csv", "a", encoding="utf-8", newline="") as f:
+        f.write("P-1;F-1;25/11/2026;1200,00;EUR;;reçu;;\r\n")
+    capsys.readouterr()
+    assert run() == 0
+    lines = said(capsys)
+    assert "- Pas de colonne de remise : les remises non autorisées (R3) ne sont pas contrôlées." in lines
+    assert "- Pas de montant demandé au payeur : les écarts de change (R6) ne sont pas contrôlés." in lines
+    assert not any("commercial" in line for line in lines)
+    owners = [row.split(",")[-1] for row in Path(f"{OUT}/prepare/crm_deals.csv").read_text("utf-8").splitlines()[1:]]
+    assert owners == ["Non renseigné", "Paul"]
+
+
+@pytest.mark.parametrize(
+    "change", [{"remise_pct": "20", "approbation_remise": ""}, {"remise_pct": "", "approbation_remise": "refusée"}]
+)
+def test_half_a_discount_is_never_completed(change):
+    small(deals=[deal(**change)])
+    assert run() == 1
+    assert [(p[2], p[3]) for p in problems()] == [
+        (next(k for k, v in change.items() if not v), "cette case ne peut pas être vide")
+    ]
+
+
+def test_a_discount_given_for_one_deal_is_asked_for_all():
+    with_discount = {"remise_pct": "20", "approbation_remise": "refusée"}
+    small(deals=[deal(**with_discount), deal(numero_affaire="HS-2", remise_pct="", approbation_remise="")])
+    assert run() == 1
+    assert {(p[1], p[2]) for p in problems()} == {("3", "remise_pct"), ("3", "approbation_remise")}
+
+
 # ---- what is wrong, in plain words --------------------------------------------------------------
 
 

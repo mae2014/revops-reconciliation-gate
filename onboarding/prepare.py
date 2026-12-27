@@ -12,7 +12,7 @@ from pathlib import Path
 from engine.schema import load_contract, load_dataset
 
 from . import convert
-from .catalogue import ASSUMPTIONS, BY_CONTRACT, DEFAULT_POLICY, SOURCES, Column
+from .catalogue import ASSUMPTIONS, BY_CONTRACT, DEFAULT_POLICY, NO_OWNER, PAIRS, SOURCES, Column
 from .french import explain
 from .reading import Problem, RawTable, find, read
 
@@ -78,7 +78,22 @@ def prepare(folder: Path, out: Path, as_of: date, dates: str | None = None) -> P
     return done
 
 
+def _drop_empty(table: RawTable) -> None:
+    """An optional column left entirely empty is a missing one. A pair counts only when both are empty."""
+    pair = PAIRS.get(table.source.contract, ())
+    empty = {
+        c.name
+        for c in table.source.columns
+        if c.default is not None and c.name in table.labels and not any(row[c.name] for row in table.rows)
+    }
+    if not empty.issuperset(pair):
+        empty -= set(pair)
+    for name in empty:
+        del table.labels[name]
+
+
 def _fill(table: RawTable, done: Prepared, *, given: bool) -> None:
+    _drop_empty(table)
     for column in table.source.columns:
         if column.default is None or column.name in table.labels:
             continue
@@ -86,6 +101,9 @@ def _fill(table: RawTable, done: Prepared, *, given: bool) -> None:
             done.assumptions.append(ASSUMPTIONS[column.name])
         for row in table.rows:
             row[column.name] = column.default
+    if table.source.contract == "crm_deals":
+        for row in table.rows:  # a label, never a figure: one missing name does not stop the report
+            row["owner"] = row["owner"] or NO_OWNER
 
 
 def _converter(table: RawTable, column: Column, dates: str | None) -> Callable[[str], str] | None:
