@@ -46,11 +46,13 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "engine/cli.py" = ["T201"]        # the CLI's job is to print
 "engine/benchmark.py" = ["T201"]
+"onboarding/__main__.py" = ["T201"]
+"onboarding/french.py" = ["E501"]  # one sentence per line reads better than wrapped French
 "tools/*.py" = ["T201", "S311"]   # generators print progress; seeded random.Random is intended, not crypto
 "tests/*.py" = ["S101", "PLR2004", "S105", "S106", "S108", "S311"]  # asserts, fixture literals, seeded shuffles
 
 [tool.ruff.lint.isort]
-known-first-party = ["engine", "ops", "rrg_workspace"]
+known-first-party = ["engine", "onboarding", "ops", "rrg_workspace"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -60,11 +62,11 @@ line-ending = "lf"
 python_version = "3.11"
 strict = true
 warn_unreachable = true
-files = ["engine", "ops", "rrg_workspace"]
+files = ["engine", "onboarding", "ops", "rrg_workspace"]
 
 [tool.coverage.run]
 branch = true
-source = ["engine", "ops", "rrg_workspace"]
+source = ["engine", "onboarding", "ops", "rrg_workspace"]
 
 [tool.coverage.report]
 fail_under = 95

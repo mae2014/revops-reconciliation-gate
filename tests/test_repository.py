@@ -98,9 +98,9 @@ def test_every_third_party_import_is_pinned_in_dev_requirements() -> None:
         for line in (ROOT / "requirements-dev.txt").read_text(encoding="utf-8").splitlines()
         if "==" in line and not line.lstrip().startswith("#")
     }
-    local = {"engine", "ops", "tools", "tests", "rrg_workspace"}
+    local = {"engine", "onboarding", "ops", "tools", "tests", "rrg_workspace"}
     imported: set[str] = set()
-    for folder in ("engine", "ops", "tools", "tests", "rrg_workspace"):
+    for folder in ("engine", "onboarding", "ops", "tools", "tests", "rrg_workspace"):
         for path in (ROOT / folder).rglob("*.py"):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):

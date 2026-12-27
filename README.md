@@ -32,7 +32,7 @@ this repository every day).
 <!-- /figures:insights -->
 
 Every figure in this README is generated from the files it describes and checked by a test
-(`tools/readme_figures.py`). CI runs 422 tests on every pull request, on three Python versions.
+(`tools/readme_figures.py`). CI runs 522 tests on every pull request, on three Python versions.
 
 ## Review it in five minutes
 
@@ -178,6 +178,14 @@ python -m engine.benchmark --data blind_test_data
 make help                                         # every check, one command each
 ```
 
+### With your own data
+
+`python -m onboarding modeles mes-donnees` creates five files to fill in, or to replace with your exports. The step
+converts French and US number and date formats, keeps your own references, explains every error and refuses any
+value it would have to guess. It writes a one-page summary with the first five actions. Nothing leaves your
+computer. Its messages and its [guide](docs/guide-vos-donnees.md) are in French; the rules it follows are in
+[docs/onboarding.md](docs/onboarding.md).
+
 Exit codes:
 
 - `0`: report written;
@@ -317,6 +325,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 ```
 contracts/        5 CSV data contracts + README (semantics, rules, thresholds)
+onboarding/       from a client's exports to a first report, in French
 engine/           validation, rules R1–R9, KPIs, report, audit, CLI, benchmark, error codes, logs
 ops/              integrity check of the demo (repository and deployed site)
 docs/             architecture, threat model, runbook, error codes
