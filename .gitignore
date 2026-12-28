@@ -19,6 +19,9 @@ htmlcov/
 # Engine output (reports are regenerated, never committed except ui/ demo files)
 output/
 
+# A client's own files: never commit them
+mes-donnees*/
+
 # Secrets: never commit salts, keys or environment files
 .env
 .env.*
