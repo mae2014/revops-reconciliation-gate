@@ -20,7 +20,7 @@ find_python() {
   return 1
 }
 
-usable() { "$1" -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1; }
+usable() { "$1" -c 'import sys; sys.exit(sys.version_info < (3, 11))' </dev/null >/dev/null 2>&1; }
 
 if python="$(find_python)"; then
   "$python" -m onboarding guide

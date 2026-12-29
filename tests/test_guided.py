@@ -226,6 +226,9 @@ def test_the_launchers_are_ready_to_double_click():
         assert os.access(MAC, os.X_OK)
     windows = WINDOWS.read_text(encoding="utf-8")
     assert windows.isascii()
+    probes = [line for line in windows.splitlines() if "%CHECK%" in line or line.startswith("chcp")]
+    assert len(probes) == 3
+    assert all("<nul" in line for line in probes)
     assert "*.bat text eol=crlf" in (ROOT / ".gitattributes").read_text(encoding="utf-8")
     for text in (MAC.read_text(encoding="utf-8"), windows):
         assert "-m onboarding guide" in text
