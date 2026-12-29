@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 - **Onboarding step** (`python -m onboarding`, in French): templates, conversion of a client's exports, plain error
   messages and a one-page summary with the client's own references. The engine and its contracts are unchanged.
   It starts with a double click on macOS and Windows.
+- **Python 3.14 and 3.15** in CI: a first-time user installs the newest version.
 
 ### Fixed
 - **No reminder while a payment is being reconciled.** R4, and R5 on an invoice marked paid, told the billing

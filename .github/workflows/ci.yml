@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.12", "3.13"]
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,15 +76,16 @@ jobs:
             3.11
             3.12
             3.13
+            3.14
+            3.15
       - name: Reports must be byte-identical across interpreters
         run: |
-          for v in 3.11 3.12 3.13; do
+          for v in 3.11 3.12 3.13 3.14 3.15; do
             python$v -m engine.cli --data sample_data --as-of 2026-11-30 --out "out/run-$v.json" >/dev/null
             sha256sum "out/run-$v.json"
           done
-          cmp out/run-3.11.json out/run-3.12.json
-          cmp out/run-3.12.json out/run-3.13.json
-          echo "identical report bytes on Python 3.11, 3.12 and 3.13"
+          for v in 3.12 3.13 3.14 3.15; do cmp out/run-3.11.json "out/run-$v.json"; done
+          echo "identical report bytes on Python 3.11 to 3.15"
 
   portability:
     name: same bytes on ${{ matrix.os }}

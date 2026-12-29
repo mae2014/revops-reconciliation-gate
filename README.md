@@ -32,7 +32,7 @@ this repository every day).
 <!-- /figures:insights -->
 
 Every figure in this README is generated from the files it describes and checked by a test
-(`tools/readme_figures.py`). CI runs 544 tests on every pull request, on three Python versions.
+(`tools/readme_figures.py`). CI runs 544 tests on every pull request, on five Python versions.
 
 ## Review it in five minutes
 
@@ -156,7 +156,7 @@ flowchart LR
 - **Fail closed.** One anomaly in the input files blocks the run. The report lists every anomaly by file, row and
   column, and no partial result is produced.
 - **Exact and reproducible.** All money is `decimal.Decimal`, never `float`. The same inputs, date and code give a
-  byte-identical `run.json`, verified in CI on Python 3.11, 3.12 and 3.13 and on Windows and macOS.
+  byte-identical `run.json`, verified in CI on Python 3.11 to 3.15 and on Windows and macOS.
 - **Verifiable by rerun.** The report records the SHA-256 of every input, contract and engine source file.
   Its body is sealed and a `.sha256` file covers the file as written, which catches accidental
   corruption. The seal is not a signature: the proof that a report is genuine is to rerun the
