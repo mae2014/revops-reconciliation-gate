@@ -32,7 +32,7 @@ this repository every day).
 <!-- /figures:insights -->
 
 Every figure in this README is generated from the files it describes and checked by a test
-(`tools/readme_figures.py`). CI runs 526 tests on every pull request, on three Python versions.
+(`tools/readme_figures.py`). CI runs 544 tests on every pull request, on three Python versions.
 
 ## Review it in five minutes
 
@@ -180,7 +180,8 @@ make help                                         # every check, one command eac
 
 ### With your own data
 
-`python -m onboarding modeles mes-donnees` creates five files to fill in, or to replace with your exports. The step
+Double-click `OUVRIR-MAC.command` or `OUVRIR-WINDOWS.bat`, or run `python -m onboarding guide`. It shows an example, then
+creates five files to fill in, or to replace with your exports. The step
 converts French and US number and date formats, keeps your own references, explains every error and refuses any
 value it would have to guess. It writes a one-page summary with the first five actions. Nothing leaves your
 computer. Its messages and its [guide](docs/guide-vos-donnees.md) are in French; the rules it follows are in

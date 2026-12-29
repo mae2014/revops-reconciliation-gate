@@ -13,6 +13,7 @@ _ISO = re.compile(r"([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})([T ].*)?")
 _SLASH = re.compile(r"([0-9]{1,2})[/.-]([0-9]{1,2})[/.-]([0-9]{4})([T ].*)?")
 
 DAY_FIRST, MONTH_FIRST, CONFLICT = "jma", "mja", "conflit"
+WHICH_FIRST = "impossible de savoir si le jour ou le mois vient en premier"
 
 
 class UnreadableError(ValueError):
@@ -81,9 +82,7 @@ def iso_date(raw: str, order: str | None) -> str:
     if order == CONFLICT:
         raise UnreadableError("ce fichier mélange jour/mois et mois/jour ; utilisez un seul ordre")
     if order is None:
-        raise UnreadableError(
-            "impossible de savoir si le jour ou le mois vient en premier ; ajoutez --dates jma ou mja"
-        )
+        raise UnreadableError(f"{WHICH_FIRST} ; ajoutez --dates jma ou mja")
     day, month = (hit[1], hit[2]) if order == DAY_FIRST else (hit[2], hit[1])
     return f"{hit[3]}-{month:0>2}-{day:0>2}"
 

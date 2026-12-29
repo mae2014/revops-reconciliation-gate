@@ -577,7 +577,7 @@ def test_columns_filled_in_silently_are_read_by_no_rule():
 def test_the_guide_names_every_column_and_only_real_commands():
     guide = (ROOT / "docs" / "guide-vos-donnees.md").read_text(encoding="utf-8")
     assert not [c.label for s in SOURCES[:3] for c in s.columns if not c.hidden and f"`{c.label}`" not in guide]
-    assert set(re.findall(r"python -m onboarding (\w+)", guide)) == {"modeles", "verifier", "rapport"}
+    assert set(re.findall(r"python3 -m onboarding (\w+)", guide)) == {"modeles", "verifier", "rapport"}
 
 
 # ---- command line -------------------------------------------------------------------------------
@@ -647,7 +647,11 @@ def test_a_linked_output_is_refused_and_a_crash_says_nothing_private(tmp_path, m
 
 def test_the_step_is_offline_and_uses_the_standard_library():
     code = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "onboarding").glob("*.py"))
-    assert not re.search(r"^\s*(?:from|import) (?:socket|urllib|http|ssl|subprocess|smtplib|ftplib)", code, re.M)
+    assert not re.search(r"^\s*(?:from|import) (?:socket|urllib|http|ssl|smtplib|ftplib)", code, re.M)
+    users = [p.name for p in (ROOT / "onboarding").glob("*.py") if "subprocess" in p.read_text(encoding="utf-8")]
+    assert users == ["guided.py"]
+    assert code.count("subprocess.run(") == 1
+    assert 'subprocess.run(["/usr/bin/open", str(path)], check=False)' in code
 
 
 # ---- exactly what is said -----------------------------------------------------------------------
