@@ -1,0 +1,25 @@
+case,customer_id,title,expects_finding
+D01,CLI-010,Contrat de 100 000 EUR facturé 92 000 et payé 85 000,yes
+D02,CLI-011,"Matériel livré, jamais facturé",yes
+D03,CLI-012,Livraison prévue après la date du contrôle,no
+D04,CLI-013,Baisse de prix approuvée avant la facture,no
+D05,CLI-014,"Baisse de prix appliquée, mais jamais approuvée",yes
+D06,CLI-015,"Retour de matériel, avoir et baisse de prix approuvée",no
+D07,CLI-016,Avoir accordé sans accord sur le prix,yes
+D08,CLI-017,La même livraison facturée deux fois,yes
+D09,CLI-018,"Entretien assuré, facturation arrêtée en juillet",yes
+D10,CLI-019,"Étape de chantier annoncée terminée, sans procès-verbal",yes
+D11,CLI-020,"Contrat en XOF, facture en XAF",yes
+D12,CLI-021,Montant en shillings avec des centimes,no
+D13,CLI-022,"Un virement pour deux factures, avec un trop-versé",yes
+D14,CLI-023,Une facture payée en deux fois,no
+D15,CLI-024,"Retenue à la source, attestation reçue",no
+D16,CLI-025,"Retenue à la source, attestation manquante",yes
+D17,CLI-026,"Paiement mobile : 477 000 payés, 472 230 reçus après frais",no
+D18,CLI-027,"Virement déjà parti, pas encore reçu",yes
+D19,CLI-028,Vrai retard de paiement,yes
+D20,CLI-029,"Le client a payé l'ancienne facture, annulée puis remplacée",yes
+D21,CLI-030,Paiement reçu sans numéro de facture,yes
+D22,CLI-032,La maison mère paie la facture de sa filiale,yes
+D23,CLI-033,"Facture ouverte, pas encore échue",no
+D24,CLI-034,Chèque rejeté par la banque,yes

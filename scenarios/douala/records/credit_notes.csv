@@ -1,0 +1,3 @@
+credit_id,line_id,issued_on,amount_excl_tax,tax,reason
+AVO-001,LIG-028,2026-10-03,400000,77000,Retour de deux pompes
+AVO-002,LIG-029,2026-10-05,400000,77000,Geste commercial

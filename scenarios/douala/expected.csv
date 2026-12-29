@@ -1,0 +1,23 @@
+case,category,entity_id,amount,currency,contact,why
+D01,underbilled,OBL-025,8000.00,EUR,none,"Facture inférieure au prix signé, sans avenant."
+D01,open_balance,FAC-025,7000.00,EUR,allowed,"Facture échue, payée en partie."
+D02,underbilled,OBL-026,4800000,XAF,none,"Bon de livraison signé, aucune facture."
+D05,underbilled,OBL-029,400000,XAF,none,Avenant en attente : faire approuver la baisse ou facturer.
+D07,underbilled,OBL-031,400000,XAF,none,Avoir sans avenant : retrouver qui a accepté la baisse.
+D08,overbilled,OBL-032,1600000,XAF,none,Deux factures pour un seul bon de livraison.
+D08,open_balance,FAC-031,1908000,XAF,suspended,"Doublon : à annuler, surtout pas à relancer."
+D09,underbilled,OBL-035,600000,XAF,none,Troisième trimestre non facturé.
+D09,underbilled,OBL-036,600000,XAF,none,Quatrième trimestre non facturé.
+D10,to_review,OBL-037,,XAF,none,Demander le procès-verbal avant de chiffrer quoi que ce soit.
+D11,to_review,OBL-038,,XOF,none,"Deux monnaies différentes : ne rien soustraire, corriger la facture."
+D13,unapplied_cash,REG-034,115000,XAF,none,"Reste à affecter ou à rendre, après accord du client."
+D16,open_balance,FAC-040,200000,XAF,suspended,"Réclamer l'attestation, pas un paiement."
+D18,open_balance,FAC-042,954000,XAF,suspended,Attendre la confirmation de la banque.
+D19,open_balance,FAC-043,1862000,XAF,allowed,"Échue depuis octobre, aucun paiement en route."
+D20,unapplied_cash,REG-042,1431000,XAF,none,Paiement à rattacher à la nouvelle facture.
+D20,open_balance,FAC-045,1431000,XAF,suspended,Le client a déjà payé : ne pas relancer.
+D21,unapplied_cash,REG-043,715500,XAF,none,"Même montant qu'une facture : un indice, pas une preuve."
+D21,open_balance,FAC-046,715500,XAF,suspended,Demander au client ce que ce virement règle.
+D22,unapplied_cash,REG-044,1192500,XAF,none,Demander au groupe une confirmation écrite.
+D22,open_balance,FAC-047,1192500,XAF,suspended,Payée par une autre société : à confirmer d'abord.
+D24,open_balance,FAC-049,954000,XAF,allowed,Le chèque est revenu impayé.

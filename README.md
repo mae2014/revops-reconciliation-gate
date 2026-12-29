@@ -32,7 +32,7 @@ this repository every day).
 <!-- /figures:insights -->
 
 Every figure in this README is generated from the files it describes and checked by a test
-(`tools/readme_figures.py`). CI runs 544 tests on every pull request, on three Python versions.
+(`tools/readme_figures.py`). CI runs 556 tests on every pull request, on three Python versions.
 
 ## Review it in five minutes
 
@@ -332,6 +332,7 @@ ops/              integrity check of the demo (repository and deployed site)
 docs/             architecture, threat model, runbook, error codes
 sample_data/      development set + expected_findings.csv + manifest.json
 blind_test_data/  blind validation set (independent generator)
+scenarios/        fictional Douala distributor with its answer key, for the next contract model (not read yet)
 tools/            data generators, local server, README figures
 tests/            schema, rules, invariants, generators, integration, security, operations, UI
 ui/               static viewer + demo run and benchmark files

@@ -1,0 +1,4 @@
+amendment_id,obligation_id,old_amount,new_amount,effective_on,status,approved_on
+AVN-001,OBL-028,6000000,5600000,2026-09-15,approved,2026-09-16
+AVN-002,OBL-029,5600000,5200000,2026-09-20,pending,
+AVN-003,OBL-030,2000000,1600000,2026-10-01,approved,2026-10-02

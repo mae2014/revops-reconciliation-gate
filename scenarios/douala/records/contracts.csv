@@ -1,0 +1,35 @@
+contract_id,customer_id,kind,signed_on,currency,description
+CTR-001,CLI-001,maintenance,2025-12-15,XAF,Entretien trimestriel du groupe électrogène
+CTR-002,CLI-002,maintenance,2025-12-15,XAF,Entretien trimestriel du groupe électrogène
+CTR-003,CLI-003,maintenance,2025-12-15,XAF,Entretien trimestriel du groupe électrogène
+CTR-004,CLI-004,maintenance,2025-12-15,XAF,Entretien trimestriel du groupe électrogène
+CTR-005,CLI-005,maintenance,2025-12-15,XAF,Entretien trimestriel du groupe électrogène
+CTR-006,CLI-006,sale,2026-08-03,XAF,"Vente de matériel, facturable à la livraison"
+CTR-007,CLI-007,sale,2026-08-03,XAF,"Vente de matériel, facturable à la livraison"
+CTR-008,CLI-008,sale,2026-08-03,XAF,"Vente de matériel, facturable à la livraison"
+CTR-009,CLI-009,sale,2026-08-03,XAF,"Vente de matériel, facturable à la livraison"
+CTR-010,CLI-010,service,2026-07-01,EUR,"Contrat annuel, une seule facture de 100 000 EUR"
+CTR-011,CLI-011,sale,2026-09-12,XAF,"Vente de matériel, facturable à la livraison"
+CTR-012,CLI-012,sale,2026-11-10,XAF,"Vente de matériel, facturable à la livraison"
+CTR-013,CLI-013,sale,2026-08-22,XAF,"Vente de matériel, facturable à la livraison"
+CTR-014,CLI-014,sale,2026-08-24,XAF,"Vente de matériel, facturable à la livraison"
+CTR-015,CLI-015,sale,2026-08-09,XAF,"Vente de matériel, facturable à la livraison"
+CTR-016,CLI-016,sale,2026-08-11,XAF,"Vente de matériel, facturable à la livraison"
+CTR-017,CLI-017,sale,2026-08-15,XAF,"Vente de matériel, facturable à la livraison"
+CTR-018,CLI-018,maintenance,2025-12-20,XAF,Entretien trimestriel de la climatisation
+CTR-019,CLI-019,project,2026-06-01,XAF,"Installation d'une station de pompage, payée par étape"
+CTR-020,CLI-020,sale,2026-10-02,XOF,Vente en francs CFA d'Afrique de l'Ouest
+CTR-021,CLI-021,sale,2026-09-01,KES,Sale billed on delivery
+CTR-022,CLI-022,sale,2026-08-03,XAF,"Vente de matériel, facturable à la livraison"
+CTR-023,CLI-022,sale,2026-08-05,XAF,Seconde commande
+CTR-024,CLI-023,sale,2026-08-04,XAF,"Vente de matériel, facturable à la livraison"
+CTR-025,CLI-024,sale,2026-08-10,XAF,"Vente de matériel, facturable à la livraison"
+CTR-026,CLI-025,sale,2026-08-12,XAF,"Vente de matériel, facturable à la livraison"
+CTR-027,CLI-026,sale,2026-09-05,XAF,"Vente de matériel, facturable à la livraison"
+CTR-028,CLI-027,sale,2026-09-14,XAF,"Vente de matériel, facturable à la livraison"
+CTR-029,CLI-028,sale,2026-08-15,XAF,"Vente de matériel, facturable à la livraison"
+CTR-030,CLI-029,sale,2026-08-17,XAF,"Vente de matériel, facturable à la livraison"
+CTR-031,CLI-030,sale,2026-08-25,XAF,"Vente de matériel, facturable à la livraison"
+CTR-032,CLI-032,sale,2026-08-28,XAF,"Vente de matériel, facturable à la livraison"
+CTR-033,CLI-033,sale,2026-10-17,XAF,"Vente de matériel, facturable à la livraison"
+CTR-034,CLI-034,sale,2026-08-31,XAF,"Vente de matériel, facturable à la livraison"
