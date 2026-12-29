@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from io import StringIO
 from pathlib import Path
@@ -81,6 +81,7 @@ class Records:
     books: Books
     cash: CashBooks
     customers: dict[str, str]  # identifier -> name
+    remarks: dict[str, str] = field(default_factory=dict)  # payment -> a sentence more precise than its reason
 
 
 class _RefusedError(ValueError):

@@ -20,6 +20,9 @@ All notable changes to this project are documented here. The format follows
 - **Cash review** (same command): says which late invoices may be reminded, which must not be yet and why, and which money
   received is not matched. It handles grouped, partial, pending, returned and mobile-money payments, withholding certificates
   and payments by another company. Specification: `specs/workspace/v0.2/cash-review.md`.
+- **Three hand-kept tables** (`python -m onboarding carnets`, local candidate, in French): reads untidy contracts, invoices and
+  receipts, announces what it assumed, and proposes how a receipt covers several invoices, to be confirmed. Rules:
+  `docs/onboarding-ledgers.md`. Guide in French: `docs/guide-trois-tableaux.md`.
 
 ### Fixed
 - **No reminder while a payment is being reconciled.** R4, and R5 on an invoice marked paid, told the billing

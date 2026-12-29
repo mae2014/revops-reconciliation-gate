@@ -1,9 +1,10 @@
-"""`python -m onboarding guide`, or `modeles|verifier|rapport DOSSIER`. See docs/onboarding.md."""
+"""`python -m onboarding guide`, or `modeles|verifier|rapport|carnets DOSSIER`. See docs/onboarding.md."""
 
 from __future__ import annotations
 
 import argparse
 import csv
+import re
 import shutil
 import sys
 from collections import Counter
@@ -15,8 +16,9 @@ from engine.audit import write_report
 from engine.errors import EXIT_BLOCKED, EXIT_INTERNAL, EXIT_OK, EXIT_USAGE
 from engine.paths import UnsafePathError, safe_path
 from engine.report import build
+from rrg_workspace.__main__ import report, shown
 
-from . import convert, guided, summary
+from . import convert, guided, ledgers, summary
 from .catalogue import DEFAULT_POLICY, SOURCES
 from .prepare import Prepared, prepare
 from .reading import Problem
@@ -49,16 +51,29 @@ def _day(text: str) -> date:
         raise argparse.ArgumentTypeError("date attendue, par exemple 2026-11-30 ou 30/11/2026") from exc
 
 
+def _delay(text: str) -> int:
+    if not re.fullmatch(r"[0-9]{1,3}", text):
+        raise argparse.ArgumentTypeError("un nombre de jours, de 0 à 999")
+    return int(text)
+
+
 def _parser() -> _Parser:
     ap = _Parser(prog="python -m onboarding", description="Vos exports, un premier rapport.")
     sub = ap.add_subparsers(dest="commande", required=True, parser_class=_Parser)
     sub.add_parser("guide", help="être guidé pas à pas")
     sub.add_parser("modeles", help="créer les cinq fichiers à remplir").add_argument("dossier")
-    for name, text in (("verifier", "vérifier vos fichiers"), ("rapport", "vérifier, puis créer le rapport")):
+    for name, text in (
+        ("verifier", "vérifier vos fichiers"),
+        ("rapport", "vérifier, puis créer le rapport"),
+        ("carnets", "contrôler trois tableaux : contrats, factures, paiements"),
+    ):
         p = sub.add_parser(name, help=text)
         p.add_argument("dossier")
         p.add_argument("--date", required=True, type=_day, help="date de vos exports, par exemple 2026-11-30")
         p.add_argument("--dates", choices=(convert.DAY_FIRST, convert.MONTH_FIRST), help="ordre jour/mois de vos dates")
+        if name == "carnets":
+            p.add_argument("--delai", type=_delay, default=5, help="jours permis pour facturer (5 par défaut)")
+            continue
         p.add_argument("--sortie", default="output/mon-rapport", help="dossier du résultat, dans output/")
     return ap
 
@@ -102,7 +117,7 @@ def _clear(out: Path) -> None:
         shutil.rmtree(out / PREPARED)
 
 
-def _show_problems(problems: list[Problem], where: str) -> None:
+def _show_problems(problems: list[Problem], where: str | None) -> None:
     """Same mistake on many lines, one message. Values stay in the file, never on screen."""
     groups = Counter((p.file, p.column, p.text) for p in problems)
     _say(f"{len(problems)} point(s) à corriger. Aucun rapport n'a été créé.")
@@ -112,7 +127,8 @@ def _show_problems(problems: list[Problem], where: str) -> None:
         _say(f"  {file}{f' [{column}]' if column else ''}{place} : {text}")
     if len(groups) > MAX_SHOWN:
         _say(f"  … et {len(groups) - MAX_SHOWN} autre(s) type(s) d'erreur.")
-    _say(f"La liste complète, avec les valeurs : {where}/{FIX}")
+    if where:
+        _say(f"La liste complète, avec les valeurs : {where}/{FIX}")
 
 
 def _check(args: argparse.Namespace, folder: Path, out: Path) -> Prepared | None:
@@ -130,6 +146,27 @@ def _check(args: argparse.Namespace, folder: Path, out: Path) -> Prepared | None
     return prepared
 
 
+def _ledgers(args: argparse.Namespace, folder: Path) -> int:
+    if not folder.is_dir():
+        raise UsageError("indiquez le dossier qui contient contrats.csv, factures.csv et paiements.csv")
+    found = ledgers.read(folder, args.date, args.dates, args.delai)
+    if found.records is None:
+        _show_problems(found.problems, None)
+        return EXIT_BLOCKED
+    _say("Ce que Gate a lu et supposé :")
+    for note in found.notes:
+        _say(f"  - {note}")
+    if found.splits:
+        _say()
+        _say(f"Répartitions proposées par Gate, À CONFIRMER : {len(found.splits)}")
+    for split in found.splits:
+        parts = " + ".join(f"{shown(amount)} sur {invoice}" for invoice, amount in split.parts)
+        _say(f"  {ledgers.RECEIPTS} ligne {split.line}  {split.customer} : {parts}. Reste {shown(split.left)}.")
+    _say()
+    _say(report(found.records, args.date))
+    return EXIT_OK
+
+
 def _run(argv: list[str]) -> int:
     args = _parser().parse_args(argv)
     if args.commande == "guide":
@@ -137,6 +174,8 @@ def _run(argv: list[str]) -> int:
     folder = safe_path(args.dossier, kind="dossier", must_exist=args.commande != "modeles")
     if args.commande == "modeles":
         return _templates(folder, args.dossier)
+    if args.commande == "carnets":
+        return _ledgers(args, folder)
     out = _output(args.sortie)
     if not folder.is_dir() or folder == out or out in folder.parents or folder in out.parents:
         raise UsageError("indiquez le dossier qui contient vos fichiers, séparé du dossier de sortie")

@@ -122,7 +122,10 @@ def cash_report(records: Records, found: CashReview) -> list[str]:
     loose = [p for p in found.payments if not p.matched]
     out += section(
         "Argent reçu, à rattacher",
-        [(p.payment_id, paid_by[p.payment_id], p.left, PAYMENT_REASONS[p.reason]) for p in loose],
+        [
+            (p.payment_id, paid_by[p.payment_id], p.left, records.remarks.get(p.payment_id, PAYMENT_REASONS[p.reason]))
+            for p in loose
+        ],
     )
     quiet = sum(d.kind in ("settled", "not_due") for d in found.invoices)
     return [*out, "", f"Factures réglées ou pas encore échues : {quiet}."]

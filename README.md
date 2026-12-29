@@ -32,7 +32,7 @@ this repository every day).
 <!-- /figures:insights -->
 
 Every figure in this README is generated from the files it describes and checked by a test
-(`tools/readme_figures.py`). CI runs 653 tests on every pull request, on three Python versions.
+(`tools/readme_figures.py`). CI runs 707 tests on every pull request, on three Python versions.
 
 ## Review it in five minutes
 
@@ -186,6 +186,9 @@ converts French and US number and date formats, keeps your own references, expla
 value it would have to guess. It writes a one-page summary with the first five actions. Nothing leaves your
 computer. Its messages and its [guide](docs/guide-vos-donnees.md) are in French; the rules it follows are in
 [docs/onboarding.md](docs/onboarding.md).
+
+A local candidate, `python -m onboarding carnets FOLDER --date YYYY-MM-DD`, reads three hand-kept tables instead and says who
+may be reminded: [guide in French](docs/guide-trois-tableaux.md), [rules](docs/onboarding-ledgers.md).
 
 Exit codes:
 

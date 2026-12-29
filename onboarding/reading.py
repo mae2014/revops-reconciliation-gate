@@ -61,7 +61,7 @@ def find(folder: Path, source: Source) -> tuple[Path | None, str | None]:
     return None, None if source.optional else "fichier manquant"
 
 
-def _decode(raw: bytes) -> tuple[str | None, str | None]:
+def decode(raw: bytes) -> tuple[str | None, str | None]:
     if raw.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0")):
         return None, "c'est un classeur Excel renommé ; dans Excel : Fichier > Enregistrer sous > CSV UTF-8"
     options = [("utf-16", "encodage UTF-16")] if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else []
@@ -113,7 +113,7 @@ def read(path: Path, source: Source) -> RawTable:
         return table.reject("ce doit être un vrai fichier, pas un raccourci ni un dossier")
     if path.stat().st_size > MAX_FILE_BYTES:
         return table.reject("fichier trop gros (50 Mo au maximum)")
-    text, note = _decode(path.read_bytes())
+    text, note = decode(path.read_bytes())
     if text is None:
         return table.reject(note or "le fichier n'est pas un texte lisible")
     if note:

@@ -24,6 +24,7 @@ VAT = Decimal("0.1925")
 INVOICE_DELAY = 5  # days allowed to invoice after the trigger
 TERMS = 30  # days to pay
 WHOLE_UNITS = {"XAF", "XOF"}
+AFTER_BANK = ("Frais", "Retenue à la source", "Attestation reçue le")
 
 COLUMNS = {
     "customers": ["customer_id", "name", "city", "parent_id"],
@@ -511,12 +512,27 @@ def exports(b: Books) -> dict[str, list[list[str]]]:
     names = {row["customer_id"]: row["name"] for row in b.rows["customers"]}
     contracts = {row["contract_id"]: row for row in b.rows["contracts"]}
     amended = {row["obligation_id"]: row for row in b.rows["amendments"]}
+    billable = {"schedule": "à date", "delivery": "à la livraison", "milestone": "à l'étape"}
+    papers = {row["invoice_id"]: row["received_on"] for row in b.rows["withholdings"]}
     out: dict[str, list[list[str]]] = {
         "contrats": [
-            ["N° contrat", "Client", "Objet", "Échéance ou livraison", "Preuve", "Montant HT", "Devise", "Note"]
+            [
+                "N° contrat",
+                "Client",
+                "Objet",
+                "Facturable",
+                "Échéance ou livraison",
+                "Preuve",
+                "Montant HT",
+                "Devise",
+                "Note",
+            ]
         ],
         "factures": [["N° facture", "Date", "Client", "N° contrat", "HT", "TVA", "Devise", "Échéance", "Observation"]],
-        "paiements": [["Date", "Libellé", "Client", "Crédit", "Devise", "Mode", "Statut"]],
+        "paiements": [
+            # The last three are what a bank does not say.
+            ["Date", "Libellé", "Client", "Crédit", "Devise", "Mode", "Statut", *AFTER_BANK]
+        ],
     }
     for i, row in enumerate(b.rows["obligations"]):
         contract = contracts[row["contract_id"]]
@@ -530,6 +546,7 @@ def exports(b: Books) -> dict[str, list[list[str]]]:
                 contract["contract_id"],
                 messy_name(names[contract["customer_id"]], i),
                 contract["description"],
+                billable[row["trigger"]],
                 french_date(row["trigger_date"], i),
                 row["proof"],
                 grouped(row["amount_excl_tax"], i),
@@ -585,6 +602,9 @@ def exports(b: Books) -> dict[str, list[list[str]]]:
                 pay["currency"],
                 modes[pay["channel"]],
                 states[pay["status"]],
+                pay["fee"] if pay["channel"] == "mobile_money" else "",
+                grouped(pay["withholding_claimed"], i) if Decimal(pay["withholding_claimed"]) else "",
+                french_date(papers[pay["reference"]], i) if pay["reference"] in papers else "",
             ]
         )
     return out
