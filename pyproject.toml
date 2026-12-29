@@ -48,6 +48,7 @@ ignore = [
 "engine/benchmark.py" = ["T201"]
 "onboarding/__main__.py" = ["T201"]
 "onboarding/guided.py" = ["T201", "S404"]  # it talks to a person and opens their own files
+"rrg_workspace/__main__.py" = ["T201"]
 "onboarding/french.py" = ["E501"]  # one sentence per line reads better than wrapped French
 "tools/*.py" = ["T201", "S311"]   # generators print progress; seeded random.Random is intended, not crypto
 "tests/*.py" = ["S101", "PLR2004", "S105", "S106", "S108", "S311"]  # asserts, fixture literals, seeded shuffles

@@ -12,7 +12,11 @@ All notable changes to this project are documented here. The format follows
   It starts with a double click on macOS and Windows.
 - **Fictional Douala distributor** (`scenarios/douala/`): 34 customers, 24 cases and an answer key, in XAF, XOF, KES and
   EUR, with deliveries, milestones, amendments, credit notes, withholding and grouped payments. It is a public
-  development set for the next contract model. The engine does not read it yet; no blind score is claimed.
+  development set for the next contract model. The engine does not read it; no blind score is claimed.
+- **Billing review** (`python -m rrg_workspace FOLDER --date YYYY-MM-DD`, local candidate, in French): compares the exact
+  amount a contract allows with the invoices, amendments and credit notes. It covers deliveries, milestones and
+  schedules, in EUR, USD, GBP, KES, XAF and XOF. A price cut nobody approved is a question (`to_justify`), not a loss.
+  Specification: `specs/workspace/v0.2/billing-review.md`. The engine and the viewer are unchanged.
 
 ### Fixed
 - **No reminder while a payment is being reconciled.** R4, and R5 on an invoice marked paid, told the billing

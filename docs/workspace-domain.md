@@ -64,7 +64,8 @@ AuditEvent
 - Amounts are serialized as decimal strings.
 - Reporting currency and conversion date are explicit.
 
-Initial currency scope: EUR, USD and GBP.
+Currency scope: EUR, USD, GBP, KES, XAF and XOF.
+XAF and XOF have no minor unit.
 Additional currencies require tested precision rules.
 
 ## 4. Identity and source lineage

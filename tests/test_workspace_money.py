@@ -26,9 +26,9 @@ def test_money_canonical_representation(value, expected):
     }
 
 
-@pytest.mark.parametrize("currency", ["EUR", "USD", "GBP"])
+@pytest.mark.parametrize("currency", ["EUR", "USD", "GBP", "KES", "XAF", "XOF"])
 def test_supported_currencies(currency):
-    assert Money.from_text("1.00", currency).currency == currency
+    assert Money.from_text("1", currency).currency == currency
 
 
 @pytest.mark.parametrize(
@@ -88,10 +88,12 @@ def test_invalid_decimal(value, message):
         Money(value, "EUR")
 
 
-@pytest.mark.parametrize("currency", ["XAF", "eur", ""])
+@pytest.mark.parametrize("currency", ["JPY", "eur", ""])
 def test_invalid_currency(currency):
     with pytest.raises(ValueError, match="Unsupported currency"):
         Money.from_text("1", currency)
+    with pytest.raises(ValueError, match="Unsupported currency"):
+        Money(Decimal(1), currency)
 
 
 def test_exact_arithmetic():
@@ -150,3 +152,20 @@ def test_money_is_immutable():
 
     with pytest.raises(FrozenInstanceError):
         a.amount = Decimal("20")
+
+
+@pytest.mark.parametrize("currency", ["XAF", "XOF"])
+def test_cfa_francs_have_no_cents(currency):
+    assert Money.from_text("4800000", currency).to_wire() == {"amount": "4800000", "currency": currency}
+    assert Money.from_text("-0", currency).to_wire()["amount"] == "0"
+    assert Money(Decimal("10.00"), currency).to_wire()["amount"] == "10"
+    for text in ("999.50", "999.00"):
+        with pytest.raises(ValueError, match="Invalid monetary representation"):
+            Money.from_text(text, currency)
+    with pytest.raises(ValueError, match="currency precision"):
+        Money(Decimal("999.50"), currency)
+
+
+def test_the_two_cfa_francs_are_not_the_same_money():
+    with pytest.raises(ValueError, match="Currency mismatch"):
+        Money.from_text("1000", "XOF").subtract(Money.from_text("1000", "XAF"))

@@ -3,10 +3,15 @@
 import csv
 import importlib.util
 from collections import defaultdict
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
+
+from rrg_workspace import records
+from rrg_workspace.billing import review
+from rrg_workspace.money import SUPPORTED_CURRENCIES, Money
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "scenarios" / "douala"
@@ -67,6 +72,14 @@ def agreed_price(t, obligation):
     return price
 
 
+def documented_cut(t, key):
+    """The largest reduction that a pending amendment or the credits mention, without settling it."""
+    pending = [r for r in t["amendments"] if r["obligation_id"] == key and r["status"] == "pending"]
+    lines = {r["line_id"] for r in t["invoice_lines"] if r["obligation_id"] == key}
+    credited = sum((number(r["amount_excl_tax"]) for r in t["credit_notes"] if r["line_id"] in lines), Decimal(0))
+    return max([credited, *(number(r["old_amount"]) - number(r["new_amount"]) for r in pending)])
+
+
 def billing_side(t):
     _, billed, currencies = net_billed(t)
     found = {}
@@ -80,7 +93,11 @@ def billing_side(t):
             continue
         gap = agreed_price(t, r) - billed[key]
         if gap > 0 and r["invoice_by"] < AS_OF:
-            found["underbilled", key] = (gap, "none")
+            explained = min(gap, documented_cut(t, key))
+            if explained:
+                found["to_justify", key] = (explained, "none")
+            if gap > explained:
+                found["underbilled", key] = (gap - explained, "none")
         elif gap < 0:
             found["overbilled", key] = (-gap, "none")
     return found
@@ -133,6 +150,25 @@ def test_every_answer_in_the_key_is_recomputed_from_the_records():
         for r in read(FOLDER / "expected.csv")
     }
     assert recompute(load()) == key
+
+
+def test_the_billing_review_finds_every_billing_answer_and_nothing_else():
+    """The workspace reads the same records and must agree with the key on D01 to D12, without seeing it."""
+    billing = ("underbilled", "to_justify", "overbilled", "to_review")
+    key = {
+        (r["category"], r["entity_id"]): r["amount"] or None
+        for r in read(FOLDER / "expected.csv")
+        if r["category"] in billing
+    }
+    zero = {code: Money.from_text("0", code) for code in SUPPORTED_CURRENCIES}
+    found = {
+        (f.kind, f.obligation_id): f.amount.to_wire()["amount"] if f.amount else None
+        for d in review(records.load(FOLDER / "records").books, date(2026, 11, 30), zero)
+        for f in d.findings
+        if f.kind in billing
+    }
+    assert found == key
+    assert len(key) == 9
 
 
 def test_every_case_belongs_to_one_customer_and_quiet_customers_stay_quiet():

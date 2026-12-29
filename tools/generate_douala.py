@@ -287,7 +287,7 @@ def billing_cases(b: Books) -> None:
         "D05",
         c,
         "Baisse de prix appliquée, mais jamais approuvée",
-        ("underbilled", o, "400000", "XAF", "none", "Avenant en attente : faire approuver la baisse ou facturer."),
+        ("to_justify", o, "400000", "XAF", "none", "Avenant en attente : faire approuver la baisse ou facturer."),
     )
 
     c, o = sale(b, "Quincaillerie New Bell", "2000000", date(2026, 9, 8), "BL-3005")
@@ -308,7 +308,7 @@ def billing_disputes(b: Books) -> None:
         "D07",
         c,
         "Avoir accordé sans accord sur le prix",
-        ("underbilled", o, "400000", "XAF", "none", "Avoir sans avenant : retrouver qui a accepté la baisse."),
+        ("to_justify", o, "400000", "XAF", "none", "Avoir sans avenant : retrouver qui a accepté la baisse."),
     )
 
     c, o = sale(b, "Polyclinique Makepe", "1600000", date(2026, 9, 14), "BL-3007")

@@ -6,15 +6,17 @@ import re
 from dataclasses import dataclass
 from decimal import Context, Decimal, localcontext
 
-CENT = Decimal("0.01")
-ZERO = Decimal("0.00")
 MAX_AMOUNT = Decimal("9999999999999999.99")
-SUPPORTED_CURRENCIES = ("EUR", "USD", "GBP")
+MINOR_UNITS = {"EUR": 2, "USD": 2, "GBP": 2, "KES": 2, "XAF": 0, "XOF": 0}
+SUPPORTED_CURRENCIES = tuple(MINOR_UNITS)
 
-_AMOUNT_PATTERN = re.compile(r"-?(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,2})?")
+_AMOUNT_PATTERNS = {
+    0: re.compile(r"-?(?:0|[1-9][0-9]{0,15})"),
+    2: re.compile(r"-?(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,2})?"),
+}
 
 
-def _normalize(amount: object) -> Decimal:
+def _normalize(amount: object, places: int) -> Decimal:
     if not isinstance(amount, Decimal):
         raise TypeError("Monetary amount must be Decimal")
 
@@ -25,12 +27,12 @@ def _normalize(amount: object) -> Decimal:
         raise ValueError("Monetary amount exceeds supported range")
 
     with localcontext(Context(prec=40)):
-        normalized = amount.quantize(CENT)
+        normalized = amount.quantize(Decimal(1).scaleb(-places))
 
     if normalized != amount:
         raise ValueError("Monetary amount exceeds currency precision")
 
-    return ZERO if normalized.is_zero() else normalized
+    return normalized.copy_abs() if normalized.is_zero() else normalized
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,7 +49,7 @@ class Money:
         object.__setattr__(
             self,
             "amount",
-            _normalize(self.amount),
+            _normalize(self.amount, MINOR_UNITS[self.currency]),
         )
 
     @classmethod
@@ -55,7 +57,10 @@ class Money:
         if not isinstance(value, str):
             raise TypeError("Monetary input must be text")
 
-        if _AMOUNT_PATTERN.fullmatch(value) is None:
+        if currency not in MINOR_UNITS:
+            raise ValueError("Unsupported currency")
+
+        if _AMOUNT_PATTERNS[MINOR_UNITS[currency]].fullmatch(value) is None:
             raise ValueError("Invalid monetary representation")
 
         return cls(Decimal(value), currency)
@@ -84,6 +89,6 @@ class Money:
 
     def to_wire(self) -> dict[str, str]:
         return {
-            "amount": format(self.amount, ".2f"),
+            "amount": format(self.amount, "f"),
             "currency": self.currency,
         }

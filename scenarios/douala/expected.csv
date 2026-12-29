@@ -2,8 +2,8 @@ case,category,entity_id,amount,currency,contact,why
 D01,underbilled,OBL-025,8000.00,EUR,none,"Facture inférieure au prix signé, sans avenant."
 D01,open_balance,FAC-025,7000.00,EUR,allowed,"Facture échue, payée en partie."
 D02,underbilled,OBL-026,4800000,XAF,none,"Bon de livraison signé, aucune facture."
-D05,underbilled,OBL-029,400000,XAF,none,Avenant en attente : faire approuver la baisse ou facturer.
-D07,underbilled,OBL-031,400000,XAF,none,Avoir sans avenant : retrouver qui a accepté la baisse.
+D05,to_justify,OBL-029,400000,XAF,none,Avenant en attente : faire approuver la baisse ou facturer.
+D07,to_justify,OBL-031,400000,XAF,none,Avoir sans avenant : retrouver qui a accepté la baisse.
 D08,overbilled,OBL-032,1600000,XAF,none,Deux factures pour un seul bon de livraison.
 D08,open_balance,FAC-031,1908000,XAF,suspended,"Doublon : à annuler, surtout pas à relancer."
 D09,underbilled,OBL-035,600000,XAF,none,Troisième trimestre non facturé.

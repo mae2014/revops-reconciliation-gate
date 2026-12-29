@@ -4,14 +4,16 @@ Status: implementation candidate.
 
 ## Monetary guarantees
 
-- Supported currencies: EUR, USD, GBP.
+- Supported currencies: EUR, USD, GBP, KES, XAF, XOF.
+- Minor units: two decimals, and none for XAF and XOF. 999.50 XAF is refused, not rounded.
+- XAF and XOF are two currencies. They are never added or compared, whatever their rate.
 - Immutable monetary value objects.
 - Decimal arithmetic only.
 - Finite monetary values.
-- Exact two-decimal-place representation.
+- Exact representation at the precision of the currency.
 - No silent rounding.
 - Signed amounts permitted.
-- Maximum absolute amount: 9999999999999999.99.
+- Maximum absolute amount: 9999999999999999.99, or 9999999999999999 without decimals.
 - Cross-currency arithmetic rejected.
 - Negative zero normalized.
 - Arithmetic independent of ambient precision.
