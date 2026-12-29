@@ -1,4 +1,4 @@
-"""`python -m onboarding modeles|verifier|rapport DOSSIER`. See docs/onboarding.md."""
+"""`python -m onboarding guide`, or `modeles|verifier|rapport DOSSIER`. See docs/onboarding.md."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from engine.errors import EXIT_BLOCKED, EXIT_INTERNAL, EXIT_OK, EXIT_USAGE
 from engine.paths import UnsafePathError, safe_path
 from engine.report import build
 
-from . import convert, summary
+from . import convert, guided, summary
 from .catalogue import DEFAULT_POLICY, SOURCES
 from .prepare import Prepared, prepare
 from .reading import Problem
@@ -52,6 +52,7 @@ def _day(text: str) -> date:
 def _parser() -> _Parser:
     ap = _Parser(prog="python -m onboarding", description="Vos exports, un premier rapport.")
     sub = ap.add_subparsers(dest="commande", required=True, parser_class=_Parser)
+    sub.add_parser("guide", help="être guidé pas à pas")
     sub.add_parser("modeles", help="créer les cinq fichiers à remplir").add_argument("dossier")
     for name, text in (("verifier", "vérifier vos fichiers"), ("rapport", "vérifier, puis créer le rapport")):
         p = sub.add_parser(name, help=text)
@@ -131,6 +132,8 @@ def _check(args: argparse.Namespace, folder: Path, out: Path) -> Prepared | None
 
 def _run(argv: list[str]) -> int:
     args = _parser().parse_args(argv)
+    if args.commande == "guide":
+        return guided.guide(main)
     folder = safe_path(args.dossier, kind="dossier", must_exist=args.commande != "modeles")
     if args.commande == "modeles":
         return _templates(folder, args.dossier)
@@ -161,6 +164,9 @@ def main(argv: list[str] | None = None) -> int:
     except (UsageError, UnsafePathError) as exc:
         print(f"Erreur : {exc}", file=sys.stderr)
         return EXIT_USAGE
+    except PermissionError:
+        print("Un fichier est ouvert ou protégé. Fermez-le dans Excel, puis réessayez.", file=sys.stderr)
+        return EXIT_INTERNAL
     except Exception as exc:
         # The message of an unknown error can hold a path or a value: only its class is shown.
         print(f"Erreur inattendue ({type(exc).__name__}). Aucun résultat à utiliser.", file=sys.stderr)

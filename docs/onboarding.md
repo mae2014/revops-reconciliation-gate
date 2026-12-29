@@ -13,9 +13,14 @@ plain words, and gives the results back with the client's own references.
 
 | Command | Effect |
 | --- | --- |
+| `python -m onboarding guide` | Asks a few questions and does the rest: example, templates, checks, summary. |
 | `python -m onboarding modeles mes-donnees` | Creates the folder with five files to fill in. Refuses a folder that exists. |
 | `python -m onboarding verifier mes-donnees --date 2026-11-30` | Checks the files. Writes `A-CORRIGER.csv` when something is wrong. |
 | `python -m onboarding rapport mes-donnees --date 2026-11-30` | Checks, then runs the engine and writes the summary. |
+
+`OUVRIR-MAC.command` and `OUVRIR-WINDOWS.bat` start `guide` on a double click. They only look for Python 3.11 or
+later and say where to get it; they download and install nothing. The scripts are not signed, so macOS and Windows
+can warn the first time. CI runs both.
 
 Exit codes are the engine's: 0 done, 1 files to correct, 2 usage or unsafe path, 3 unexpected error.
 

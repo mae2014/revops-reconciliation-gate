@@ -1,4 +1,6 @@
 # Same bytes on every OS: report hashes, engine_source and the demo checksum depend on them.
 * text=auto eol=lf
+# Windows reads a batch file reliably only with its own line endings.
+*.bat text eol=crlf
 *.png binary
 *.woff binary
