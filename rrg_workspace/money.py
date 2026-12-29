@@ -87,6 +87,9 @@ class Money:
                 self.currency,
             )
 
+    def negated(self) -> Money:
+        return Money(-self.amount, self.currency)
+
     def to_wire(self) -> dict[str, str]:
         return {
             "amount": format(self.amount, "f"),

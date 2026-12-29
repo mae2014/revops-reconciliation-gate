@@ -306,10 +306,22 @@ def test_the_records_load_whatever_the_column_order(folder):
         ("amendments", "approved,2026-09-16", "approved,", "approved_on"),
         ("amendments", "pending,", "pending,2026-09-21", "approved_on"),
         ("invoices", ",issued,", ",paid,", "status"),
+        ("invoices", ",XAF,", ",JPY,", "currency"),
+        ("invoices", ",2026-02-02,", ",,", "due_on"),
         ("invoice_lines", "FAC-001", "FAC-999", "invoice_id"),
         ("invoice_lines", "OBL-001", "OBL-999", "obligation_id"),
         ("invoice_lines", "77000", "-1", ""),
         ("credit_notes", "AVO-002,LIG", "AVO-002,LAG", "line_id"),
+        ("payments", ",settled,", ",done,", "status"),
+        ("payments", "CLI-001", "CLI-999", "customer_id"),
+        ("payments", ",477000,0,", ",0,0,", ""),
+        ("payments", ",477000,0,", ",477000,477001,", ""),
+        ("payments", "FAC-001,0", "FAC-001,-1", ""),
+        ("allocations", "REG-001", "REG-999", "payment_id"),
+        ("allocations", "FAC-001", "FAC-999", "invoice_id"),
+        ("allocations", ",477000", ",0", ""),
+        ("withholdings", "FAC-039", "FAC-999", "invoice_id"),
+        ("withholdings", ",200000,", ",0,", ""),
     ],
 )
 def test_a_bad_cell_is_named_and_nothing_is_computed(folder, name, old, new, column):
@@ -331,7 +343,7 @@ def test_a_proof_made_of_spaces_is_no_proof(folder):
 def test_every_anomaly_is_listed_at_once(folder):
     change(folder, "amendments", ",approved,", ",maybe,")
     change(folder, "invoices", ",issued,", ",paid,", 2)
-    assert [file for file, _, _ in refusals(folder)] == ["amendments.csv", "invoices.csv", "invoices.csv"]
+    assert sorted(file for file, _, _ in refusals(folder)) == ["amendments.csv", "invoices.csv", "invoices.csv"]
 
 
 def test_files_of_the_wrong_shape_are_refused(folder, monkeypatch):
@@ -370,7 +382,11 @@ def test_the_command_prints_the_findings_in_french_and_writes_nothing(folder, ca
     assert "Facturé en trop : 1 (1 600 000 XAF)" in out
     assert "À instruire, sans montant : 2\n" in out
     assert "Rien à signaler : 43." in out
-    assert "Aucun paiement n'est lu" in out
+    assert "Factures en retard que vous pouvez relancer : 3 (7 000,00 EUR · 2 816 000 XAF)" in out
+    assert "Factures en retard à NE PAS relancer pour l'instant : 6 (6 401 000 XAF)" in out
+    assert "Argent reçu, à rattacher : 4 (3 454 000 XAF)" in out
+    assert "Factures réglées ou pas encore échues : 39." in out
+    assert "Rien n'est envoyé." in out
     assert {p.name: p.read_bytes() for p in folder.iterdir()} == before
 
 

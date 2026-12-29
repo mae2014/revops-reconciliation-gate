@@ -53,20 +53,21 @@ Huit cas sont des pièges : tout est en ordre, et un bon outil doit se taire.
 
 ## Limites
 
-- **Le moteur publié ne lit pas ces fichiers.** Le contrôle de facturation (`python -m rrg_workspace`) lit `records/` et
-  retrouve les cas de facturation, D01 à D12. Les paiements, D13 à D24, et les tableaux désordonnés d'`exports/` restent à faire.
+- **Le moteur publié ne lit pas ces fichiers.** Le contrôle `python -m rrg_workspace` lit `records/` et retrouve les 24 cas.
+  Les tableaux désordonnés d'`exports/` restent à faire.
 - **Le corrigé est public.** Il sert à développer. Il ne remplace pas un test en aveugle : un auteur séparé devra écrire
   un autre jeu, à partir de la spécification seulement.
 - **Les hypothèses comptables sont à valider** par un comptable de chaque pays : TVA à 19,25 % calculée ligne par ligne, délai de cinq
   jours pour facturer, trente jours pour payer, retenue et traitement des avoirs.
 
-## Lancer le contrôle de facturation
+## Lancer le contrôle
 
 ```bash
 python -m rrg_workspace scenarios/douala/records --date 2026-11-30
 ```
 
-La règle suivie est écrite dans [specs/workspace/v0.2/billing-review.md](../../specs/workspace/v0.2/billing-review.md).
+Les règles suivies sont écrites dans [billing-review.md](../../specs/workspace/v0.2/billing-review.md) pour la facturation et
+[cash-review.md](../../specs/workspace/v0.2/cash-review.md) pour les paiements.
 
 ## Refaire les fichiers
 

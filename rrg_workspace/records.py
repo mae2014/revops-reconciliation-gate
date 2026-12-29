@@ -12,7 +12,8 @@ from pathlib import Path
 from typing import TypeVar, cast
 
 from .billing import Amendment, Books, Credit, InvoiceLine, Obligation, Trigger
-from .money import Money
+from .cash import Allocation, CashBooks, Certificate, Invoice, Payment, Status
+from .money import SUPPORTED_CURRENCIES, Money
 
 MAX_BYTES = 50 * 1024 * 1024
 MAX_ROWS = 250_000
@@ -41,6 +42,20 @@ COLUMNS = {
     "invoices": ("invoice_id", "customer_id", "issued_on", "due_on", "currency", "status", "replaces"),
     "invoice_lines": ("line_id", "invoice_id", "obligation_id", "amount_excl_tax", "tax"),
     "credit_notes": ("credit_id", "line_id", "issued_on", "amount_excl_tax", "tax", "reason"),
+    "payments": (
+        "payment_id",
+        "customer_id",
+        "paid_on",
+        "gross_amount",
+        "fee",
+        "currency",
+        "channel",
+        "status",
+        "reference",
+        "withholding_claimed",
+    ),
+    "allocations": ("allocation_id", "payment_id", "invoice_id", "amount"),
+    "withholdings": ("certificate_id", "invoice_id", "amount", "received_on"),
 }
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -64,6 +79,7 @@ class RecordsRefusedError(ValueError):
 @dataclass(frozen=True, slots=True)
 class Records:
     books: Books
+    cash: CashBooks
     customers: dict[str, str]  # identifier -> name
 
 
@@ -163,13 +179,16 @@ def _open(folder: Path, name: str, anomalies: list[Anomaly]) -> list[_Row] | Non
     return rows
 
 
-def load(folder: Path) -> Records:
-    """Read the seven files, or raise RecordsRefusedError with every anomaly found."""
-    anomalies: list[Anomaly] = []
+class _Folder:
+    """The files of one folder, and everything wrong found in them so far."""
 
-    def table(name: str, build: Callable[[_Row], T]) -> _Table[T]:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.anomalies: list[Anomaly] = []
+
+    def table(self, name: str, build: Callable[[_Row], T]) -> _Table[T]:
         found: _Table[T] = _Table()
-        rows = _open(folder, name, anomalies)
+        rows = _open(self.path, name, self.anomalies)
         if rows is None:
             found.refused = None
             return found
@@ -184,15 +203,17 @@ def load(folder: Path) -> Records:
             except _FollowsError:
                 pass
             except _RefusedError as exc:
-                anomalies.append(Anomaly(f"{name}.csv", row.line, exc.column, exc.expected))
+                self.anomalies.append(Anomaly(f"{name}.csv", row.line, exc.column, exc.expected))
             except ValueError as exc:
-                anomalies.append(Anomaly(f"{name}.csv", row.line, "", str(exc)))
+                self.anomalies.append(Anomaly(f"{name}.csv", row.line, "", str(exc)))
             refused.add(row.cells[COLUMNS[name][0]])
         return found
 
-    customers = table("customers", lambda r: r.text("name"))
-    contracts = table("contracts", lambda r: (_known(r, "customer_id", customers), r.text("currency")))
 
+Contracts = _Table[tuple[str, str]]  # contract -> customer, currency
+
+
+def _billing(folder: _Folder, contracts: Contracts, invoices: _Table[Invoice]) -> Books:
     def obligation(r: _Row) -> Obligation:
         customer, currency = r.ref("contract_id", contracts)
         return Obligation(
@@ -205,7 +226,7 @@ def load(folder: Path) -> Records:
             invoice_by=r.day("invoice_by"),
         )
 
-    obligations = table("obligations", obligation)
+    obligations = folder.table("obligations", obligation)
 
     def amendment(r: _Row) -> Amendment:
         due = r.ref("obligation_id", obligations)
@@ -221,31 +242,22 @@ def load(folder: Path) -> Records:
             approved_on=r.day("approved_on") if approved else None,
         )
 
-    amendments = table("amendments", amendment)
-    invoices = table(
-        "invoices",
-        lambda r: (
-            _known(r, "customer_id", customers),
-            r.text("currency"),
-            r.day("issued_on"),
-            r.one_of("status", ("issued", "void")) == "void",
-        ),
-    )
+    amendments = folder.table("amendments", amendment)
 
     def line(r: _Row) -> InvoiceLine:
-        customer, currency, issued_on, void = r.ref("invoice_id", invoices)
+        invoice = r.ref("invoice_id", invoices)
         return InvoiceLine(
             key=r.key("line_id"),
-            invoice_id=r.key("invoice_id"),
-            customer_id=customer,
+            invoice_id=invoice.key,
+            customer_id=invoice.customer_id,
             obligation_id=r.ref("obligation_id", obligations).key,
-            net=r.money("amount_excl_tax", currency),
-            tax=r.money("tax", currency),
-            issued_on=issued_on,
-            void=void,
+            net=r.money("amount_excl_tax", invoice.currency),
+            tax=r.money("tax", invoice.currency),
+            issued_on=invoice.issued_on,
+            void=invoice.void,
         )
 
-    lines = table("invoice_lines", line)
+    lines = folder.table("invoice_lines", line)
 
     def credit(r: _Row) -> Credit:
         origin = r.ref("line_id", lines)
@@ -257,16 +269,85 @@ def load(folder: Path) -> Records:
             issued_on=r.day("issued_on"),
         )
 
-    credits = table("credit_notes", credit)
-    if anomalies:
-        raise RecordsRefusedError(anomalies)
-    books = Books(
+    credits = folder.table("credit_notes", credit)
+    billed = {row.invoice_id for row in lines.values()}
+    if lines.refused == set() and any(not i.void and i.key not in billed for i in invoices.values()):
+        folder.anomalies.append(Anomaly("invoice_lines.csv", 0, "invoice_id", "a line for every issued invoice"))
+
+    return Books(
         obligations=tuple(obligations.values()),
         amendments=tuple(amendments.values()),
         lines=tuple(lines.values()),
         credits=tuple(credits.values()),
     )
-    return Records(books, customers)
+
+
+def _cash(folder: _Folder, customers: _Table[str], invoices: _Table[Invoice]) -> CashBooks:
+    def payment(r: _Row) -> Payment:
+        currency = r.one_of("currency", SUPPORTED_CURRENCIES)
+        return Payment(
+            key=r.key("payment_id"),
+            customer_id=_known(r, "customer_id", customers),
+            paid_on=r.day("paid_on"),
+            gross=r.money("gross_amount", currency),
+            fee=r.money("fee", currency),
+            status=cast(Status, r.one_of("status", ("settled", "pending", "reversed"))),
+            withheld=r.money("withholding_claimed", currency),
+        )
+
+    payments = folder.table("payments", payment)
+
+    def allocation(r: _Row) -> Allocation:
+        origin = r.ref("payment_id", payments)
+        return Allocation(
+            key=r.key("allocation_id"),
+            payment_id=origin.key,
+            invoice_id=r.ref("invoice_id", invoices).key,
+            amount=r.money("amount", origin.gross.currency),
+        )
+
+    allocations = folder.table("allocations", allocation)
+
+    def certificate(r: _Row) -> Certificate:
+        invoice = r.ref("invoice_id", invoices)
+        return Certificate(
+            key=r.key("certificate_id"),
+            invoice_id=invoice.key,
+            amount=r.money("amount", invoice.currency),
+            received_on=r.day("received_on"),
+        )
+
+    certificates = folder.table("withholdings", certificate)
+    return CashBooks(
+        invoices=tuple(invoices.values()),
+        payments=tuple(payments.values()),
+        allocations=tuple(allocations.values()),
+        certificates=tuple(certificates.values()),
+    )
+
+
+def load(path: Path) -> Records:
+    """Read the ten files, or raise RecordsRefusedError with every anomaly found."""
+    folder = _Folder(path)
+    customers = folder.table("customers", lambda r: r.text("name"))
+    contracts = folder.table("contracts", lambda r: (_known(r, "customer_id", customers), r.text("currency")))
+    invoices = folder.table(
+        "invoices",
+        lambda r: Invoice(
+            key=r.key("invoice_id"),
+            customer_id=_known(r, "customer_id", customers),
+            issued_on=r.day("issued_on"),
+            due_on=r.day("due_on"),
+            currency=r.one_of("currency", SUPPORTED_CURRENCIES),
+            void=r.one_of("status", ("issued", "void")) == "void",
+        ),
+    )
+
+    books = _billing(folder, contracts, invoices)
+    cash = _cash(folder, customers, invoices)
+    if folder.anomalies:
+        raise RecordsRefusedError(folder.anomalies)
+    return Records(books, cash, customers)
 
 
 def _known(row: _Row, column: str, table: _Table[str]) -> str:

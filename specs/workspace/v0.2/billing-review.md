@@ -66,7 +66,8 @@ records used. A finding is identified by its obligation and its kind, so the sam
 its value, and no result is given. A row that only points at a refused record adds no second message. Symbolic links, files above 50 MB or 250,000 rows, unknown or missing columns, and
 control characters are refused. Identifiers use letters, digits, `-` and `_`. The untidy `exports/` are not read.
 
-The command `python -m rrg_workspace FOLDER --date YYYY-MM-DD` prints the findings in French. It writes no file and opens
+The command `python -m rrg_workspace FOLDER --date YYYY-MM-DD` prints these findings, then the
+[cash review](cash-review.md), in French. It writes no file and opens
 no connection. Exit codes: 0 done, 1 files refused, 2 wrong command.
 
 ## Limits

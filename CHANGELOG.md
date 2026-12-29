@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   amount a contract allows with the invoices, amendments and credit notes. It covers deliveries, milestones and
   schedules, in EUR, USD, GBP, KES, XAF and XOF. A price cut nobody approved is a question (`to_justify`), not a loss.
   Specification: `specs/workspace/v0.2/billing-review.md`. The engine and the viewer are unchanged.
+- **Cash review** (same command): says which late invoices may be reminded, which must not be yet and why, and which money
+  received is not matched. It handles grouped, partial, pending, returned and mobile-money payments, withholding certificates
+  and payments by another company. Specification: `specs/workspace/v0.2/cash-review.md`.
 
 ### Fixed
 - **No reminder while a payment is being reconciled.** R4, and R5 on an invoice marked paid, told the billing

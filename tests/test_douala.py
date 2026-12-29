@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from rrg_workspace import records
-from rrg_workspace.billing import review
+from rrg_workspace.billing import FINDINGS, review
+from rrg_workspace.cash import review_cash
 from rrg_workspace.money import SUPPORTED_CURRENCIES, Money
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -152,23 +153,28 @@ def test_every_answer_in_the_key_is_recomputed_from_the_records():
     assert recompute(load()) == key
 
 
-def test_the_billing_review_finds_every_billing_answer_and_nothing_else():
-    """The workspace reads the same records and must agree with the key on D01 to D12, without seeing it."""
-    billing = ("underbilled", "to_justify", "overbilled", "to_review")
-    key = {
-        (r["category"], r["entity_id"]): r["amount"] or None
-        for r in read(FOLDER / "expected.csv")
-        if r["category"] in billing
-    }
-    zero = {code: Money.from_text("0", code) for code in SUPPORTED_CURRENCIES}
+def test_the_two_reviews_find_every_answer_and_nothing_else():
+    """The workspace reads the same records and must agree with the key on D01 to D24, without seeing it."""
+    key = {(r["category"], r["entity_id"]): (r["amount"] or None, r["contact"]) for r in read(FOLDER / "expected.csv")}
+    zero, cutoff = {code: Money.from_text("0", code) for code in SUPPORTED_CURRENCIES}, date(2026, 11, 30)
+    loaded = records.load(FOLDER / "records")
+    decisions = review(loaded.books, cutoff, zero)
+    cash = review_cash(loaded.cash, loaded.books, decisions, cutoff, zero)
     found = {
-        (f.kind, f.obligation_id): f.amount.to_wire()["amount"] if f.amount else None
-        for d in review(records.load(FOLDER / "records").books, date(2026, 11, 30), zero)
+        (f.kind, f.obligation_id): (f.amount.to_wire()["amount"] if f.amount else None, "none")
+        for d in decisions
         for f in d.findings
-        if f.kind in billing
+        if f.kind in FINDINGS
     }
+    contact = {"remind": "allowed", "hold": "suspended", "credit_balance": "none"}
+    for d in cash.invoices:
+        if d.kind in contact:
+            found["open_balance", d.invoice_id] = (d.remaining.to_wire()["amount"], contact[d.kind])
+    for p in cash.payments:
+        if not p.matched:
+            found["unapplied_cash", p.payment_id] = (p.left.to_wire()["amount"], "none")
     assert found == key
-    assert len(key) == 9
+    assert len(key) == 22
 
 
 def test_every_case_belongs_to_one_customer_and_quiet_customers_stay_quiet():

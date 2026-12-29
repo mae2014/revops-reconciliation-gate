@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Hashable, Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal, Protocol, TypeVar
+from typing import Literal
 
+from .common import group, index, tolerance, total, zero
 from .money import Money
 
 Trigger = Literal["schedule", "delivery", "milestone"]
@@ -97,47 +98,9 @@ class Books:
     credits: tuple[Credit, ...] = ()
 
 
-class _Keyed(Protocol):
-    @property
-    def key(self) -> str: ...
-
-
-R = TypeVar("R", bound=_Keyed)
-S = TypeVar("S")
-G = TypeVar("G", bound=Hashable)
-
-
 def _check_taxed(net: Money, tax: Money) -> None:
     if net.currency != tax.currency or net.amount <= 0 or tax.amount < 0:
         raise ValueError("a positive amount and its tax, in one currency, are required")
-
-
-def _index(rows: Iterable[R]) -> dict[str, R]:
-    found: dict[str, R] = {}
-    for row in rows:
-        if found.setdefault(row.key, row) is not row:
-            raise ValueError("duplicate identifier")
-    return found
-
-
-def _group(rows: Iterable[S], keys: Iterable[G], known: Iterable[G]) -> dict[G, list[S]]:
-    groups: dict[G, list[S]] = {key: [] for key in known}
-    for row, key in zip(rows, keys, strict=True):
-        if key not in groups:
-            raise ValueError("unknown reference")
-        groups[key].append(row)
-    return groups
-
-
-def _zero(currency: str) -> Money:
-    return Money.from_text("0", currency)
-
-
-def _sum(amounts: Iterable[Money], currency: str) -> Money:
-    total = _zero(currency)
-    for amount in amounts:
-        total = total.add(amount)
-    return total
 
 
 def _least(a: Money, b: Money) -> Money:
@@ -173,7 +136,7 @@ class _File:
     def credit_above_line(self) -> bool:
         for line in self.lines:
             rows, currency = self.credits[line.key], line.net.currency
-            net, tax = _sum((c.net for c in rows), currency), _sum((c.tax for c in rows), currency)
+            net, tax = total((c.net for c in rows), currency), total((c.tax for c in rows), currency)
             if net.amount > line.net.amount or tax.amount > line.tax.amount:
                 return True
         return False
@@ -200,8 +163,8 @@ class _File:
 
     def explained(self, price: Money, gap: Money) -> tuple[Money, str]:
         """The part of a shortfall that a document explains without settling it."""
-        credited = _sum((c.net for c in self.all_credits()), price.currency)
-        proposed = _zero(price.currency)
+        credited = total((c.net for c in self.all_credits()), price.currency)
+        proposed = zero(price.currency)
         for change in self.pending:
             cut = price.subtract(change.new)
             proposed = cut if cut.amount > proposed.amount else proposed
@@ -210,12 +173,10 @@ class _File:
         return _least(credited, gap), "credit_without_amendment"
 
 
-def _findings(
-    file: _File, price: Money, billed: Money, cutoff: date, tolerance: Money
-) -> list[tuple[Kind, Money, str]]:
+def _findings(file: _File, price: Money, billed: Money, cutoff: date, limit: Money) -> list[tuple[Kind, Money, str]]:
     gap = price.subtract(billed)
-    if abs(gap.amount) <= tolerance.amount:
-        return [("matched", _zero(price.currency), "")]
+    if abs(gap.amount) <= limit.amount:
+        return [("matched", zero(price.currency), "")]
     if gap.amount < 0:
         reason = "repeated_amount" if file.repeated() else "above_price"
         return [("overbilled", billed.subtract(price), reason)]
@@ -230,11 +191,11 @@ def _findings(
     return [part for part in parts if part[1].amount > 0]
 
 
-def _decide(file: _File, cutoff: date, tolerance: Money) -> Decision:
+def _decide(file: _File, cutoff: date, limit: Money) -> Decision:
     due = file.due
     used = [due.key, *(a.key for a in (*file.approved, *file.pending)), *(line.key for line in file.lines)]
     sources = (*used, *(credit.key for credit in file.all_credits()))
-    nothing = _zero(due.price.currency)
+    nothing = zero(due.price.currency)
     if due.trigger_date > cutoff and not file.lines:
         return Decision(due.key, due.price, nothing, (Finding(due.key, "not_triggered", None, ""),), sources)
     doubt = file.doubt(cutoff)
@@ -242,26 +203,24 @@ def _decide(file: _File, cutoff: date, tolerance: Money) -> Decision:
     if doubt is not None or price is None:
         # Nothing is subtracted in doubt: the amounts may not even be in the same currency.
         return Decision(due.key, due.price, nothing, (Finding(due.key, "to_review", None, doubt or ""),), sources)
-    lines = _sum((line.net for line in file.lines), price.currency)
-    billed = lines.subtract(_sum((c.net for c in file.all_credits()), price.currency))
-    found = _findings(file, price, billed, cutoff, tolerance)
+    lines = total((line.net for line in file.lines), price.currency)
+    billed = lines.subtract(total((c.net for c in file.all_credits()), price.currency))
+    found = _findings(file, price, billed, cutoff, limit)
     return Decision(due.key, price, billed, tuple(Finding(due.key, *part) for part in found), sources)
 
 
 def review(books: Books, cutoff: date, tolerances: Mapping[str, Money]) -> tuple[Decision, ...]:
     """One decision per obligation, as the records stood at the end of the cutoff date."""
-    dues, lines = _index(books.obligations), _index(books.lines)
-    _index(books.amendments)
-    _index(books.credits)
-    changes = _group(books.amendments, (a.obligation_id for a in books.amendments), dues)
-    billed = _group(books.lines, (line.obligation_id for line in books.lines), dues)
-    credited = _group(books.credits, (c.line_id for c in books.credits), lines)
+    dues, lines = index(books.obligations), index(books.lines)
+    index(books.amendments)
+    index(books.credits)
+    changes = group(books.amendments, (a.obligation_id for a in books.amendments), dues)
+    billed = group(books.lines, (line.obligation_id for line in books.lines), dues)
+    credited = group(books.credits, (c.line_id for c in books.credits), lines)
     decisions = []
     for key in sorted(dues):
         due = dues[key]
-        limit = tolerances.get(due.price.currency)
-        if limit is None or limit.currency != due.price.currency or limit.amount < 0:
-            raise ValueError("a tolerance is required for each currency")
+        limit = tolerance(tolerances, due.price.currency)
         known = sorted(
             (a for a in changes[key] if a.effective_on <= cutoff),
             key=lambda a: (a.effective_on, a.approved_on or date.max, a.key),
