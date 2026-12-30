@@ -113,6 +113,7 @@ _HOLD = (
     "payment_to_correct",
     "certificate_missing",
     "unmatched_cash",
+    "line_set_aside",
 )
 _UNMATCHED = (
     "above_payment",
@@ -259,9 +260,18 @@ def _invoice(
 
 
 def review_cash(
-    cash: CashBooks, books: Books, billing: Collection[Decision], cutoff: date, tolerances: Mapping[str, Money]
+    cash: CashBooks,
+    books: Books,
+    billing: Collection[Decision],
+    cutoff: date,
+    tolerances: Mapping[str, Money],
+    *,
+    suspended: Collection[str] = (),
 ) -> CashReview:
-    """Read invoices and payments as they stood at the end of the cutoff date."""
+    """Read invoices and payments as they stood at the end of the cutoff date.
+
+    `suspended`: customers nobody may remind, because a payment that may be theirs could not be read.
+    """
     every, payments = index(cash.invoices), index(cash.payments)
     index(cash.allocations)
     index(cash.certificates)
@@ -300,6 +310,8 @@ def review_cash(
             reasons.add("unmatched_cash")
         if invoice.customer_id in coming:
             reasons.add("payment_pending")
+        if invoice.customer_id in suspended:
+            reasons.add("line_set_aside")
         money = (sums[key][1], total((r.amount for r in received[key]), invoice.currency), certified[key])
         limit = tolerance(tolerances, invoice.currency)
         out.append(_invoice(invoice, money, reasons=reasons, returned=key in desk.returned, cutoff=cutoff, limit=limit))

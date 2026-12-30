@@ -61,7 +61,14 @@ python3 -m onboarding carnets scenarios/douala/exports --date 2026-11-30
 - **Répartitions proposées, à confirmer.** Un virement couvre plusieurs factures : l'outil propose, vous décidez.
 - **Facturation**, puis **paiements**. Chaque ligne dit quoi faire.
 
-Si quelque chose ne va pas, l'outil donne le fichier, la colonne et la ligne à corriger, sans rien calculer.
+Si une ligne est fausse, le contrôle continue sans elle et commence par **CONTRÔLE PARTIEL** :
+
+- **Ligne fausse dans les contrats ou les factures** : le client concerné sort du contrôle. Rien n'est dit sur lui.
+- **Ligne fausse dans les paiements** : la relance de ce client est suspendue, car il a peut-être payé.
+- **Paiement faux et sans nom de client** : toutes les relances sont suspendues.
+
+L'outil donne le fichier, la colonne et la ligne à corriger. Corrigez, puis relancez : une autre erreur du même client peut
+alors apparaître. Si une ligne fausse ne mène à aucun client, l'outil s'arrête.
 
 ## Ce que l'outil ne fait pas encore
 

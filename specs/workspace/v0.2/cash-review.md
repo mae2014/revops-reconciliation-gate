@@ -49,7 +49,9 @@ certificates are reported apart: a certificate settles the invoice, but it is no
    - `payment_pending`: a payment for this invoice, or a payment of this customer that names no invoice, is on its way;
    - `payment_to_correct`: a payment for this invoice is in another currency, or exceeds a limit above;
    - `certificate_missing`: the customer withheld a tax and the certificates do not cover it yet. Ask for the certificate;
-   - `unmatched_cash`: this customer has money received that is not matched.
+   - `unmatched_cash`: this customer has money received that is not matched;
+   - `line_set_aside`: the caller names this customer as suspended, because a receipt that may be theirs could not be read
+     (see [onboarding](../../../docs/onboarding-ledgers.md)). The strict reader of `rrg_workspace.records` never does.
 5. `remind`: overdue, and nothing above. Reason `payment_returned` when a payment for it was reversed, `partly_paid` when
    some cash or certificate counts, `unpaid` otherwise. A person still decides.
 

@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format follows
 - **Three hand-kept tables** (`python -m onboarding carnets`, local candidate, in French): reads untidy contracts, invoices and
   receipts, announces what it assumed, and proposes how a receipt covers several invoices, to be confirmed. Rules:
   `docs/onboarding-ledgers.md`. Guide in French: `docs/guide-trois-tableaux.md`.
+- **Wrong lines set aside**: one wrong line no longer stops the three-table control. Its customers leave the control, or their
+  reminders are suspended when the line is a receipt, and the output starts with what is missing.
 
 ### Fixed
 - **No reminder while a payment is being reconciled.** R4, and R5 on an invoice marked paid, told the billing

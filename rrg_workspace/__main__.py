@@ -51,6 +51,7 @@ INVOICE_REASONS = {
     "payment_to_correct": "Un paiement est mal affecté : autre monnaie ou montant trop élevé. Le corriger.",
     "certificate_missing": "Retenue à la source. Réclamer l'attestation, pas un paiement.",
     "unmatched_cash": "Ce client a déjà envoyé de l'argent qui n'est pas rattaché. Le rattacher d'abord.",
+    "line_set_aside": "Un paiement mis de côté peut venir de ce client. Le corriger d'abord.",
     "": "Trop payé, souvent après un avoir. Vérifier, puis rendre ou déduire avec son accord.",
 }
 PAYMENT_REASONS = {
@@ -134,7 +135,7 @@ def cash_report(records: Records, found: CashReview) -> list[str]:
 def report(records: Records, cutoff: date) -> str:
     zero = {code: Money.from_text("0", code) for code in SUPPORTED_CURRENCIES}
     decisions = review(records.books, cutoff, zero)
-    cash = review_cash(records.cash, records.books, decisions, cutoff, zero)
+    cash = review_cash(records.cash, records.books, decisions, cutoff, zero, suspended=records.suspended)
     return "\n".join(
         [
             f"Contrôle au {cutoff:%d/%m/%Y}",

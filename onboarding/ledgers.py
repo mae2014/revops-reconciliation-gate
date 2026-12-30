@@ -2,67 +2,26 @@
 
 from __future__ import annotations
 
-import csv
-import io
 import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import TypeVar
 
-from engine.schema import MAX_DATA_ROWS, MAX_FILE_BYTES
 from rrg_workspace.billing import Amendment, Books, Credit, InvoiceLine, Obligation, Trigger
 from rrg_workspace.cash import Allocation, CashBooks, Certificate, Invoice, Payment, Status
 from rrg_workspace.money import MINOR_UNITS, Money
 from rrg_workspace.records import Records
 
 from . import convert
+from .aside import CREDIT_NOTE, Links, cited, folded
 from .catalogue import plain
 from .convert import UnreadableError
-from .reading import Problem, decode
+from .reading import Problem
+from .tables import CONTRACTS, INVOICES, NEEDED, OPTIONAL, RECEIPTS, Row, open_table
 
-CONTRACTS, INVOICES, RECEIPTS = "contrats.csv", "factures.csv", "paiements.csv"
-# column -> the header to show first, then the other headers accepted
-NEEDED: dict[str, dict[str, tuple[str, ...]]] = {
-    CONTRACTS: {
-        "contract": ("N° contrat", "Contrat", "N° commande"),
-        "customer": ("Client",),
-        "trigger": ("Facturable", "Facturable à"),
-        "due": ("Échéance ou livraison", "Date"),
-        "net": ("Montant HT", "HT"),
-        "currency": ("Devise",),
-    },
-    INVOICES: {
-        "invoice": ("N° facture", "Facture"),
-        "date": ("Date",),
-        "customer": ("Client",),
-        "contract": ("N° contrat", "Contrat", "N° commande"),
-        "net": ("HT", "Montant HT"),
-        "tax": ("TVA", "Montant TVA"),
-        "currency": ("Devise",),
-        "due": ("Échéance",),
-    },
-    RECEIPTS: {
-        "date": ("Date",),
-        "label": ("Libellé",),
-        "customer": ("Client",),
-        "amount": ("Crédit", "Montant reçu"),
-        "currency": ("Devise",),
-        "mode": ("Mode",),
-    },
-}
-OPTIONAL: dict[str, dict[str, tuple[str, ...]]] = {
-    CONTRACTS: {"proof": ("Preuve",), "note": ("Note",)},
-    INVOICES: {"note": ("Observation",), "period": ("Période",)},
-    RECEIPTS: {
-        "status": ("Statut",),
-        "fee": ("Frais",),
-        "withheld": ("Retenue à la source", "Retenue"),
-        "certificate": ("Attestation reçue le", "Attestation"),
-    },
-}
 DATES = {CONTRACTS: ("due",), INVOICES: ("date", "due", "period"), RECEIPTS: ("date", "certificate")}
 TRIGGERS: dict[str, Trigger] = {
     **dict.fromkeys(("adate", "date", "alecheance", "echeance"), "schedule"),
@@ -76,22 +35,11 @@ STATUSES: dict[str, Status] = {
 }
 MOBILE = {"mobile", "mobilemoney", "momo", "om", "orangemoney", "mpesa"}
 _PRICE = re.compile(r"\s*nouveau prix\s+([0-9][0-9 .,\u00a0\u202f]*?)\s*\(([^()]*)\)\s*", re.IGNORECASE)
-_CREDIT = re.compile(r"\s*avoir sur\s+([^\s:]+)\s*(?::.*)?", re.IGNORECASE | re.DOTALL)
 _REPLACES = re.compile(r"\s*remplace\s+\S+\s*", re.IGNORECASE)
 _THOUSANDS = re.compile(r"-?[0-9]{1,3}([.,])[0-9]{3}(\1[0-9]{3})*")
 
 
 T = TypeVar("T")
-
-
-@dataclass(slots=True)
-class Row:
-    file: str
-    line: int
-    cells: dict[str, str]
-
-    def __getitem__(self, column: str) -> str:
-        return self.cells.get(column, "").strip()
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,11 +51,26 @@ class Split:
 
 
 @dataclass(slots=True)
+class Aside:
+    """What a partial control leaves out, and how much that is."""
+
+    out: list[str] = field(default_factory=list)  # customers taken out of the control
+    unknown: list[str] = field(default_factory=list)  # those of them that contrats.csv does not know
+    suspended: list[str] = field(default_factory=list)  # customers in the control that nobody may remind
+    everyone: bool = False  # a receipt could come from anyone
+    used: dict[str, tuple[int, int]] = field(default_factory=dict)  # file -> lines used, lines read
+    amounts: list[Money] = field(default_factory=list)  # contract lines taken out that could be read
+    unpriced: int = 0  # contract lines taken out whose amount could not
+
+
+@dataclass(slots=True)
 class Ledgers:
     problems: list[Problem] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     splits: list[Split] = field(default_factory=list)
-    records: Records | None = None  # None while something must be corrected
+    records: Records | None = None  # None when nothing can be controlled
+    aside: Aside | None = None  # None when every line was used
+    stop: str = ""  # why nothing can be controlled, when the problems alone do not say it
 
 
 class _BadCellError(ValueError):
@@ -149,6 +112,7 @@ class _Reader:
 
     def __init__(self, out: Ledgers, orders: dict[str, str | None]) -> None:
         self.out, self.orders = out, orders
+        self.wrong: list[Row] = []
 
     def cell(self, row: Row, column: str, read: Callable[[str], T]) -> T:
         if not row[column]:
@@ -185,77 +149,12 @@ class _Reader:
                 self.report(row, "", "montant impossible sur cette ligne : vérifiez les signes et les zéros")
 
     def report(self, row: Row, column: str, text: str) -> None:
+        self.wrong.append(row)
         label = {**NEEDED[row.file], **OPTIONAL[row.file]}.get(column, ("",))[0]
         self.out.problems.append(Problem(row.file, row.line, label, row[column] if column else "", text))
 
 
-# ---- Files ---------------------------------------------------------------------------------------------
-
-
-def _open(path: Path, out: Ledgers) -> list[Row]:
-    def refuse(text: str, line: int | None = None) -> list[Row]:
-        out.problems.append(Problem(path.name, line, "", "", text))
-        return []
-
-    if path.is_symlink() or not path.is_file():
-        excel = any(path.with_suffix(ext).exists() for ext in (".xlsx", ".xls"))
-        return refuse(
-            "fichier Excel trouvé ; dans Excel : Fichier > Enregistrer sous > CSV UTF-8"
-            if excel
-            else "fichier manquant"
-        )
-    if path.stat().st_size > MAX_FILE_BYTES:
-        return refuse("fichier trop gros (50 Mo au maximum)")
-    text, note = decode(path.read_bytes())
-    if text is None:
-        return refuse(note or "le fichier n'est pas un texte lisible")
-    if note:
-        out.notes.append(f"{path.name} : {note}")
-    names = {
-        plain(label): col for cols in (NEEDED, OPTIONAL) for col, labels in cols[path.name].items() for label in labels
-    }
-
-    def score(mark: str) -> int:
-        return sum(plain(cell) in names for cell in next(csv.reader(io.StringIO(text), delimiter=mark), []))
-
-    try:
-        return _rows(path.name, csv.reader(io.StringIO(text, newline=""), delimiter=max(",;\t", key=score)), names, out)
-    except csv.Error:
-        return refuse("le fichier est mal formé, souvent à cause d'un guillemet jamais refermé")
-    except UnreadableError as exc:
-        return refuse(str(exc))
-
-
-def _rows(file: str, reader: Any, names: dict[str, str], out: Ledgers) -> list[Row]:
-    header = [names.get(plain(cell), "") for cell in next(reader, [])]
-    twice = [c for c, n in Counter(header).items() if c and n > 1]
-    missing = [labels[0] for col, labels in NEEDED[file].items() if col not in header]
-    if twice:
-        raise UnreadableError("deux colonnes donnent la même information")
-    if missing:
-        raise UnreadableError(f"colonne(s) manquante(s) : {', '.join(missing)}")
-    if "" in header:
-        out.notes.append(f"{file} : {header.count('')} colonne(s) ignorée(s)")
-    rows: list[Row] = []
-    for cells in reader:
-        line = reader.line_num
-        if not any(cell.strip() for cell in cells):
-            continue
-        if len(cells) != len(header):
-            raise UnreadableError(f"ligne {line} : {len(cells)} cases au lieu de {len(header)}")
-        if len(rows) >= MAX_DATA_ROWS:
-            raise UnreadableError("trop de lignes (250 000 au maximum)")
-        rows.append(Row(file, line, {col: cell for col, cell in zip(header, cells, strict=True) if col}))
-    if not rows:
-        raise UnreadableError("le fichier ne contient aucune ligne ; remplissez-le avant de continuer")
-    return rows
-
-
 # ---- The books -----------------------------------------------------------------------------------------
-
-
-def _find(raw: str) -> str:
-    return raw.strip().casefold()
 
 
 class _Desk:
@@ -266,7 +165,6 @@ class _Desk:
         self.names: dict[str, str] = {}  # customer key -> name as first written
         self.ids: dict[str, str] = {}  # plain name -> customer key
         self.dues: dict[str, list[Obligation]] = defaultdict(list)  # contract -> amounts to invoice
-        self.quoted: set[str] = set()  # every contract number written in contrats.csv, right or wrong
         self.amendments: list[Amendment] = []
         self.invoices: dict[str, Invoice] = {}  # folded number -> invoice
         self.lines: dict[str, list[InvoiceLine]] = defaultdict(list)
@@ -311,9 +209,9 @@ class _Desk:
         if trigger is None:
             raise _BadCellError("trigger", "écrivez : à date, à la livraison ou à l'étape")
         due, price = self.read.day(row, "due"), self.read.money(row, "net")
-        if self.pasted(row, _find(name), customer, trigger, due, row["proof"], price, row["note"]):
+        if self.pasted(row, folded(name), customer, trigger, due, row["proof"], price, row["note"]):
             return
-        dues = self.dues[_find(name)]
+        dues = self.dues[folded(name)]
         if dues and dues[0].customer_id != customer:
             raise _BadCellError("customer", "ce contrat a déjà un autre client")
         same_day = sum(o.trigger_date == due for o in dues)
@@ -349,29 +247,27 @@ class _Desk:
     # -- invoices
 
     def invoice(self, row: Row) -> None:
-        if _CREDIT.fullmatch(row["note"]):
+        if CREDIT_NOTE.fullmatch(row["note"]):
             raise _BadCellError("net", "un avoir s'écrit avec des montants négatifs")
         name, customer = self.number(row, "invoice"), self.customer(row)
         issued, note = self.read.day(row, "date"), row["note"]
         net, tax = self.read.money(row, "net"), self.read.money(row, "tax")
-        due, contract = self.read.day(row, "due"), _find(self.number(row, "contract"))
+        due, contract = self.read.day(row, "due"), folded(self.number(row, "contract"))
         void = plain(note) in ("annulee", "annule")
-        if self.pasted(row, _find(name), customer, issued, net, tax, due, contract, row["period"], note):
+        if self.pasted(row, folded(name), customer, issued, net, tax, due, contract, row["period"], note):
             return
         if not self.dues.get(contract):
-            if contract in self.quoted:
-                return  # its line in contrats.csv is already reported: one mistake, one message
             raise _BadCellError("contract", "ce contrat n'est pas dans contrats.csv")
         if note and not void and not _REPLACES.fullmatch(note):
             if any(word in plain(note) for word in ("annul", "avoir", "remise")):
                 raise _BadCellError("note", "écrivez : annulée, ou avoir sur FAC-028 avec des montants négatifs")
             self.unread[row.file].append(row.line)
         head = Invoice(name, customer, issued, due, net.currency, void)
-        if self.invoices.setdefault(_find(name), head) != head:
+        if self.invoices.setdefault(folded(name), head) != head:
             raise _BadCellError(
                 "invoice", "ce numéro existe déjà avec une autre date, un autre client ou un autre état"
             )
-        lines = self.lines[_find(name)]
+        lines = self.lines[folded(name)]
         key = f"{name}, ligne {len(lines) + 1}"
         lines.append(InvoiceLine(key, name, customer, self.target(row, contract, issued), net, tax, issued, void))
 
@@ -396,8 +292,8 @@ class _Desk:
         """Two invoices on one amount while an earlier one has none: the nearest date is not proof enough."""
         billed = Counter(line.obligation_id for lines in self.lines.values() for line in lines if not line.void)
         for row in rows:
-            lines = self.lines.get(_find(row["invoice"]), [])
-            dues = self.dues.get(_find(row["contract"]), [])
+            lines = self.lines.get(folded(row["invoice"]), [])
+            dues = self.dues.get(folded(row["contract"]), [])
             if row["period"] or len(dues) < 2 or not lines or lines[0].void:
                 continue
             mine = next((o for o in dues if o.key in {line.obligation_id for line in lines}), None)
@@ -411,18 +307,18 @@ class _Desk:
                 )
 
     def credit(self, row: Row) -> None:
-        name, hit = self.number(row, "invoice"), _CREDIT.fullmatch(row["note"])
+        name, hit = self.number(row, "invoice"), CREDIT_NOTE.fullmatch(row["note"])
         issued, net, tax = self.read.day(row, "date"), self.read.money(row, "net"), self.read.money(row, "tax")
         if hit is None:
             raise _BadCellError("note", "montant négatif : écrivez avoir sur, puis le numéro de la facture")
-        lines = self.lines.get(_find(hit[1]), [])
+        lines = self.lines.get(folded(hit[1]), [])
         if len(lines) != 1:
             raise _BadCellError("note", "cette facture n'existe pas, ou elle a plusieurs lignes")
         if lines[0].customer_id != self.customer(row):
             raise _BadCellError("customer", "l'avoir et la facture n'ont pas le même client")
-        if self.pasted(row, _find(name), issued, net, tax, row["note"]):
+        if self.pasted(row, folded(name), issued, net, tax, row["note"]):
             return
-        if any(c.key == name for c in self.credits) or _find(name) in self.invoices:
+        if any(c.key == name for c in self.credits) or folded(name) in self.invoices:
             raise _BadCellError("invoice", "ce numéro existe déjà")
         self.credits.append(Credit(name, lines[0].key, net.negated(), tax.negated(), issued))
 
@@ -440,15 +336,6 @@ class _Desk:
             left[key] = amount
         return left
 
-    def named(self, label: str) -> list[str]:
-        folded = label.casefold()
-        return [
-            key
-            for key in self.invoices
-            if (len(key) >= 4 or any(ch.isalpha() for ch in key))
-            and re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", folded)
-        ]
-
     def receipt(self, row: Row, left: dict[str, Money]) -> None:
         customer, paid_on = self.customer(row), self.read.day(row, "date")
         status = STATUSES.get(plain(row["status"]))
@@ -462,7 +349,7 @@ class _Desk:
         fee, withheld = self.read.blank_money(row, "fee", net), self.read.blank_money(row, "withheld", net)
         key = f"paiements.csv ligne {row.line}"
         payment = Payment(key, customer, paid_on, net.add(fee), fee, status, withheld)
-        named = self.named(row["label"])
+        named = cited(row["label"], self.invoices)
         if withheld.amount and len(named) != 1:
             raise _BadCellError("withheld", "le libellé doit citer la seule facture concernée par cette retenue")
         if row["certificate"]:
@@ -552,31 +439,100 @@ def _assumptions(desk: _Desk, headers: dict[str, set[str]]) -> list[str]:
     return said
 
 
+def _books(rows: dict[str, list[Row]], out: Ledgers, reader: _Reader, desk: _Desk) -> None:
+    """Contracts, invoices, then what links them. Stops at the first step with a wrong line: the next adds noise."""
+    invoices = [r for r in rows[INVOICES] if not r["net"].startswith("-")]
+    reader.each(rows[CONTRACTS], desk.contract)
+    if not out.problems:
+        reader.each(invoices, desk.invoice)
+    if not out.problems:
+        desk.check_periods(invoices)
+    if not out.problems:
+        reader.each((r for r in rows[INVOICES] if r["net"].startswith("-")), desk.credit)
+
+
+def _receipts(rows: list[Row], out: Ledgers, reader: _Reader, desk: _Desk) -> None:
+    blank = sum(not r["amount"] for r in rows)
+    if blank:
+        out.notes.append(f"{RECEIPTS} : {blank} ligne(s) sans montant reçu, ignorée(s)")
+    dated: list[tuple[date, int, Row]] = []
+    reader.each((r for r in rows if r["amount"]), lambda r: dated.append((reader.day(r, "date"), r.line, r)))
+    left = desk.open_amounts()
+    reader.each((r for _, _, r in sorted(dated, key=lambda d: d[:2])), lambda r: desk.receipt(r, left))
+
+
+@dataclass(slots=True)
+class _Control:
+    """Reads again without the customers of the wrong lines, until every line used is right."""
+
+    rows: dict[str, list[Row]]
+    orders: dict[str, str | None]
+    cutoff: date
+    delay: int
+    links: Links
+    away: set[str] = field(default_factory=set)
+    problems: list[Problem] = field(default_factory=list)
+
+    def gone(self, row: Row) -> bool:
+        return bool(self.away) and not self.away.isdisjoint(self.links.touched(row))
+
+    def run(self, notes: list[str]) -> Ledgers:
+        while True:
+            out = Ledgers(notes=list(notes))
+            reader = _Reader(out, self.orders)
+            desk = _Desk(out, reader, self.cutoff, self.delay)
+            kept = {f: [r for r in rows if not self.gone(r)] for f, rows in self.rows.items()}
+            if not kept[CONTRACTS]:
+                return Ledgers(self.problems)
+            _books(kept, out, reader, desk)
+            if not out.problems:
+                return self.close(out, reader, desk, kept)
+            self.problems += out.problems
+            touched = [self.links.touched(row) for row in reader.wrong]
+            if not all(touched):
+                return Ledgers(
+                    self.problems, stop="Une de ces lignes ne mène à aucun client : elle peut fausser tout le contrôle."
+                )
+            self.away = self.links.spread(self.away.union(*touched))
+
+    def close(self, out: Ledgers, reader: _Reader, desk: _Desk, kept: dict[str, list[Row]]) -> Ledgers:
+        _receipts(kept[RECEIPTS], out, reader, desk)
+        out.notes += _assumptions(desk, {f: set(self.rows[f][0].cells) for f in NEEDED})
+        out.problems = self.problems + out.problems
+        out.records = desk.records()
+        if out.problems:
+            out.aside = self.aside(reader.wrong, kept)
+            held = desk.ids.values() if out.aside.everyone else [desk.ids[n] for n in self.held(reader.wrong)]
+            out.records = replace(out.records, suspended=frozenset(held))
+        return out
+
+    def held(self, wrong: list[Row]) -> list[str]:
+        """Customers in the control that a receipt left out may concern."""
+        left_out = [self.links.touched(r) for r in self.rows[RECEIPTS] if self.gone(r)]
+        names = set().union(*left_out, *(self.links.touched(row) for row in wrong)) - self.away
+        return sorted(names, key=self.links.names.__getitem__)
+
+    def aside(self, wrong: list[Row], kept: dict[str, list[Row]]) -> Aside:
+        links, found = self.links, Aside()
+        found.out = sorted(links.names[n] for n in self.away)
+        found.unknown = sorted(links.names[n] for n in self.away - links.under_contract)
+        found.suspended = [links.names[n] for n in self.held(wrong)]
+        found.everyone = any(not links.touched(row) for row in wrong)
+        for file, rows in self.rows.items():
+            used = len(kept[file]) - (len(wrong) if file == RECEIPTS else 0)
+            found.used[file] = (used, len(rows))
+        for row in {tuple(r.cells.items()): r for r in self.rows[CONTRACTS] if self.gone(r)}.values():
+            try:
+                found.amounts.append(money(row["net"], currency(row["currency"])))
+            except UnreadableError:
+                found.unpriced += 1
+        return found
+
+
 def read(folder: Path, cutoff: date, order: str | None, delay: int) -> Ledgers:
     out = Ledgers()
-    rows = {file: _open(folder / file, out) for file in NEEDED}
+    rows = {file: open_table(folder / file, out.problems, out.notes) for file in NEEDED}
     if out.problems:
         return out
     orders = {f: order or convert.day_order(r[c] for r in rows[f] for c in DATES[f]) for f in NEEDED}
-    reader = _Reader(out, orders)
-    desk = _Desk(out, reader, cutoff, delay)
-    desk.quoted = {_find(r["contract"]) for r in rows[CONTRACTS]}
-    reader.each(rows[CONTRACTS], desk.contract)
-    credits = [r for r in rows[INVOICES] if r["net"].startswith("-")]
-    reader.each((r for r in rows[INVOICES] if not r["net"].startswith("-")), desk.invoice)
-    if not out.problems:  # links on a half-read book would only add noise
-        desk.check_periods(rows[INVOICES])
-    if not out.problems:
-        reader.each(credits, desk.credit)
-        blank = [r.line for r in rows[RECEIPTS] if not r["amount"]]
-        if blank:
-            out.notes.append(f"{RECEIPTS} : {len(blank)} ligne(s) sans montant reçu, ignorée(s)")
-        paid = [r for r in rows[RECEIPTS] if r["amount"]]
-        dated: list[tuple[date, int, Row]] = []
-        reader.each(paid, lambda r: dated.append((reader.day(r, "date"), r.line, r)))
-        left = desk.open_amounts()
-        reader.each((r for _, _, r in sorted(dated, key=lambda d: d[:2])), lambda r: desk.receipt(r, left))
-    if not out.problems:
-        out.notes += _assumptions(desk, {f: set(rows[f][0].cells) for f in NEEDED})
-        out.records = desk.records()
-    return out
+    return _Control(rows, orders, cutoff, delay, Links(rows)).run(out.notes)

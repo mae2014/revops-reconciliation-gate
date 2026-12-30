@@ -16,12 +16,13 @@ from engine.audit import write_report
 from engine.errors import EXIT_BLOCKED, EXIT_INTERNAL, EXIT_OK, EXIT_USAGE
 from engine.paths import UnsafePathError, safe_path
 from engine.report import build
-from rrg_workspace.__main__ import report, shown
+from rrg_workspace.__main__ import report, shown, totals
 
 from . import convert, guided, ledgers, summary
 from .catalogue import DEFAULT_POLICY, SOURCES
 from .prepare import Prepared, prepare
 from .reading import Problem
+from .tables import RECEIPTS
 
 FIX, PAGE, REGISTER, REPORT, KEY_TABLE = (
     "A-CORRIGER.csv",
@@ -117,10 +118,10 @@ def _clear(out: Path) -> None:
         shutil.rmtree(out / PREPARED)
 
 
-def _show_problems(problems: list[Problem], where: str | None) -> None:
+def _show_problems(problems: list[Problem], where: str | None, title: str = "") -> None:
     """Same mistake on many lines, one message. Values stay in the file, never on screen."""
     groups = Counter((p.file, p.column, p.text) for p in problems)
-    _say(f"{len(problems)} point(s) à corriger. Aucun rapport n'a été créé.")
+    _say(title or f"{len(problems)} point(s) à corriger. Aucun rapport n'a été créé.")
     for (file, column, text), count in list(groups.items())[:MAX_SHOWN]:
         lines = [str(p.line) for p in problems if (p.file, p.column, p.text) == (file, column, text) and p.line]
         place = f", ligne(s) {', '.join(lines[:3])}{'…' if count > 3 else ''}" if lines else ""
@@ -146,13 +147,39 @@ def _check(args: argparse.Namespace, folder: Path, out: Path) -> Prepared | None
     return prepared
 
 
+def _aside(found: ledgers.Ledgers, aside: ledgers.Aside) -> None:
+    """What the partial control leaves out, before anything it says."""
+    title = f"CONTRÔLE PARTIEL : {len(found.problems)} point(s) à corriger. Ce qu'ils touchent est mis de côté."
+    _show_problems(found.problems, None, title)
+    _say("Lignes utilisées : " + ", ".join(f"{file} {used} sur {n}" for file, (used, n) in aside.used.items()) + ".")
+    if aside.out:
+        _say(f"Clients sortis du contrôle, rien n'est dit sur eux : {len(aside.out)}")
+        for name in aside.out:
+            unknown = name in aside.unknown
+            _say(
+                f"  {name}"
+                + (" (absent de contrats.csv : vérifiez l'orthographe avant de facturer)" if unknown else "")
+            )
+        blind = f", et {aside.unpriced} ligne(s) sans montant lisible" if aside.unpriced else ""
+        _say(f"Leurs contrats, hors taxes : {len(aside.amounts)} ligne(s) lisible(s){totals(aside.amounts)}{blind}.")
+    if aside.everyone:
+        _say("Relances suspendues pour TOUS les clients : un paiement mis de côté peut venir de n'importe lequel.")
+    elif aside.suspended:
+        _say(f"Relances suspendues, paiement à corriger : {', '.join(aside.suspended)}")
+    _say()
+
+
 def _ledgers(args: argparse.Namespace, folder: Path) -> int:
     if not folder.is_dir():
         raise UsageError("indiquez le dossier qui contient contrats.csv, factures.csv et paiements.csv")
     found = ledgers.read(folder, args.date, args.dates, args.delai)
     if found.records is None:
         _show_problems(found.problems, None)
+        if found.stop:
+            _say(found.stop)
         return EXIT_BLOCKED
+    if found.aside:
+        _aside(found, found.aside)
     _say("Ce que Gate a lu et supposé :")
     for note in found.notes:
         _say(f"  - {note}")
@@ -161,7 +188,7 @@ def _ledgers(args: argparse.Namespace, folder: Path) -> int:
         _say(f"Répartitions proposées par Gate, À CONFIRMER : {len(found.splits)}")
     for split in found.splits:
         parts = " + ".join(f"{shown(amount)} sur {invoice}" for invoice, amount in split.parts)
-        _say(f"  {ledgers.RECEIPTS} ligne {split.line}  {split.customer} : {parts}. Reste {shown(split.left)}.")
+        _say(f"  {RECEIPTS} ligne {split.line}  {split.customer} : {parts}. Reste {shown(split.left)}.")
     _say()
     _say(report(found.records, args.date))
     return EXIT_OK

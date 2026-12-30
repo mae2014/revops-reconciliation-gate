@@ -82,6 +82,7 @@ class Records:
     cash: CashBooks
     customers: dict[str, str]  # identifier -> name
     remarks: dict[str, str] = field(default_factory=dict)  # payment -> a sentence more precise than its reason
+    suspended: frozenset[str] = frozenset()  # customers nobody may remind until a line is corrected
 
 
 class _RefusedError(ValueError):

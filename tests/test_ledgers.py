@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from onboarding import ledgers
+from onboarding import ledgers, tables
 from onboarding.__main__ import main
 from onboarding.convert import UnreadableError
 from rrg_workspace import records as tidy
@@ -75,7 +75,7 @@ def look(tmp_path):
 def answers(records):
     """(kind, amount) by obligation and invoice, and the unmatched money by line."""
     billing = review(records.books, CUTOFF, ZERO)
-    cash = review_cash(records.cash, records.books, billing, CUTOFF, ZERO)
+    cash = review_cash(records.cash, records.books, billing, CUTOFF, ZERO, suspended=records.suspended)
     found = {}
     for decision in billing:
         for f in decision.findings:
@@ -91,7 +91,12 @@ def answers(records):
 
 
 def wrong(out):
-    assert out.records is None
+    """The places to correct. With one customer, nothing is left to control, or nobody may be reminded."""
+    if any(p.file != "paiements.csv" for p in out.problems):
+        assert out.records is None
+    else:
+        assert out.aside
+        assert not any(kind == "remind" for kind, _ in answers(out.records))
     return [(p.file, p.line, p.column) for p in out.problems]
 
 
@@ -459,12 +464,12 @@ def test_files_of_the_wrong_shape(look, tmp_path, monkeypatch):
     assert "cases au lieu de" in refusal(good + "a;b\n")
     assert "mal formé" in refusal(good + '"' + "x" * 200_000)
     assert "Excel renommé" in refusal(b"PK\x03\x04")
-    monkeypatch.setattr(ledgers, "MAX_DATA_ROWS", 1)
+    monkeypatch.setattr(tables, "MAX_DATA_ROWS", 1)
     assert "trop de lignes" in refusal(good + good.splitlines()[1] + "\n")
-    monkeypatch.setattr(ledgers, "MAX_FILE_BYTES", 3)
+    monkeypatch.setattr(tables, "MAX_FILE_BYTES", 3)
     problems = ledgers.read(tmp_path, CUTOFF, None, 5).problems
     assert {p.text for p in problems} == {"fichier trop gros (50 Mo au maximum)"}
-    for name in ledgers.NEEDED:
+    for name in tables.NEEDED:
         (tmp_path / name).unlink()
     (tmp_path / "factures.xlsx").touch()
     (tmp_path / "paiements.csv").symlink_to(contracts)
@@ -516,11 +521,16 @@ def test_a_remark_replaces_the_general_sentence(folder, capsys):
 def test_a_refusal_gives_the_place_and_never_the_value(folder, capsys):
     path = folder / "factures.csv"
     path.write_text(path.read_text(encoding="utf-8").replace("77 000", "SECRET", 1), encoding="utf-8")
-    assert main(["carnets", "mes-tableaux", "--date", "2026-11-30"]) == 1
+    assert main(["carnets", "mes-tableaux", "--date", "2026-11-30"]) == 0
     out = capsys.readouterr().out
     assert re.search(r"factures\.csv \[TVA\], ligne\(s\) 2 : nombre illisible", out)
     assert "SECRET" not in out
     assert "La liste complète" not in out
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("GARAGE BONALOKA (FICTIF);CTR-001", ";", 1), encoding="utf-8"
+    )
+    assert main(["carnets", "mes-tableaux", "--date", "2026-11-30"]) == 1
+    assert "ne mène à aucun client" in capsys.readouterr().out
 
 
 def test_wrong_commands(folder, capsys):
