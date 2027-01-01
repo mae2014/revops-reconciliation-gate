@@ -8,6 +8,19 @@ sur quelques mois, avec des noms de clients remplacés. La licence couvre l'usag
 
 > Cet outil est une version d'essai. Il a été testé sur des données inventées seulement. Vérifiez chaque point avant d'agir.
 
+## Le plus simple : l'application
+
+1. Dans le dossier du projet, double-cliquez sur `INSTALLER-MAC.command` (Mac) ou `INSTALLER-WINDOWS.bat` (Windows). Il faut
+   [Python](https://www.python.org/downloads/) 3.11 ou plus récent ; l'installateur vous le dit s'il manque.
+2. Si l'ordinateur bloque le fichier. Sur Mac : Réglages Système > Confidentialité et sécurité > **Ouvrir quand même**. Sur Windows :
+   Informations complémentaires > **Exécuter quand même**.
+3. Ouvrez l'icône **Reconciliation Gate**, puis choisissez votre dossier. Gate vous montre les colonnes qu'il a comprises. Confirmez.
+
+Ensuite, laissez Gate ouvert : dès que vous enregistrez un fichier, il recommence. Votre seuil d'alerte est dans **Réglages**.
+Pour l'enlever, mettez l'icône à la corbeille.
+
+Les étapes 1 à 3 ci-dessous valent aussi pour l'application. L'étape 4 est la version en ligne de commande.
+
 ## 1. Préparez les fichiers
 
 Mettez vos fichiers Excel (`.xlsx`) ou CSV dans un même dossier. Un seul classeur avec trois feuilles convient aussi.
@@ -77,7 +90,7 @@ Si une ligne est fausse, le contrôle continue sans elle et commence par **CONTR
 - **Ligne fausse dans les paiements** : la relance de ce client est suspendue, car il a peut-être payé.
 - **Paiement faux et sans nom de client** : toutes les relances sont suspendues.
 
-L'outil donne le fichier, la colonne et la ligne à corriger. Corrigez, puis relancez : une autre erreur du même client peut
+Gate donne le fichier, la colonne et la ligne à corriger. Corrigez, puis relancez : une autre erreur du même client peut
 alors apparaître. Si une ligne fausse ne mène à aucun client, l'outil s'arrête.
 
 ## Ce que l'outil ne fait pas encore

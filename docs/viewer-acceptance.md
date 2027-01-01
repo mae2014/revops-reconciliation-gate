@@ -155,7 +155,7 @@ loaded**, never from a field of the report.
 `ui/vercel.json`. `test_engine_compat.py` uses reports written by the engine CLI itself
 (`tests_browser/engine_reports.py`: zero findings, one exposure, signed KPIs, blocked). The suite sits
 outside `tests/`. The read-only CI job **viewer (Chromium + axe-core)** runs `make browser` separately
-from `make verify`. It requires 175 distinct passing browser cases and six accessibility runs across
+from `make verify`. It requires 186 distinct passing browser cases (11 of them for the installed application) and six accessibility runs across
 both languages and three widths. Skips, incomplete collection and a missing browser fail the job.
 A local developer can still run one browser test with pytest. The minimum applies only to the full job.
 The count is a floor, not proof that every individual case is still present.

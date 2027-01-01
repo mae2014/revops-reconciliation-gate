@@ -11,6 +11,10 @@ All notable changes to this project are documented here. The format follows
   itself. On invented data, 20,000 contracts, invoices and payments went from 24.6 s to 5.2 s; 80,000 of each take 23.5 s.
 
 ### Added
+- **Installed application** (`local_app/`, [rules](docs/local-app.md)): an icon on macOS and Windows, the three-table control on screen
+  in six currencies, columns confirmed once, findings grouped by cause, an alert threshold per currency, the file and line behind each
+  figure, and a new reading when a file changes. Nothing leaves the computer and no finding is stored. Installers are not tried on a
+  real Mac or PC yet: CI runs them on both systems.
 - **Excel workbooks and tables found by their columns** ([rules](docs/onboarding-files.md)): `carnets` reads `.xlsx` and CSV files
   under any name, and refuses two tables for one role. `verifier` and `rapport` read `.xlsx` under the fixed names. Struck-through
   text, merged cells, Excel errors, hidden decimals and dates already swapped by Excel are refused with their place. Standard library

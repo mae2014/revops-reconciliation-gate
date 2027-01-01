@@ -221,17 +221,24 @@ def test_the_mac_launcher_says_what_to_install_and_never_calls_apples_python(tmp
     assert "!= /usr/bin/python3" in code[0]
 
 
-def test_the_launchers_are_ready_to_double_click():
+@pytest.mark.parametrize(
+    ("mac", "on_windows", "command"),
+    [
+        (MAC, WINDOWS, "-m onboarding guide"),
+        (ROOT / "INSTALLER-MAC.command", ROOT / "INSTALLER-WINDOWS.bat", "-m local_app installer"),
+    ],
+)
+def test_the_launchers_are_ready_to_double_click(mac, on_windows, command):
     if os.name == "posix":
-        assert os.access(MAC, os.X_OK)
-    windows = WINDOWS.read_text(encoding="utf-8")
+        assert os.access(mac, os.X_OK)
+    windows = on_windows.read_text(encoding="utf-8")
     assert windows.isascii()
     probes = [line for line in windows.splitlines() if "%CHECK%" in line or line.startswith("chcp")]
     assert len(probes) == 3
     assert all("<nul" in line for line in probes)
     assert "*.bat text eol=crlf" in (ROOT / ".gitattributes").read_text(encoding="utf-8")
-    for text in (MAC.read_text(encoding="utf-8"), windows):
-        assert "-m onboarding guide" in text
+    for text in (mac.read_text(encoding="utf-8"), windows):
+        assert command in text
         assert "(3, 11)" in text
         assert "https://www.python.org/downloads/" in text
         assert "curl" not in text

@@ -20,7 +20,7 @@ this repository every day).
 <!-- figures:facts -->
 - Blind benchmark: **58 of 58** planted leaks found, **0** false positive, **58 of 58** amounts exact to the cent, **0 of 25** decoys fired.
 - Demo run (2026-11-30): **34** findings, **104,117.74 EUR** of revenue leakage to verify.
-- **24** threats modelled, each tied to the test that proves its control; **18** stable error codes, each with a runbook response.
+- **28** threats modelled, each tied to the test that proves its control; **18** stable error codes, each with a runbook response.
 <!-- /figures:facts -->
 
 **What the demo run shows** (synthetic data: these readings demonstrate the engine, not a real company):
@@ -32,7 +32,7 @@ this repository every day).
 <!-- /figures:insights -->
 
 Every figure in this README is generated from the files it describes and checked by a test
-(`tools/readme_figures.py`). CI runs 848 tests on every pull request, on three Python versions.
+(`tools/readme_figures.py`). CI runs 941 tests on every pull request, on three Python versions.
 The [browser checks](docs/viewer-acceptance.md#9-browser-tests) run separately.
 
 ## Review it in five minutes
@@ -188,7 +188,11 @@ value it would have to guess. It writes a one-page summary with the first five a
 computer. Its messages and its [guide](docs/guide-vos-donnees.md) are in French; the rules it follows are in
 [docs/onboarding.md](docs/onboarding.md).
 
-A local candidate, `python -m onboarding carnets FOLDER --date YYYY-MM-DD`, reads three hand-kept tables instead and says who
+**Installed application (candidate).** Double-click `INSTALLER-MAC.command` or `INSTALLER-WINDOWS.bat`. It creates an icon that opens
+Gate on this computer only: choose a folder, confirm the columns once, see what to invoice and who may be reminded, in XAF, XOF, KES,
+EUR, USD or GBP. It follows the files as they change. French only, tried on invented data only: [rules and limits](docs/local-app.md).
+
+The same control on the command line, `python -m onboarding carnets FOLDER --date YYYY-MM-DD`, reads three hand-kept tables instead and says who
 may be reminded: [guide in French](docs/guide-trois-tableaux.md), [rules](docs/onboarding-ledgers.md).
 
 Exit codes:
@@ -330,6 +334,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 ```
 contracts/        5 CSV data contracts + README (semantics, rules, thresholds)
+local_app/        the installed application: a page on the client's own computer, in French
 onboarding/       from a client's exports to a first report, in French
 engine/           validation, rules R1–R9, KPIs, report, audit, CLI, benchmark, error codes, logs
 ops/              integrity check of the demo (repository and deployed site)

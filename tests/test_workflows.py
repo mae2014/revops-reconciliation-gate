@@ -100,5 +100,5 @@ def test_viewer_ci_uses_locked_tools_and_requires_full_browser_suites() -> None:
     assert "make browser PYTHON=python" in commands
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     assert "browser: test-browser test-accessibility" in makefile
-    for n, suite in ((175, "tests_browser"), (6, "tests_browser/axe_checks.py")):
+    for n, suite in ((186, "tests_browser"), (6, "tests_browser/axe_checks.py")):
         assert f"RRG_BROWSER_REQUIRED=1 $(PYTHON) -m pytest -q --min-browser-passed={n} {suite}\n" in makefile

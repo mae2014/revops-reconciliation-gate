@@ -1,0 +1,81 @@
+/* Only what the application adds to ui/styles.css, with its tokens (docs/design-system.md). */
+.live { font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+.run .run-s.real { color: var(--ink-3); }
+.run .path { font-size: 12px; color: var(--ink-3); overflow-wrap: anywhere; }
+.side-foot .btn { width: 100%; }
+.nav[hidden] { display: none; }
+.head h2 { max-width: 16ch; }
+.welcome { max-width: 820px; }
+.welcome .card, .welcome .closer { margin-top: 18px; }
+
+/* Several currencies: one line each, never one figure */
+.stat .sums { display: grid; gap: 4px; margin: 14px 0 10px; }
+.stat .sum { font: 400 clamp(24px, 2.5vw, 36px)/1.05 var(--display); letter-spacing: -.03em; white-space: nowrap; }
+.stat .sum small { font-size: .5em; letter-spacing: 0; color: var(--ink-3); margin-left: .3em; }
+.stat .sum.none { color: var(--ink-3); }
+
+.family { font: 400 21px/1.25 var(--display); letter-spacing: -.015em; }
+.causes { list-style: none; }
+.cause { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 24px; width: 100%; text-align: left; padding: 16px 28px;
+         border-top: 1px solid var(--line); transition: background .16s; }
+.cause:hover:enabled { background: var(--raised); }
+.cause:disabled { cursor: default; }
+.cause b { font-weight: 500; font-size: 14.5px; }
+.cause .do, .cause .under { color: var(--ink-3); font-size: 13px; }
+.cause .amts { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.cause .amts span { display: block; white-space: nowrap; }
+.cause .under { grid-column: 1 / -1; }
+.fresh { background: var(--info-soft); color: var(--info); }
+
+.notes { list-style: none; display: grid; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.notes li { overflow-wrap: anywhere; }
+.fix { list-style: none; display: grid; gap: 8px; }
+.fix li { background: var(--raised); border-radius: 14px; padding: 12px 16px; }
+.fix .w { font-family: var(--mono); font-size: 12px; color: var(--ink-3); overflow-wrap: anywhere; }
+
+/* A name from a file can be one very long word */
+.det-h h3, .det-h .lead, .ri b, .ri .s, .run-t, .spec dd { overflow-wrap: anywhere; min-width: 0; }
+.ri[aria-current="true"] { background: var(--raised); }
+
+/* Columns and settings */
+.needs { display: grid; }
+.need { display: grid; grid-template-columns: minmax(150px, 210px) minmax(180px, 280px) minmax(0, 1fr); gap: 6px 18px; align-items: center;
+        padding: 12px 0; border-top: 1px solid var(--line); }
+.need label { font-weight: 500; }
+.need .opt { display: block; font-weight: 400; font-size: 12px; color: var(--ink-3); }
+.need .ex { font-family: var(--mono); font-size: 12px; color: var(--ink-3); overflow-wrap: anywhere; }
+.need.miss label { color: var(--crit); }
+.field { height: 40px; width: 100%; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 20px; background: var(--raised); font-size: 13.5px; }
+.need.miss .field { border-color: var(--crit); }
+.form { display: grid; gap: 22px; max-width: 620px; }
+.form .row { display: grid; gap: 6px; justify-items: start; }
+.form label { font-weight: 500; }
+.form .hint { font-size: 12.5px; color: var(--ink-3); max-width: 62ch; }
+.form .field { max-width: 300px; }
+.form .money { display: grid; grid-template-columns: 44px minmax(0, 220px); align-items: center; gap: 8px; }
+.paste { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.paste .field { flex: 1 1 320px; }
+.recent { display: grid; gap: 6px; justify-items: start; margin-top: 10px; }
+.recent .btn { max-width: 100%; height: auto; min-height: 40px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.facts-l { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 20px; }
+.facts-l dt, .facts-l dd { padding: 9px 0; border-top: 1px solid var(--line); }
+.facts-l dt { color: var(--ink-3); }
+.facts-l dd { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.src { list-style: none; display: grid; gap: 8px; }
+.src li { background: var(--raised); border-radius: 14px; padding: 10px 14px; }
+.src .w { display: block; font-family: var(--mono); font-size: 12px; color: var(--ink-3); overflow-wrap: anywhere; }
+@media (min-width: 901px) { .tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+@media (max-width: 900px) {
+  .side-foot .btn { width: auto; }
+  .cause { padding: 14px 20px; }
+  .need { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 650px) {
+  .cause { grid-template-columns: minmax(0, 1fr); }
+  .cause .amts { text-align: left; }
+  .live { white-space: normal; }
+  .top { grid-template-columns: minmax(0, 1fr); }
+  .facts-l { grid-template-columns: minmax(0, 1fr); }
+  .facts-l dd { text-align: left; border-top: 0; padding-top: 0; }
+}

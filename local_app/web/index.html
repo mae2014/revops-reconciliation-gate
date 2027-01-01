@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gate</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/Urbanist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <div class="brand">
+        <h1>Reconciliation Gate</h1>
+        <p class="sub">Ce qui est signé, facturé et reçu</p>
+      </div>
+      <div class="run" id="run" hidden></div>
+      <nav class="nav" id="nav" aria-label="Écrans" hidden></nav>
+      <div class="side-foot" id="foot"></div>
+    </aside>
+    <div class="frame">
+      <header class="top">
+        <p class="crumbs" id="crumbs"></p>
+        <p class="live" id="live" role="status"></p>
+      </header>
+      <p class="alert" id="alert" role="alert" hidden></p>
+      <main id="main" class="main" tabindex="-1"></main>
+      <footer><p class="banner">Chaque montant est une piste à vérifier. Une personne décide de chaque relance. Rien n'est envoyé : tout reste sur cet ordinateur.</p></footer>
+    </div>
+  </div>
+</body>
+</html>

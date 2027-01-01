@@ -6,7 +6,7 @@ import csv
 import io
 import re
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from itertools import islice
@@ -77,6 +77,11 @@ NAMES = {
     role: {heading(label): col for cols in (NEEDED, OPTIONAL) for col, labels in cols[role].items() for label in labels}
     for role in NEEDED
 }
+Extra = Mapping[str, Mapping[str, str]]  # role -> heading chosen by the client -> column
+
+
+def _names(extra: Extra | None) -> dict[str, dict[str, str]]:
+    return {role: {**names, **(extra or {}).get(role, {})} for role, names in NAMES.items()}
 
 
 @dataclass(slots=True)
@@ -101,6 +106,8 @@ class Table:
     roles: list[str] = field(default_factory=list)  # every needed column is there
     lacks: dict[str, list[str]] = field(default_factory=dict)  # role -> needed columns that are not
     why: str = ""  # it cannot be read at all
+    first: list[tuple[int, list[str]]] = field(default_factory=list)  # first lines that are not empty, with numbers
+    nearest: dict[str, int] = field(default_factory=dict)  # role -> position in `first` of its most likely header
 
     @property
     def place(self) -> str:
@@ -109,6 +116,11 @@ class Table:
 
     def looks_like(self, role: str) -> bool:
         return role in self.lacks and len(self.lacks[role]) * 2 <= len(NEEDED[role])
+
+    def closest(self) -> str | None:
+        """The role it nearly fits, when it fits none."""
+        close = [role for role in ROLES if self.looks_like(role) and not self.roles]
+        return min(close, key=lambda role: len(self.lacks[role]), default=None)
 
 
 class _CsvReader:
@@ -127,9 +139,10 @@ class _CsvReader:
     def cut(self, mark: str) -> Iterator[list[str]]:
         return csv.reader(io.StringIO(self.text, newline=""), delimiter=mark)
 
-    def score(self, mark: str) -> int:
-        lines = ({heading(cell) for cell in cells} for cells in islice(self.cut(mark), HEADER_WITHIN))
-        return max((len(cells & names.keys()) for cells in lines for names in NAMES.values()), default=0)
+    def score(self, mark: str) -> tuple[int, int]:
+        lines = [[heading(cell) for cell in cells] for cells in islice(self.cut(mark), HEADER_WITHIN)]
+        known = max((len(names.keys() & set(cells)) for cells in lines for names in NAMES.values()), default=0)
+        return known, max(map(len, lines), default=0)  # without any known header, the most columns
 
     @property
     def line_num(self) -> int:
@@ -169,22 +182,29 @@ def _filled(reader: _Reader) -> Iterator[list[str]]:
     return (cells for cells in reader if reader.broken or any(cell.strip() for cell in cells))
 
 
-def _identify(table: Table, reader: _Reader) -> Table:
-    for cells in islice(_filled(reader), HEADER_WITHIN):
-        known = {heading(cell) for cell in cells}
+SAMPLES = 3
+
+
+def _identify(table: Table, reader: _Reader, names: dict[str, dict[str, str]]) -> Table:
+    table.first = [(reader.line_num, cells) for cells in islice(_filled(reader), HEADER_WITHIN + SAMPLES)]
+    for at, (line, cells) in enumerate(table.first[:HEADER_WITHIN]):
         for role, needed in NEEDED.items():
-            lacks = [labels[0] for labels in needed.values() if known.isdisjoint(map(heading, labels))]
+            known = {names[role].get(heading(cell)) for cell in cells}
+            lacks = [labels[0] for column, labels in needed.items() if column not in known]
             if not lacks:
                 table.roles.append(role)
             elif role not in table.lacks or len(lacks) < len(table.lacks[role]):
                 table.lacks[role] = lacks
+            else:
+                continue
+            table.nearest[role] = at
         if table.roles:
-            table.header = reader.line_num
+            table.header = line
             break
     return table
 
 
-def _tables(path: Path) -> list[Table]:
+def _tables(path: Path, names: dict[str, dict[str, str]]) -> list[Table]:
     if path.suffix.lower() in TO_XLSX:
         return [Table(path, why=TO_XLSX[path.suffix.lower()])]
     try:
@@ -192,18 +212,27 @@ def _tables(path: Path) -> list[Table]:
             return [
                 Table(path, sheet, why="feuille masquée ; affichez-la si elle compte")
                 if sheet and sheet.hidden
-                else _identify(Table(path, sheet), reader)
+                else _identify(Table(path, sheet), reader, names)
                 for sheet, reader in readers
             ]
     except UnreadableError as exc:
         return [Table(path, why=str(exc))]
 
 
-def find_tables(folder: Path, problems: list[Problem], notes: list[str]) -> dict[str, list[Row]]:
-    """The rows of each role. Every doubt about which table is which is a problem, never a choice."""
+def files(folder: Path) -> list[Path]:
+    """The files that could hold a table. The working files of an open workbook are not among them."""
     wanted = (".csv", *SUFFIXES, *TO_XLSX)
-    paths = sorted(p for p in folder.iterdir() if p.suffix.lower() in wanted and not p.name.startswith((".", "~$")))
-    tables = [table for path in paths for table in _tables(path)]
+    return sorted(p for p in folder.iterdir() if p.suffix.lower() in wanted and not p.name.startswith((".", "~$")))
+
+
+def survey(folder: Path, extra: Extra | None = None) -> list[Table]:
+    """Every table of the folder, from its first lines only."""
+    names = _names(extra)
+    return [table for path in files(folder) for table in _tables(path, names)]
+
+
+def choose(tables: list[Table], problems: list[Problem]) -> dict[str, Table]:
+    """The table of each role. Every doubt about which table is which is a problem, never a choice."""
     used: dict[str, Table] = {}
     for role, title in ROLES.items():
         fit = [t for t in tables if role in t.roles]
@@ -230,10 +259,22 @@ def find_tables(folder: Path, problems: list[Problem], notes: list[str]) -> dict
     if problems:
         problems[:] = dict.fromkeys(problems)  # one file can be the answer for two roles
         return {}
-    rows = {role: _load(table, role, problems, notes) for role, table in used.items()}
+    return used
+
+
+def find_tables(
+    folder: Path, problems: list[Problem], notes: list[str], extra: Extra | None = None
+) -> dict[str, list[Row]]:
+    """The rows of each role, with what was used and what was not in `notes`."""
+    tables = survey(folder, extra)
+    used = choose(tables, problems)
+    if problems:
+        return {}
+    names = _names(extra)
+    rows = {role: _load(table, role, names[role], problems, notes) for role, table in used.items()}
     for table in tables:
         if not table.roles:
-            close = min((r for r in ROLES if table.looks_like(r)), key=lambda r: len(table.lacks[r]), default=None)
+            close = table.closest()
             lacks = f"ressemble aux {ROLES[close]}, sans : {', '.join(table.lacks[close])}" if close else ""
             notes.append(f"non utilisé : {table.place} ({table.why or lacks or 'autres colonnes'})")
     return rows
@@ -251,12 +292,12 @@ def _refusal(table: Table, role: str) -> Problem:
     )
 
 
-def _load(table: Table, role: str, problems: list[Problem], notes: list[str]) -> list[Row]:
+def _load(table: Table, role: str, names: dict[str, str], problems: list[Problem], notes: list[str]) -> list[Row]:
     said: list[str] = []
     try:
         with _opened(table.path) as readers:
             reader = next(reader for sheet, reader in readers if sheet == table.sheet)
-            rows = _rows(table, role, reader, said)
+            rows = _rows(table, role, names, reader, said)
     except UnreadableError as exc:
         problems.append(Problem(table.place, None, "", "", str(exc)))
         return []
@@ -271,10 +312,10 @@ def _is_total(cells: list[str]) -> bool:
     return len(texts) == 1 and _TOTAL.fullmatch(heading(texts[0])) is not None
 
 
-def _rows(table: Table, role: str, reader: _Reader, said: list[str]) -> list[Row]:
+def _rows(table: Table, role: str, names: dict[str, str], reader: _Reader, said: list[str]) -> list[Row]:
     header: list[str] = []
     while reader.line_num != table.header:
-        header = [NAMES[role].get(heading(cell), "") for cell in next(reader)]
+        header = [names.get(heading(cell), "") for cell in next(reader)]
     if any(n > 1 for c, n in Counter(header).items() if c):
         raise UnreadableError("deux colonnes donnent la même information")
     if "" in header:

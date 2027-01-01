@@ -20,7 +20,7 @@ from .aside import CREDIT_NOTE, Links, Numbers, folded
 from .catalogue import plain
 from .convert import UnreadableError
 from .reading import Problem
-from .tables import CONTRACTS, INVOICES, NEEDED, OPTIONAL, RECEIPTS, Row, find_tables
+from .tables import CONTRACTS, INVOICES, NEEDED, OPTIONAL, RECEIPTS, Extra, Row, find_tables
 
 DATES = {CONTRACTS: ("due",), INVOICES: ("date", "due", "period"), RECEIPTS: ("date", "certificate")}
 TRIGGERS: dict[str, Trigger] = {
@@ -70,6 +70,7 @@ class Ledgers:
     splits: list[Split] = field(default_factory=list)
     records: Records | None = None  # None when nothing can be controlled
     aside: Aside | None = None  # None when every line was used
+    sources: dict[str, str] = field(default_factory=dict)  # record -> the table and line it comes from
     stop: str = ""  # why nothing can be controlled, when the problems alone do not say it
 
 
@@ -226,6 +227,7 @@ class _Desk:
         late = due + timedelta(days=self.delay)
         obligation = Obligation(key, customer, trigger, due, row["proof"], price, late)
         self.contract_note(row, obligation)
+        self.out.sources[key] = f"{row.place} ligne {row.line}"
         dues.append(obligation)
 
     def contract_note(self, row: Row, due: Obligation) -> None:
@@ -276,6 +278,7 @@ class _Desk:
             )
         lines = self.lines[folded(name)]
         key = f"{name}, ligne {len(lines) + 1}"
+        self.out.sources[key] = f"{row.place} ligne {row.line}"
         lines.append(InvoiceLine(key, name, customer, self.target(row, contract, issued), net, tax, issued, void))
 
     def target(self, row: Row, contract: str, issued: date) -> str:
@@ -327,6 +330,7 @@ class _Desk:
             return
         if any(c.key == name for c in self.credits) or folded(name) in self.invoices:
             raise _BadCellError("invoice", "ce numéro existe déjà")
+        self.out.sources[name] = f"{row.place} ligne {row.line}"
         self.credits.append(Credit(name, lines[0].key, net.negated(), tax.negated(), issued))
 
     # -- receipts
@@ -538,9 +542,9 @@ class _Control:
         return found
 
 
-def read(folder: Path, cutoff: date, order: str | None, delay: int) -> Ledgers:
+def read(folder: Path, cutoff: date, order: str | None, delay: int, extra: Extra | None = None) -> Ledgers:
     out = Ledgers()
-    rows = find_tables(folder, out.problems, out.notes)
+    rows = find_tables(folder, out.problems, out.notes, extra)
     for file, columns in DATES.items():
         for column in columns:
             if convert.swapped(r[column] for r in rows.get(file, [])):

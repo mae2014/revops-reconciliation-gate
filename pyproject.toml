@@ -49,12 +49,14 @@ ignore = [
 "onboarding/__main__.py" = ["T201"]
 "onboarding/guided.py" = ["T201", "S404"]  # it talks to a person and opens their own files
 "rrg_workspace/__main__.py" = ["T201"]
+"local_app/__main__.py" = ["T201"]
+"local_app/*.py" = ["S404"]  # it opens the computer's own folder window and creates its icon
 "onboarding/french.py" = ["E501"]  # one sentence per line reads better than wrapped French
 "tools/*.py" = ["T201", "S311"]   # generators print progress; seeded random.Random is intended, not crypto
 "tests/*.py" = ["S101", "PLR2004", "S105", "S106", "S108", "S311"]  # asserts, fixture literals, seeded shuffles
 
 [tool.ruff.lint.isort]
-known-first-party = ["engine", "onboarding", "ops", "rrg_workspace"]
+known-first-party = ["engine", "local_app", "onboarding", "ops", "rrg_workspace"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -64,11 +66,11 @@ line-ending = "lf"
 python_version = "3.11"
 strict = true
 warn_unreachable = true
-files = ["engine", "onboarding", "ops", "rrg_workspace"]
+files = ["engine", "local_app", "onboarding", "ops", "rrg_workspace"]
 
 [tool.coverage.run]
 branch = true
-source = ["engine", "onboarding", "ops", "rrg_workspace"]
+source = ["engine", "local_app", "onboarding", "ops", "rrg_workspace"]
 
 [tool.coverage.report]
 fail_under = 95

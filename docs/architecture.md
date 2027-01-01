@@ -16,12 +16,13 @@ Leaks hide in the gaps between them: an invoice never sent, a discount nobody ap
 never arrived, or arrived in the wrong currency. The engine reads one export of each, plus a
 policy file and FX rates. It reports every difference with its amount, owner and evidence.
 
-The system has no users, no accounts and no stored state. It has two moving parts:
+The system has no accounts and no shared state. It has three moving parts:
 
 | Part | What it is | Runs on |
 | --- | --- | --- |
 | Engine (`engine/`) | Python command-line tool: CSV files in, sealed JSON report out | The reviewer's machine or CI |
 | Demo (`ui/`) | Static viewer of a sealed report built from synthetic data | A CDN (Vercel), from version 1.0.0 |
+| Installed application (`local_app/`, candidate) | One page on the client's computer over the three-table control, see [local-app.md](local-app.md) | The client's machine, `127.0.0.1` only |
 
 `ops/` holds the integrity check that watches the demo; `tools/` holds the data generators and
 local helpers.
@@ -62,13 +63,13 @@ apply to a local tool with a static demo says so, with the reason and when it wo
 | # | Dimension | Decision for v1 | Evidence | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Front-end | Static viewer: no framework, no build step, no external request; three self-hosted fonts (Urbanist, Geist, Geist Mono, SIL OFL), amounts in Geist Mono with tabular figures. Values are rendered with `textContent` only. The report stays in memory with a *Clear session* button. EN/FR, five views, mobile layout. Look and motion follow `docs/design-system.md` (the CIO Control grammar: one arrival sequence, no figure ever animates); totals and shares are computed from exact cents | `ui/`, `tests/test_ui.py` | In place |
-| 2 | API and back-end logic | No network API. The engine is a command-line program with a stable contract: arguments, exit codes `0`–`3`, `RRG-E…` codes and a versioned JSON report | `engine/cli.py`, `docs/error-codes.md` | In place |
-| 3 | Database and storage | None. Inputs are read-only CSV, the output is a file and Git is the system of record. Data contracts play the role of a schema | `contracts/`, ADR-003 | In place |
+| 2 | API and back-end logic | No public API; the installed application has a local one, closed to other machines and pages (ADR-014). The engine is a command-line program with a stable contract: arguments, exit codes `0`–`3`, `RRG-E…` codes and a versioned JSON report | `engine/cli.py`, `docs/error-codes.md` | In place |
+| 3 | Database and storage | No database. The installed application keeps one settings file, without any finding. Inputs are read-only CSV, the output is a file and Git is the system of record. Data contracts play the role of a schema | `contracts/`, ADR-003 | In place |
 | 4 | Authentication and permissions | No accounts in v1 (ADR-005). On the code side: least-privilege GitHub app limited to this repository, read-only workflow tokens, one job allowed to write issues, two-factor authentication on the author's accounts | `test_workflows.py`, threat model §4 | In place |
 | 5 | Hosting and deployment | Static files on Vercel with the root directory `ui/`, headers declared in `ui/vercel.json` and tested locally with the same parser | `ui/vercel.json`, `ops/headers.py` | At first deployment |
 | 6 | Cloud and compute | No server and no function: the CDN serves files and the reviewer's machine runs the engine. Nothing to size or to bill | ADR-005 | Not applicable in v1 |
 | 7 | CI/CD and version control | Pull requests only. CI runs lint, `mypy --strict`, tests on Python 3.11–3.13, 95 % branch coverage, byte-identical reports across Python versions and on Windows and macOS, CodeQL and Scorecard. Actions are pinned by SHA, and releases carry an SBOM and provenance | `.github/workflows/`, `tests/test_workflows.py` | In place; branch protection once public |
-| 8 | Security and RLS | STRIDE threat model with 24 threats, each tied to a test. Fail-closed validation, path confinement, formula-injection defence, strict CSP, sealed reports and pseudonymization. Row-level security does not apply: there is no shared database and no tenant | `docs/threat-model.md` | In place |
+| 8 | Security and RLS | STRIDE threat model with 28 threats, each tied to a test. Fail-closed validation, path confinement, formula-injection defence, strict CSP, sealed reports and pseudonymization. Row-level security does not apply: there is no shared database and no tenant | `docs/threat-model.md` | In place |
 | 9 | Rate limiting | Nothing to limit: there is no endpoint, and the CDN absorbs traffic to static files. The engine bounds its own inputs (50 MB, 250,000 rows) and the integrity check bounds its reads (5 MB, 15 s) | `schema.py`, `ops/integrity.py` | Not applicable in v1 |
 | 10 | Caching and CDN | `no-cache` on HTML, JSON and checksum files, so a report is never stale. One hour with revalidation on JS, CSS and SVG. HSTS for two years | `tests/test_security_headers.py` | In place |
 | 11 | Load balancing and scaling | Handled by the CDN for the demo. The engine is single-process and linear in rows: the 64-deal sample runs in milliseconds, and the input limits cap the worst case | `make determinism` | Not applicable in v1 |
@@ -213,6 +214,17 @@ Each record states the decision, why it was taken, and what it costs.
   refund the company owes. A finance reader needs the direction before the amount.
 - **Cost:** the headline "revenue leakage" figure is lower than the sum of all findings. The other
   exposures are shown next to it, so nothing is hidden.
+
+### ADR-014: The installed application is a local page, without a framework or a packaged runtime
+
+- **Status:** accepted.
+- **Decision:** the three-table control is shown by a small server of the standard library, on `127.0.0.1`, in the person's own
+  browser. An installer copies it into the person's account and creates an icon. It needs Python 3.11 or later.
+- **Why:** the files must not leave the computer, and a page on a web host cannot follow a folder. It reuses the grammar of the viewer
+  and adds no dependency. A packaged desktop shell would bring a browser engine to update and two signing certificates to pay for
+  before anyone has tried the tool.
+- **Cost:** the person installs Python once, and the system asks for a confirmation because nothing is signed. A signed package comes
+  when a pilot shows that this stops people.
 
 ## 5. Known limits and next steps
 

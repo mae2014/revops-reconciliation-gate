@@ -135,6 +135,16 @@ jobs:
         run: |
           printf '1\n' | ./OUVRIR-MAC.command
           test -s output/exemple/RESUME.html
+      # The installed icon really starts the application, which answers and stops. No window can be checked here.
+      - name: Installed application on macOS
+        if: runner.os == 'macOS'
+        env:
+          GATE_NO_OPEN: "1"
+          BROWSER: "true"
+        run: |
+          ./INSTALLER-MAC.command
+          open "$HOME/Applications/Reconciliation Gate.app"
+          python tools/check_installed.py
       - name: Launcher on Windows
         if: runner.os == 'Windows'
         shell: cmd
@@ -144,3 +154,11 @@ jobs:
           (echo 1)> choix.txt
           call OUVRIR-WINDOWS.bat < choix.txt
           if not exist output\exemple\RESUME.html exit /b 1
+      - name: Installed application on Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call INSTALLER-WINDOWS.bat <nul
+          if not exist "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Reconciliation Gate.lnk" exit /b 1
+          start "" "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Reconciliation Gate.lnk"
+          python tools/check_installed.py
