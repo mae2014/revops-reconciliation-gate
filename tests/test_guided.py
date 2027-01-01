@@ -212,7 +212,7 @@ def test_the_mac_launcher_runs_from_any_folder_and_skips_an_old_python(tmp_path)
 @pytest.mark.parametrize("name", ["OUVRIR-MAC.command", "INSTALLER-MAC.command"])
 def test_a_recent_python_that_cannot_read_excel_is_skipped(tmp_path, name):
     """Seen on a real Mac: Homebrew's Python 3.13 whose pyexpat no longer loads."""
-    (tmp_path / "pyexpat.py").write_text("raise ImportError('Symbol not found')")
+    (tmp_path / "sitecustomize.py").write_text("import sys; sys.modules['pyexpat'] = None")
     fake_python(tmp_path / "broken", "python3.13", f'PYTHONPATH="{tmp_path}" exec "{sys.executable}" "$@"')
     fake_python(tmp_path / "good", "python3.12", 'case "$1" in -c) exit 0;; esac; echo "good: $*"')
     script = ROOT / name
