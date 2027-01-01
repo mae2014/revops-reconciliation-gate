@@ -69,8 +69,32 @@ Exit codes are the engine's: 0 done, 1 files to correct, 2 usage or unsafe path,
 
 These files hold customer data. `mes-donnees/` and `output/` are ignored by Git.
 
+## Large volumes
+
+Goal, set by the author on 30 December 2026: one million invoices a year. The contracts stop one run at 9,999 deals and
+99,999 invoices or payments. Above that, this step cuts the files into parts, runs the engine on each and joins the results.
+
+1. **Whole deals.** A deal stays in one part with all its invoices and all their payments. Every rule of the engine looks at
+   one deal, one invoice or one payment, so no rule loses anything it needs. A payment without an invoice goes to any part.
+2. **Duplicates and unknown references** are checked on the whole files, before the cut.
+3. **Same result.** The register and the summary are the ones a single run would give, in the same order. A test compares
+   them cell by cell on files that fit in one run.
+4. **All or nothing.** If one part has an error, no result is written.
+5. **Said to the client**: the number of parts, on screen and in the summary.
+6. `rapport.json` is then a joined report, sealed by this step. Its keys start with the part (`P02/D-0001`) and
+   `correspondance.csv` gives the client's own. Totals are the engine's formulas applied to the sums of the parts.
+   `audit_trail.parts` lists the seal of each engine report. An input fingerprint is the SHA-256 of the parts' own
+   fingerprints, one per line. The viewer's source check, which needs one file per fingerprint, does not apply to it.
+7. One deal above 99,999 invoices or payments is refused.
+
+Files: 1,500,000 rows and 300 MB at most for one client file. The engine's own limits do not change.
+
+Measured on 1 January 2027, on one fictional company with 5,029 planted mistakes: 1,046,631 invoices, 946,241 payments and
+108,900 deals, in 11 parts, took 161 seconds and 2 GB of memory on a two-processor Linux machine. Every mistake was found,
+amounts exact, nothing else reported. This shows the volume holds; the data was clean and written by the same author.
+
 ## Limits
 
 - CSV only; an Excel workbook is refused with the steps to export it.
-- EUR, USD and GBP only, and at most 9,999 deals and 99,999 invoices or payments, as in the contracts.
+- EUR, USD and GBP only, as in the contracts.
 - One contract amount per deal; no credit notes and no negative amounts.

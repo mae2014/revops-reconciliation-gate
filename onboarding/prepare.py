@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import csv
 import re
+from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 
@@ -17,10 +18,11 @@ from .french import explain
 from .reading import Problem, RawTable, find, read
 
 KEYS = {
-    "crm_deals": ("deal_id", "D-", 4, "affaires"),
-    "billing_invoices": ("invoice_id", "INV-", 5, "factures"),
-    "bank_settlements": ("settlement_id", "STL-", 5, "paiements"),
+    "crm_deals": ("deal_id", "D-", 4),
+    "billing_invoices": ("invoice_id", "INV-", 5),
+    "bank_settlements": ("settlement_id", "STL-", 5),
 }
+LIMITS = {contract: 10**digits - 1 for contract, (_, _, digits) in KEYS.items()}  # of one engine run
 REFERENCES = {"billing_invoices": ("deal_id", "crm_deals"), "bank_settlements": ("invoice_id", "billing_invoices")}
 
 
@@ -31,6 +33,8 @@ class Prepared:
     notes: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
     keys: dict[str, dict[str, str]] = field(default_factory=dict)  # per kind: contract key -> client's key
+    name: str = ""  # of a part, when the files are too large for one run
+    parts: list[Prepared] = field(default_factory=list)  # what the engine reads: this, or its parts
 
     @property
     def replaced(self) -> bool:
@@ -69,10 +73,16 @@ def prepare(folder: Path, out: Path, as_of: date, dates: str | None = None) -> P
             done.notes.append(f"{table.file} : {', '.join(dict.fromkeys(table.notes))}")
         if source.contract == "bank_settlements" and not table.unusable and not table.rows:
             done.assumptions.append("Aucun paiement fourni : toute facture notée payée ressort comme non encaissée.")
-    _replace_keys(done)
+    out.mkdir(parents=True, exist_ok=True)
+    _check_keys(done)
+    done.parts = split(done)
     done.problems = [p for t in done.tables.values() for p in t.problems]
-    _write(done, out)
-    _engine_checks(done, out, as_of)
+    if len(done.parts) > 1:
+        done.notes.append(f"Fichiers volumineux : contrôle fait en {len(done.parts)} parties, puis réuni")
+    for part in done.parts:
+        _replace_keys(part)
+        _write(part, out / part.name)
+        done.problems += _engine_checks(part, out / part.name, as_of, done.problems)
     order = {t.file: i for i, t in enumerate(done.tables.values())}
     done.problems.sort(key=lambda p: (order[p.file], p.line or 0, p.column))
     return done
@@ -139,32 +149,93 @@ def _convert(table: RawTable, dates: str | None) -> None:
                 table.add(str(exc), line, table.labels.get(name, name), row[name])
 
 
-def _replace_keys(done: Prepared) -> None:
-    new_keys: dict[str, dict[str, str]] = {}
-    for contract, (name, prefix, digits, shown) in KEYS.items():
+def split(done: Prepared) -> list[Prepared]:
+    """Whole deals, in the client's order, into as few parts as the contract limits allow. Often just one."""
+    if all(len(done.tables[c].rows) <= LIMITS[c] for c in KEYS):
+        return [done]
+    _, invoices, payments = (done.tables[c] for c in KEYS)
+    deal_of = {row["invoice_id"]: row["deal_id"] for row in invoices.rows}
+    part_of = _places(done, Counter(r["deal_id"] for r in invoices.rows), _paid(payments, deal_of))
+    if any(t.problems for t in done.tables.values()):
+        return []  # nothing to run: these messages come first
+    parts = [_part(done, n) for n in range(1, max(part_of.values()) + 1)]
+    for contract in KEYS:
         table = done.tables[contract]
-        first: dict[str, int] = {}
+        for row, line in zip(table.rows, table.lines, strict=True):
+            deal = row["deal_id"] if "deal_id" in row else deal_of.get(row["invoice_id"], "")
+            if not deal and len(parts[-1].tables[contract].rows) >= LIMITS[contract]:
+                parts.append(_part(done, len(parts) + 1))  # payments without an invoice go where there is room
+            _put(parts[part_of[deal] - 1] if deal else parts[-1], contract, row, line)
+    return parts
+
+
+def _paid(payments: RawTable, deal_of: dict[str, str]) -> Counter[str]:
+    return Counter(deal_of.get(row["invoice_id"], "") for row in payments.rows)
+
+
+def _places(done: Prepared, invoices: Counter[str], payments: Counter[str]) -> dict[str, int]:
+    """Deal -> part, filling one part before starting the next."""
+    deals, limits = done.tables["crm_deals"], list(LIMITS.values())
+    room, places, number = [0, 0, 0], {}, 0
+    for row, line in sorted(zip(deals.rows, deals.lines, strict=True), key=lambda d: d[0]["deal_id"]):
+        key = row["deal_id"]
+        size = [1, invoices[key], payments[key]]
+        if any(n > most for n, most in zip(size, limits, strict=True)):
+            text = "trop de factures ou de paiements pour une seule affaire"
+            deals.add(text, line, deals.labels["deal_id"], key)
+        if any(n > r for n, r in zip(size, room, strict=True)):
+            number, room = number + 1, limits
+        room = [r - n for r, n in zip(room, size, strict=True)]
+        places[key] = number
+    return places
+
+
+def _part(done: Prepared, number: int) -> Prepared:
+    tables = {
+        c: replace(t, rows=[], lines=[], problems=[]) if c in KEYS else replace(t, problems=[])
+        for c, t in done.tables.items()
+    }
+    return Prepared(tables, name=f"P{number:02d}")
+
+
+def _put(part: Prepared, contract: str, row: dict[str, str], line: int) -> None:
+    part.tables[contract].rows.append(row)
+    part.tables[contract].lines.append(line)
+
+
+def _check_keys(done: Prepared) -> None:
+    """Duplicates and unknown references, on the client's whole files."""
+    known: dict[str, dict[str, int]] = {}
+    for contract, (name, *_rest) in KEYS.items():
+        table = done.tables[contract]
+        first = known[contract] = {}
         for row, line in zip(table.rows, table.lines, strict=True):
             key = row[name]
             if key and key in first:
                 table.add(f"référence déjà utilisée à la ligne {first[key]}", line, table.labels[name], key)
             first.setdefault(key, line)
         first.pop("", None)
-        if len(first) >= 10**digits:
-            table.reject(f"plus de {10**digits - 1} {shown} : c'est trop pour un seul rapport")
-        kept = all(re.fullmatch(rf"{prefix}[0-9]{{{digits}}}", key) for key in first)
-        ordered = sorted(first)
-        new_keys[contract] = {k: k if kept else f"{prefix}{i:0{digits}d}" for i, k in enumerate(ordered, 1)}
-        done.keys[contract] = {new: old for old, new in new_keys[contract].items()}
     for contract, (name, target) in REFERENCES.items():
         table, targets = done.tables[contract], done.tables[target]
         for row, line in zip(table.rows, table.lines, strict=True):
-            if row[name] and row[name] not in new_keys[target] and not targets.unusable:
+            if row[name] and row[name] not in known[target] and not targets.unusable:
                 text = f"référence introuvable dans {targets.file}"
                 table.add(text, line, table.labels[name], row[name])
+
+
+def _replace_keys(part: Prepared) -> None:
+    """Contract keys, in the order of the client's own. Kept as they are when they all fit already."""
+    new_keys: dict[str, dict[str, str]] = {}
+    for contract, (name, prefix, digits) in KEYS.items():
+        ordered = sorted({row[name] for row in part.tables[contract].rows} - {""})
+        kept = not part.name and all(re.fullmatch(rf"{prefix}[0-9]{{{digits}}}", key) for key in ordered)
+        new_keys[contract] = {k: k if kept else f"{prefix}{i:0{digits}d}" for i, k in enumerate(ordered, 1)}
+        part.keys[contract] = {new: old for old, new in new_keys[contract].items()}
+    for contract, (name, target) in REFERENCES.items():
+        for row in part.tables[contract].rows:
             row[name] = new_keys[target].get(row[name], row[name])
     for contract, (name, *_rest) in KEYS.items():
-        for row in done.tables[contract].rows:
+        for row in part.tables[contract].rows:
             row[name] = new_keys[contract].get(row[name], row[name])
 
 
@@ -178,13 +249,13 @@ def _write(done: Prepared, out: Path) -> None:
             writer.writerows([row[n] for n in names] for row in table.rows)
 
 
-def _engine_checks(done: Prepared, out: Path, as_of: date) -> None:
+def _engine_checks(part: Prepared, out: Path, as_of: date, found: list[Problem]) -> list[Problem]:
     """The contract has the last word. Its anomalies are translated, unless the cell is already explained."""
     _, anomalies = load_dataset(out, as_of)
-    known = {(p.file, p.line, p.column) for p in done.problems}
+    known, more = {(p.file, p.line, p.column) for p in found}, []
     for a in anomalies:
         contract = a.file.removesuffix(".csv")
-        table = done.tables[contract]
+        table = part.tables[contract]
         text = explain(a.expected)
         if table.unusable or text is None:
             continue  # the file itself is the problem, or this step already names the reference
@@ -192,7 +263,8 @@ def _engine_checks(done: Prepared, out: Path, as_of: date) -> None:
         name = (a.column or "").split(",")[0]
         label = table.labels.get(name) or _label(contract, name)
         if (table.file, line, label) not in known:
-            done.problems.append(Problem(table.file, line, label, a.value or "", text))
+            more.append(Problem(table.file, line, label, a.value or "", text))
+    return more
 
 
 def _label(contract: str, name: str) -> str:

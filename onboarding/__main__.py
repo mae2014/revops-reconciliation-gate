@@ -15,10 +15,9 @@ from typing import NoReturn
 from engine.audit import write_report
 from engine.errors import EXIT_BLOCKED, EXIT_INTERNAL, EXIT_OK, EXIT_USAGE
 from engine.paths import UnsafePathError, safe_path
-from engine.report import build
 from rrg_workspace.__main__ import report, shown, totals
 
-from . import convert, guided, ledgers, summary
+from . import convert, guided, joined, ledgers, summary
 from .catalogue import DEFAULT_POLICY, SOURCES
 from .prepare import Prepared, prepare
 from .reading import Problem
@@ -212,14 +211,12 @@ def _run(argv: list[str]) -> int:
     if args.commande == "verifier":
         _say(f"Vous pouvez lancer : python -m onboarding rapport {args.dossier} --date {args.date}")
         return EXIT_OK
-    doc = build(out / PREPARED, args.date)
-    if doc["status"] != "ok":
-        raise RuntimeError("the engine blocked files that had just passed its own validation")
+    doc, found = joined.run(prepared, out / PREPARED, args.date)
     write_report(doc, out / REPORT)
-    if prepared.replaced:
+    if any(part.replaced for part in prepared.parts):
         summary.write_keys(prepared, out / KEY_TABLE)
-    summary.write_register(doc, prepared, out / REGISTER)
-    summary.write_page(doc, prepared, args.date, out / PAGE)
+    summary.write_register(found, out / REGISTER)
+    summary.write_page(doc, found, prepared, args.date, out / PAGE)
     _say(f"{len(doc['findings'])} point(s) à examiner. Ouvrez : {args.sortie}/{PAGE}")
     return EXIT_OK
 

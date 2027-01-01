@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import csv
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import date
 from decimal import Decimal
 from html import escape
@@ -17,6 +17,7 @@ from .prepare import Prepared
 from .reading import Problem
 
 FIRST = 5
+Findings = Sequence[tuple[dict[str, Any], Prepared]]  # with the part that knows the client's references
 STYLE = """
 :root{color-scheme:light dark;--bg:#fff;--ink:#1c1f24;--soft:#5b6270;--line:#dfe2e8;--mark:#a3260c}
 @media (prefers-color-scheme:dark){:root{--bg:#16181c;--ink:#eceef2;--soft:#a9b0bd;--line:#343943;--mark:#ff9d85}}
@@ -64,11 +65,16 @@ def write_problems(problems: list[Problem], path: Path) -> None:
 
 
 def write_keys(prepared: Prepared, path: Path) -> None:
-    rows = (row for kind in prepared.keys.values() for row in sorted(kind.items()))
+    rows = (
+        (f"{part.name}/{new}" if part.name else new, old)
+        for part in prepared.parts
+        for kind in part.keys.values()
+        for new, old in sorted(kind.items())
+    )
     _csv(path, ("reference du rapport", "votre reference"), rows)
 
 
-def write_register(doc: dict[str, Any], prepared: Prepared, path: Path) -> None:
+def write_register(found: Findings, path: Path) -> None:
     header = ("rang", "gravite", "probleme", "reference", "client", "montant", "devise", "montant_eur", "type")
     _csv(
         path,
@@ -78,17 +84,17 @@ def write_register(doc: dict[str, Any], prepared: Prepared, path: Path) -> None:
                 rank,
                 french.SEVERITIES[f["severity"]],
                 french.RULES[f["rule_id"]],
-                prepared.client_key(f["entity_id"]),
+                part.client_key(f["entity_id"]),
                 f["account_name"] or "",
                 f["amount_at_risk"].replace(".", ","),
                 f["currency"],
                 f["amount_at_risk_reporting_eur"].replace(".", ","),
                 french.EXPOSURES[f["exposure"]],
                 french.OWNERS[f["owner"]],
-                _action(f, prepared),
-                _sources(f, prepared),
+                _action(f, part),
+                _sources(f, part),
             )
-            for rank, f in enumerate(doc["findings"], 1)
+            for rank, (f, part) in enumerate(found, 1)
         ),
     )
 
@@ -121,7 +127,7 @@ def _left_out(doc: dict[str, Any]) -> list[str]:
     return [f"{counts[key]} {text}, laissée(s) de côté." for key, text in names.items() if counts[key]]
 
 
-def write_page(doc: dict[str, Any], prepared: Prepared, as_of: date, path: Path) -> None:
+def write_page(doc: dict[str, Any], found: Findings, prepared: Prepared, as_of: date, path: Path) -> None:
     findings, totals = doc["findings"], doc["summary"]["at_risk_eur_by_exposure"]
     counts = {e: sum(f["exposure"] == e for f in findings) for e in french.EXPOSURES}
     rows = "".join(
@@ -129,7 +135,7 @@ def write_page(doc: dict[str, Any], prepared: Prepared, as_of: date, path: Path)
         for e, label in french.EXPOSURES.items()
         if counts[e]
     )
-    first = "".join(_item(f, prepared) for f in findings[:FIRST])
+    first = "".join(_item(f, part) for f, part in found[:FIRST])
     if findings:
         shown = min(FIRST, len(findings))
         body = (

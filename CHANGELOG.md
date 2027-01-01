@@ -27,6 +27,8 @@ All notable changes to this project are documented here. The format follows
   source record), their fixes for phones, keyboard and evidence checks, and the plain wording of 17 December are now one
   version. Fingerprints and technical names start folded under "Technical details"; long lists are drawn a page at a time.
   175 browser tests and the axe-core checks run in their own CI job.
+- **Large volumes**: `python -m onboarding rapport` cuts files above the engine's limits into parts of whole deals, runs the
+  engine on each and joins the results. Tests compare the joined register, page and totals with a single run, cell by cell.
 - **Wrong lines set aside**: one wrong line no longer stops the three-table control. Its customers leave the control, or their
   reminders are suspended when the line is a receipt, and the output starts with what is missing.
 

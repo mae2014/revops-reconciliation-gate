@@ -404,18 +404,12 @@ def test_an_unusable_file_is_one_clear_problem(change, text):
     assert text in problems()[0][3]
 
 
-def test_too_many_rows_or_references(monkeypatch):
+def test_too_many_rows(monkeypatch):
     small(deals=[deal(), deal(numero_affaire="HS-2")])
     with monkeypatch.context() as patch:
         patch.setattr("onboarding.reading.MAX_DATA_ROWS", 1)
         assert run() == 1
     assert "trop de lignes" in problems()[0][3]
-    small()
-    with monkeypatch.context() as patch:
-        patch.setattr("onboarding.prepare.KEYS", {"crm_deals": ("deal_id", "D-", 0, "affaires")})
-        patch.setattr("onboarding.prepare.REFERENCES", {})
-        assert run() == 1
-    assert "trop pour un seul rapport" in problems()[0][3]
 
 
 def test_a_field_too_large_for_csv_is_reported():
@@ -638,10 +632,10 @@ def test_a_linked_output_is_refused_and_a_crash_says_nothing_private(tmp_path, m
     def broken(*_args):
         raise RuntimeError(str(tmp_path))
 
-    monkeypatch.setattr("onboarding.__main__.build", broken)
+    monkeypatch.setattr("onboarding.joined.build", broken)
     assert run() == 3
     assert str(tmp_path) not in capsys.readouterr().err
-    monkeypatch.setattr("onboarding.__main__.build", lambda *_: {"status": "blocked"})
+    monkeypatch.setattr("onboarding.joined.build", lambda *_: {"status": "blocked"})
     assert run() == 3
 
 

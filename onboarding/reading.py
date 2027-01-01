@@ -8,11 +8,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from engine.schema import MAX_DATA_ROWS, MAX_FILE_BYTES
-
 from .catalogue import PAIRS, Column, Source, plain
 
 # A report on no deal or no invoice would say "nothing to report", which would be false comfort.
+# A client file can be larger than one engine run: see "Large volumes" in docs/onboarding.md.
+MAX_DATA_ROWS = 1_500_000
+MAX_FILE_BYTES = 300 * 1024 * 1024
 MUST_HAVE_ROWS = {"crm_deals", "billing_invoices"}
 
 
@@ -112,7 +113,7 @@ def read(path: Path, source: Source) -> RawTable:
     if path.is_symlink() or not path.is_file():
         return table.reject("ce doit être un vrai fichier, pas un raccourci ni un dossier")
     if path.stat().st_size > MAX_FILE_BYTES:
-        return table.reject("fichier trop gros (50 Mo au maximum)")
+        return table.reject("fichier trop gros (300 Mo au maximum)")
     text, note = decode(path.read_bytes())
     if text is None:
         return table.reject(note or "le fichier n'est pas un texte lisible")
@@ -141,16 +142,19 @@ def _rows(table: RawTable, reader: Any, names: dict[str, Column]) -> None:
     columns = _header(table, header, names)
     if table.unusable:
         return
+    same: dict[str, str] = {}  # names, dates and statuses repeat: each text is kept once in memory
     for raw in reader:
         if not any(cell.strip() for cell in raw):
             continue  # a spreadsheet often exports empty lines at the end
         if len(table.rows) >= MAX_DATA_ROWS:
-            table.reject("trop de lignes (250 000 au maximum)")
+            table.reject("trop de lignes (1 500 000 au maximum)")
             return
         if len(raw) != len(header):
             table.add(
                 f"{len(raw)} cases au lieu de {len(header)} ; un séparateur est en trop ou manque", reader.line_num
             )
             continue
-        table.rows.append({c.name: cell.strip() for c, cell in zip(columns, raw, strict=True) if c})
+        table.rows.append(
+            {c.name: same.setdefault(text := cell.strip(), text) for c, cell in zip(columns, raw, strict=True) if c}
+        )
         table.lines.append(reader.line_num)
