@@ -10,15 +10,25 @@ sur quelques mois, avec des noms de clients remplacés. La licence couvre l'usag
 
 ## 1. Préparez les fichiers
 
-Dans Excel, ouvrez chaque tableau, puis Fichier > Enregistrer sous > **CSV UTF-8**. Mettez les trois fichiers dans un même dossier.
+Mettez vos fichiers Excel (`.xlsx`) ou CSV dans un même dossier. Un seul classeur avec trois feuilles convient aussi.
 
-| Fichier | Colonnes nécessaires | Colonnes facultatives |
+**Le nom des fichiers et des feuilles est libre** : Gate reconnaît chaque tableau à ses colonnes. Si deux tableaux se ressemblent, il
+s'arrête et vous demande d'en garder un seul.
+
+| Tableau | Colonnes nécessaires | Colonnes facultatives |
 | --- | --- | --- |
-| `contrats.csv` | N° contrat, Client, Facturable, Échéance ou livraison, Montant HT, Devise | Preuve, Note |
-| `factures.csv` | N° facture, Date, Client, N° contrat, HT, TVA, Devise, Échéance | Observation, Période |
-| `paiements.csv` | Date, Libellé, Client, Crédit, Devise, Mode | Statut, Frais, Retenue à la source, Attestation reçue le |
+| Contrats | N° contrat, Client, Facturable, Échéance ou livraison, Montant HT, Devise | Preuve, Note |
+| Factures | N° facture, Date, Client, N° contrat, HT, TVA, Devise, Échéance | Observation, Période |
+| Paiements | Date, Libellé, Client, Crédit, Devise, Mode | Statut, Frais, Retenue à la source, Attestation reçue le |
 
-Vos autres colonnes sont ignorées. L'ordre n'a pas d'importance.
+Vos autres colonnes sont ignorées. L'ordre n'a pas d'importance. Un titre au-dessus du tableau ne gêne pas.
+
+Dans Excel, évitez quatre choses que Gate refuse, parce qu'elles trompent :
+
+- **Le texte barré.** Écrivez `annulée`, ou supprimez la ligne.
+- **Les cellules fusionnées.** Remplissez chaque ligne.
+- **Une TVA calculée avec des décimales**, par exemple 192,5 XAF affiché 193. Utilisez `ARRONDI`.
+- **Les erreurs**, comme `#REF!` ou `#N/A`.
 
 ## 2. Ajoutez quatre informations
 
@@ -72,7 +82,8 @@ alors apparaître. Si une ligne fausse ne mène à aucun client, l'outil s'arrê
 
 ## Ce que l'outil ne fait pas encore
 
-- Lire directement un classeur Excel.
+- Lire un ancien fichier `.xls`, ou réunir plusieurs feuilles du même tableau, par exemple une par mois.
+- Comprendre une couleur ou un commentaire dans Excel.
 - Répartir un virement qui ne couvre pas toutes les factures citées : il vous dit de demander au client.
 - Gérer un remboursement, ou un avoir sur une facture de plusieurs lignes.
 - Reconnaître un client dont le nom est mal orthographié. Il suspend alors la relance, par prudence.

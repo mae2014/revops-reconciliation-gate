@@ -95,6 +95,6 @@ amounts exact, nothing else reported. This shows the volume holds; the data was 
 
 ## Limits
 
-- CSV only; an Excel workbook is refused with the steps to export it.
+- CSV and `.xlsx`, under fixed names. Excel cells and their limits: [onboarding-files.md](onboarding-files.md).
 - EUR, USD and GBP only, as in the contracts.
 - One contract amount per deal; no credit notes and no negative amounts.

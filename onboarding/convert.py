@@ -67,6 +67,20 @@ def day_order(values: Iterable[str]) -> str | None:
     return DAY_FIRST if first else MONTH_FIRST if second else None
 
 
+def swapped(values: Iterable[str]) -> bool:
+    """The trace Excel leaves when it read day and month in the wrong order: see docs/onboarding-files.md."""
+    texts, real = [], []
+    for value in values:
+        if hit := _SLASH.fullmatch(value.strip()):
+            texts.append(max(int(hit[1]), int(hit[2])) > 12)
+        elif hit := _ISO.fullmatch(value.strip()):
+            real.append(int(hit[3]) <= 12)
+    return bool(texts and real) and all(texts) and all(real)
+
+
+SWAPPED = "cette colonne mélange du texte et de vraies dates : Excel a pu inverser jour et mois ; refaites l'export"
+
+
 def is_slash_date(raw: str) -> bool:
     return _SLASH.fullmatch(raw.strip()) is not None
 

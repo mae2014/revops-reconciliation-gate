@@ -7,7 +7,9 @@ checks. The engine, its contracts and the other onboarding commands are unchange
 
 ## The three files
 
-Column order is free. Other columns are ignored and announced. A comma, a semicolon or a tab may separate the cells.
+CSV files or sheets of an Excel workbook, found by their columns: their names are free. See
+[onboarding-files.md](onboarding-files.md). Column order is free. Other columns are ignored and announced. A comma, a semicolon or
+a tab may separate the cells of a CSV file.
 
 | File | Needed | Optional |
 | --- | --- | --- |
@@ -80,7 +82,7 @@ Errors give the file, line and column, never the value. Exit codes are those of 
 
 ## Limits
 
-- CSV only: an Excel workbook is refused, with the way to export it.
+- Files and Excel: see the limits in [onboarding-files.md](onboarding-files.md).
 - A credit note on an invoice with several lines, a refund and a split withholding are refused.
 - The days allowed to invoice are one figure for all contracts, `--delai`, 5 by default. It is announced.
 - Receipts are named by their line number. A new export can renumber them.

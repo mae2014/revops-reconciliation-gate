@@ -75,7 +75,7 @@ def _own_files(run: Command) -> int:
     show(folder.resolve())
     _say()
     _say(f"Le dossier « {FOLDER} » contient vos fichiers.")
-    _say("Remplissez affaires.csv, factures.csv et paiements.csv, puis enregistrez-les en CSV.")
+    _say("Remplissez affaires.csv, factures.csv et paiements.csv, puis enregistrez-les, en CSV ou en .xlsx.")
     input("Quand c'est fait, appuyez sur Entrée. ")
     command = ["rapport", FOLDER, "--date", _day()]
     order: list[str] = []

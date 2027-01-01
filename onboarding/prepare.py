@@ -125,6 +125,8 @@ def _converter(table: RawTable, column: Column, dates: str | None) -> Callable[[
             table.notes.append(f"dates lues en {shown}")
         if any(convert.has_time(v) for v in values):
             table.notes.append("heures ignorées")
+        if convert.swapped(values):
+            table.add(convert.SWAPPED, None, table.labels[column.name])
         return lambda raw: convert.iso_date(raw, order)
     if column.kind == "word":
         return lambda raw: convert.word(raw, f"{table.source.contract}.{column.name}")

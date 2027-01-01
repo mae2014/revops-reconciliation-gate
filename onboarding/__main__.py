@@ -21,7 +21,6 @@ from . import convert, guided, joined, ledgers, summary
 from .catalogue import DEFAULT_POLICY, SOURCES
 from .prepare import Prepared, prepare
 from .reading import Problem
-from .tables import RECEIPTS
 
 FIX, PAGE, REGISTER, REPORT, KEY_TABLE = (
     "A-CORRIGER.csv",
@@ -157,7 +156,7 @@ def _aside(found: ledgers.Ledgers, aside: ledgers.Aside) -> None:
             unknown = name in aside.unknown
             _say(
                 f"  {name}"
-                + (" (absent de contrats.csv : vérifiez l'orthographe avant de facturer)" if unknown else "")
+                + (" (absent de vos contrats : vérifiez l'orthographe avant de facturer)" if unknown else "")
             )
         blind = f", et {aside.unpriced} ligne(s) sans montant lisible" if aside.unpriced else ""
         _say(f"Leurs contrats, hors taxes : {len(aside.amounts)} ligne(s) lisible(s){totals(aside.amounts)}{blind}.")
@@ -170,7 +169,7 @@ def _aside(found: ledgers.Ledgers, aside: ledgers.Aside) -> None:
 
 def _ledgers(args: argparse.Namespace, folder: Path) -> int:
     if not folder.is_dir():
-        raise UsageError("indiquez le dossier qui contient contrats.csv, factures.csv et paiements.csv")
+        raise UsageError("indiquez le dossier qui contient vos contrats, vos factures et vos paiements")
     found = ledgers.read(folder, args.date, args.dates, args.delai)
     if found.records is None:
         _show_problems(found.problems, None)
@@ -187,7 +186,7 @@ def _ledgers(args: argparse.Namespace, folder: Path) -> int:
         _say(f"Répartitions proposées par Gate, À CONFIRMER : {len(found.splits)}")
     for split in found.splits:
         parts = " + ".join(f"{shown(amount)} sur {invoice}" for invoice, amount in split.parts)
-        _say(f"  {RECEIPTS} ligne {split.line}  {split.customer} : {parts}. Reste {shown(split.left)}.")
+        _say(f"  {split.place}  {split.customer} : {parts}. Reste {shown(split.left)}.")
     _say()
     _say(report(found.records, args.date))
     return EXIT_OK

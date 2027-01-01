@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Excel workbooks and tables found by their columns** ([rules](docs/onboarding-files.md)): `carnets` reads `.xlsx` and CSV files
+  under any name, and refuses two tables for one role. `verifier` and `rapport` read `.xlsx` under the fixed names. Struck-through
+  text, merged cells, Excel errors, hidden decimals and dates already swapped by Excel are refused with their place. Standard library
+  only. Tried on invented workbooks, including one saved by LibreOffice; no workbook of a real company yet.
 - **Onboarding step** (`python -m onboarding`, in French): templates, conversion of a client's exports, plain error
   messages and a one-page summary with the client's own references. The engine and its contracts are unchanged.
   It starts with a double click on macOS and Windows.

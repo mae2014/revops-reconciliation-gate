@@ -1,21 +1,26 @@
-"""Open the three tables and give their rows by column. The rules are in docs/onboarding-ledgers.md."""
+"""Find the three tables in a folder by their columns. The rules are in docs/onboarding-files.md."""
 
 from __future__ import annotations
 
 import csv
 import io
+import re
 from collections import Counter
-from dataclasses import dataclass
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from itertools import islice
 from pathlib import Path
-from typing import Any
 
 from engine.schema import MAX_DATA_ROWS, MAX_FILE_BYTES
 
 from .catalogue import plain
 from .convert import UnreadableError
-from .reading import Problem, decode
+from .reading import HEADER_WITHIN, TO_XLSX, Problem, decode
+from .workbook import MERGED, SUFFIXES, Sheet, SheetReader, Workbook
 
 CONTRACTS, INVOICES, RECEIPTS = "contrats.csv", "factures.csv", "paiements.csv"
+ROLES = {CONTRACTS: "contrats", INVOICES: "factures", RECEIPTS: "paiements"}
 # column -> the header to show first, then the other headers accepted
 NEEDED: dict[str, dict[str, tuple[str, ...]]] = {
     CONTRACTS: {
@@ -57,72 +62,245 @@ OPTIONAL: dict[str, dict[str, tuple[str, ...]]] = {
 }
 
 
+_NUMBER = re.compile(r"(numerode|numero|no|nde|n)(?=facture|contrat|commande)")
+_TOTAL = re.compile(r"(sous)?tota(l|ux)(general|generaux)?(ht|ttc)?")
+_FIGURES = re.compile(r"-?[0-9][0-9 .,'\u2019\u00a0\u202f\u2009]*")
+_MALFORMED = "le fichier est mal formé, souvent à cause d'un guillemet jamais refermé"
+
+
+def heading(text: str) -> str:
+    """Compare headers without case, accents, spaces or punctuation. `N°`, `No` and `Numéro` are the same."""
+    return _NUMBER.sub("n", "".join(ch for ch in plain(text) if ch.isalnum()), count=1)
+
+
+NAMES = {
+    role: {heading(label): col for cols in (NEEDED, OPTIONAL) for col, labels in cols[role].items() for label in labels}
+    for role in NEEDED
+}
+
+
 @dataclass(slots=True)
 class Row:
-    file: str
+    file: str  # the role: CONTRACTS, INVOICES or RECEIPTS
     line: int
     cells: dict[str, str]
+    place: str = ""  # the file, and the sheet, as the client knows them
+    broken: dict[str, str] = field(default_factory=dict)  # column -> why its cell cannot be used
 
     def __getitem__(self, column: str) -> str:
         return self.cells.get(column, "").strip()
 
 
-def open_table(path: Path, problems: list[Problem], notes: list[str]) -> list[Row]:
-    def refuse(text: str, line: int | None = None) -> list[Row]:
-        problems.append(Problem(path.name, line, "", "", text))
-        return []
+@dataclass(slots=True)
+class Table:
+    """A CSV file or one sheet, and what its columns say of it."""
 
+    path: Path
+    sheet: Sheet | None = None
+    header: int = 0  # its line
+    roles: list[str] = field(default_factory=list)  # every needed column is there
+    lacks: dict[str, list[str]] = field(default_factory=dict)  # role -> needed columns that are not
+    why: str = ""  # it cannot be read at all
+
+    @property
+    def place(self) -> str:
+        shown = self.path.name + (f", feuille « {self.sheet.name} »" if self.sheet else "")
+        return "".join(ch if ch.isprintable() else "?" for ch in shown)
+
+    def looks_like(self, role: str) -> bool:
+        return role in self.lacks and len(self.lacks[role]) * 2 <= len(NEEDED[role])
+
+
+class _CsvReader:
+    """`csv.reader` with the separator that shows the most known headers, and lines of one length."""
+
+    broken: dict[int, str] = {}  # noqa: RUF012 - a CSV cell is always usable: never filled
+    width = 0
+
+    def __init__(self, path: Path) -> None:
+        text, self.note = decode(path.read_bytes())
+        if text is None:
+            raise UnreadableError(self.note or "le fichier n'est pas un texte lisible")
+        self.text = text
+        self.raw = self.cut(max(",;\t", key=self.score))
+
+    def cut(self, mark: str) -> Iterator[list[str]]:
+        return csv.reader(io.StringIO(self.text, newline=""), delimiter=mark)
+
+    def score(self, mark: str) -> int:
+        lines = ({heading(cell) for cell in cells} for cells in islice(self.cut(mark), HEADER_WITHIN))
+        return max((len(cells & names.keys()) for cells in lines for names in NAMES.values()), default=0)
+
+    @property
+    def line_num(self) -> int:
+        return int(getattr(self.raw, "line_num", 0))
+
+    def __iter__(self) -> _CsvReader:
+        return self
+
+    def __next__(self) -> list[str]:
+        cells = next(self.raw)
+        if self.width and len(cells) != self.width and any(cell.strip() for cell in cells):
+            raise UnreadableError(f"ligne {self.line_num} : {len(cells)} cases au lieu de {self.width}")
+        return cells
+
+
+_Reader = _CsvReader | SheetReader
+
+
+@contextmanager
+def _opened(path: Path) -> Iterator[list[tuple[Sheet | None, _Reader]]]:
+    """Each table of a file with its reader, or an UnreadableError."""
     if path.is_symlink() or not path.is_file():
-        excel = any(path.with_suffix(ext).exists() for ext in (".xlsx", ".xls"))
-        return refuse(
-            "fichier Excel trouvé ; dans Excel : Fichier > Enregistrer sous > CSV UTF-8"
-            if excel
-            else "fichier manquant"
-        )
+        raise UnreadableError("ce doit être un vrai fichier, pas un raccourci ni un dossier")
     if path.stat().st_size > MAX_FILE_BYTES:
-        return refuse("fichier trop gros (50 Mo au maximum)")
-    text, note = decode(path.read_bytes())
-    if text is None:
-        return refuse(note or "le fichier n'est pas un texte lisible")
-    if note:
-        notes.append(f"{path.name} : {note}")
-    names = {
-        plain(label): col for cols in (NEEDED, OPTIONAL) for col, labels in cols[path.name].items() for label in labels
-    }
-
-    def score(mark: str) -> int:
-        return sum(plain(cell) in names for cell in next(csv.reader(io.StringIO(text), delimiter=mark), []))
-
+        raise UnreadableError("fichier trop gros (50 Mo au maximum)")
     try:
-        return _rows(
-            path.name, csv.reader(io.StringIO(text, newline=""), delimiter=max(",;\t", key=score)), names, notes
-        )
-    except csv.Error:
-        return refuse("le fichier est mal formé, souvent à cause d'un guillemet jamais refermé")
+        if path.suffix.lower() in SUFFIXES:
+            with Workbook(path) as book:
+                yield [(sheet, SheetReader(book, sheet)) for sheet in book.sheets]
+        else:
+            yield [(None, _CsvReader(path))]
+    except csv.Error as exc:
+        raise UnreadableError(_MALFORMED) from exc
+
+
+def _filled(reader: _Reader) -> Iterator[list[str]]:
+    return (cells for cells in reader if reader.broken or any(cell.strip() for cell in cells))
+
+
+def _identify(table: Table, reader: _Reader) -> Table:
+    for cells in islice(_filled(reader), HEADER_WITHIN):
+        known = {heading(cell) for cell in cells}
+        for role, needed in NEEDED.items():
+            lacks = [labels[0] for labels in needed.values() if known.isdisjoint(map(heading, labels))]
+            if not lacks:
+                table.roles.append(role)
+            elif role not in table.lacks or len(lacks) < len(table.lacks[role]):
+                table.lacks[role] = lacks
+        if table.roles:
+            table.header = reader.line_num
+            break
+    return table
+
+
+def _tables(path: Path) -> list[Table]:
+    if path.suffix.lower() in TO_XLSX:
+        return [Table(path, why=TO_XLSX[path.suffix.lower()])]
+    try:
+        with _opened(path) as readers:
+            return [
+                Table(path, sheet, why="feuille masquée ; affichez-la si elle compte")
+                if sheet and sheet.hidden
+                else _identify(Table(path, sheet), reader)
+                for sheet, reader in readers
+            ]
     except UnreadableError as exc:
-        return refuse(str(exc))
+        return [Table(path, why=str(exc))]
 
 
-def _rows(file: str, reader: Any, names: dict[str, str], notes: list[str]) -> list[Row]:
-    header = [names.get(plain(cell), "") for cell in next(reader, [])]
-    twice = [c for c, n in Counter(header).items() if c and n > 1]
-    missing = [labels[0] for col, labels in NEEDED[file].items() if col not in header]
-    if twice:
+def find_tables(folder: Path, problems: list[Problem], notes: list[str]) -> dict[str, list[Row]]:
+    """The rows of each role. Every doubt about which table is which is a problem, never a choice."""
+    wanted = (".csv", *SUFFIXES, *TO_XLSX)
+    paths = sorted(p for p in folder.iterdir() if p.suffix.lower() in wanted and not p.name.startswith((".", "~$")))
+    tables = [table for path in paths for table in _tables(path)]
+    used: dict[str, Table] = {}
+    for role, title in ROLES.items():
+        fit = [t for t in tables if role in t.roles]
+        fitting = {t.path for t in fit}
+        named = [
+            t
+            for t in tables
+            if plain(t.path.stem) == title and t.path not in fitting and t.path.suffix.lower() not in TO_XLSX
+        ]
+        if named:
+            problems += [_refusal(t, role) for t in named]
+        elif len(fit) > 1:
+            both = " et ".join(t.place for t in fit)
+            problems.append(Problem(title, None, "", "", f"plusieurs tableaux possibles : {both} ; gardez-en un seul"))
+        elif not fit:
+            near = [t for t in tables if t.looks_like(role) and not t.roles] or [t for t in tables if t.why]
+            columns = ", ".join(labels[0] for labels in NEEDED[role].values())
+            problems.append(Problem(title, None, "", "", f"tableau introuvable ; il faut les colonnes : {columns}"))
+            problems += [_refusal(t, role) for t in near]
+        elif len(fit[0].roles) > 1:
+            problems.append(Problem(fit[0].place, None, "", "", "ce tableau mélange deux rôles ; séparez-les"))
+        else:
+            used[role] = fit[0]
+    if problems:
+        problems[:] = dict.fromkeys(problems)  # one file can be the answer for two roles
+        return {}
+    rows = {role: _load(table, role, problems, notes) for role, table in used.items()}
+    for table in tables:
+        if not table.roles:
+            close = min((r for r in ROLES if table.looks_like(r)), key=lambda r: len(table.lacks[r]), default=None)
+            lacks = f"ressemble aux {ROLES[close]}, sans : {', '.join(table.lacks[close])}" if close else ""
+            notes.append(f"non utilisé : {table.place} ({table.why or lacks or 'autres colonnes'})")
+    return rows
+
+
+def _refusal(table: Table, role: str) -> Problem:
+    lacks = table.lacks.get(role)
+    empty = "le fichier ne contient aucune ligne ; remplissez-le avant de continuer"
+    return Problem(
+        table.place,
+        None,
+        "",
+        "",
+        table.why or (f"colonne(s) manquante(s) : {', '.join(lacks)}" if lacks else empty),
+    )
+
+
+def _load(table: Table, role: str, problems: list[Problem], notes: list[str]) -> list[Row]:
+    said: list[str] = []
+    try:
+        with _opened(table.path) as readers:
+            reader = next(reader for sheet, reader in readers if sheet == table.sheet)
+            rows = _rows(table, role, reader, said)
+    except UnreadableError as exc:
+        problems.append(Problem(table.place, None, "", "", str(exc)))
+        return []
+    notes.append(f"{ROLES[role]} : {table.place}, {len(rows)} ligne(s)")
+    notes += [f"{table.place} : {text}" for text in said]
+    return rows
+
+
+def _is_total(cells: list[str]) -> bool:
+    """`Total` and numbers only. A real line has at least a date or a currency."""
+    texts = [cell.strip() for cell in cells if cell.strip() and not _FIGURES.fullmatch(cell.strip())]
+    return len(texts) == 1 and _TOTAL.fullmatch(heading(texts[0])) is not None
+
+
+def _rows(table: Table, role: str, reader: _Reader, said: list[str]) -> list[Row]:
+    header: list[str] = []
+    while reader.line_num != table.header:
+        header = [NAMES[role].get(heading(cell), "") for cell in next(reader)]
+    if any(n > 1 for c, n in Counter(header).items() if c):
         raise UnreadableError("deux colonnes donnent la même information")
-    if missing:
-        raise UnreadableError(f"colonne(s) manquante(s) : {', '.join(missing)}")
     if "" in header:
-        notes.append(f"{file} : {header.count('')} colonne(s) ignorée(s)")
+        said.append(f"{header.count('')} colonne(s) ignorée(s)")
+    if isinstance(reader, _CsvReader) and reader.note:
+        said.append(reader.note)
+    reader.width = len(header)
     rows: list[Row] = []
-    for cells in reader:
-        line = reader.line_num
-        if not any(cell.strip() for cell in cells):
+    totals: list[int] = []
+    for cells in _filled(reader):
+        if _is_total(cells):
+            totals.append(reader.line_num)
             continue
-        if len(cells) != len(header):
-            raise UnreadableError(f"ligne {line} : {len(cells)} cases au lieu de {len(header)}")
         if len(rows) >= MAX_DATA_ROWS:
             raise UnreadableError("trop de lignes (250 000 au maximum)")
-        rows.append(Row(file, line, {col: cell for col, cell in zip(header, cells, strict=True) if col}))
+        used = {col: cell for col, cell in zip(header, cells, strict=True) if col}
+        broken = {header[i]: why for i, why in reader.broken.items() if i < len(header) and header[i]}
+        rows.append(Row(role, reader.line_num, used, table.place, broken))
+    if isinstance(reader, SheetReader):
+        known = {i for i, col in enumerate(header) if col}
+        for at, column in reader.under_merge([row.line for row in rows], known):
+            rows[at].broken[header[column]] = MERGED
+        if reader.cells.hidden:
+            said.append(f"{reader.cells.hidden} ligne(s) masquée(s) dans Excel, lue(s) comme les autres")
+    if totals:
+        said.append(f"ligne(s) de total ignorée(s) : {', '.join(map(str, totals))}")
     if not rows:
         raise UnreadableError("le fichier ne contient aucune ligne ; remplissez-le avant de continuer")
     return rows

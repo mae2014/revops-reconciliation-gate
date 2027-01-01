@@ -378,7 +378,6 @@ def test_shared_columns_come_in_pairs():
     ("change", "text"),
     [
         (lambda p: p.unlink(), "fichier manquant"),
-        (lambda p: p.rename(p.with_suffix(".xlsx")), "fichier Excel trouvé"),
         (lambda p: p.write_bytes(b"PK\x03\x04rest"), "classeur Excel renommé"),
         (lambda p: p.write_bytes(b""), "le fichier est vide"),
         (lambda p: p.write_bytes(b"a\x00b"), "pas un texte lisible"),

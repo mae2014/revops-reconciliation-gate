@@ -20,7 +20,7 @@ from .aside import CREDIT_NOTE, Links, cited, folded
 from .catalogue import plain
 from .convert import UnreadableError
 from .reading import Problem
-from .tables import CONTRACTS, INVOICES, NEEDED, OPTIONAL, RECEIPTS, Row, open_table
+from .tables import CONTRACTS, INVOICES, NEEDED, OPTIONAL, RECEIPTS, Row, find_tables
 
 DATES = {CONTRACTS: ("due",), INVOICES: ("date", "due", "period"), RECEIPTS: ("date", "certificate")}
 TRIGGERS: dict[str, Trigger] = {
@@ -44,7 +44,7 @@ T = TypeVar("T")
 
 @dataclass(frozen=True, slots=True)
 class Split:
-    line: int
+    place: str
     customer: str
     parts: tuple[tuple[str, Money], ...]
     left: Money
@@ -55,10 +55,10 @@ class Aside:
     """What a partial control leaves out, and how much that is."""
 
     out: list[str] = field(default_factory=list)  # customers taken out of the control
-    unknown: list[str] = field(default_factory=list)  # those of them that contrats.csv does not know
+    unknown: list[str] = field(default_factory=list)  # those of them that no contract names
     suspended: list[str] = field(default_factory=list)  # customers in the control that nobody may remind
     everyone: bool = False  # a receipt could come from anyone
-    used: dict[str, tuple[int, int]] = field(default_factory=dict)  # file -> lines used, lines read
+    used: dict[str, tuple[int, int]] = field(default_factory=dict)  # table -> lines used, lines read
     amounts: list[Money] = field(default_factory=list)  # contract lines taken out that could be read
     unpriced: int = 0  # contract lines taken out whose amount could not
 
@@ -101,6 +101,10 @@ def money(raw: str, code: str) -> Money:
         text = re.sub(r"[.,]0{1,2}$", "", convert.amount(text))
     else:
         text = convert.amount(text)
+    if len(text.partition(".")[2].rstrip("0")) > MINOR_UNITS[code]:
+        raise UnreadableError(
+            f"trop de décimales pour {code} ; Excel affiche un arrondi : utilisez la fonction ARRONDI"
+        )
     try:
         return Money.from_text(re.sub(r"^(-?)0+(?=[0-9])", r"\1", text), code)
     except ValueError as exc:
@@ -142,6 +146,8 @@ class _Reader:
     def each(self, rows: Iterable[Row], build: Callable[[Row], None]) -> None:
         for row in rows:
             try:
+                if row.broken:
+                    raise _BadCellError(*next(iter(row.broken.items())))
                 build(row)
             except _BadCellError as exc:
                 self.report(row, exc.column, exc.text)
@@ -151,7 +157,7 @@ class _Reader:
     def report(self, row: Row, column: str, text: str) -> None:
         self.wrong.append(row)
         label = {**NEEDED[row.file], **OPTIONAL[row.file]}.get(column, ("",))[0]
-        self.out.problems.append(Problem(row.file, row.line, label, row[column] if column else "", text))
+        self.out.problems.append(Problem(row.place, row.line, label, row[column] if column else "", text))
 
 
 # ---- The books -----------------------------------------------------------------------------------------
@@ -198,7 +204,7 @@ class _Desk:
         if key not in self.seen:
             self.seen[key] = row.line
             return False
-        self.out.notes.append(f"{row.file} : ligne {row.line} identique à la ligne {self.seen[key]}")
+        self.out.notes.append(f"{row.place} : ligne {row.line} identique à la ligne {self.seen[key]}")
         return True
 
     # -- contracts
@@ -229,7 +235,7 @@ class _Desk:
         if hit is None:
             if "prix" in plain(note) or "remise" in plain(note):
                 raise _BadCellError("note", "écrivez : nouveau prix 5600000 (OK direction) ou (à valider)")
-            self.unread[row.file].append(row.line)
+            self.unread[row.place].append(row.line)
             return
         state = plain(hit[2])
         if state.startswith(("ok", "accord", "approuv", "valide")):
@@ -257,11 +263,11 @@ class _Desk:
         if self.pasted(row, folded(name), customer, issued, net, tax, due, contract, row["period"], note):
             return
         if not self.dues.get(contract):
-            raise _BadCellError("contract", "ce contrat n'est pas dans contrats.csv")
+            raise _BadCellError("contract", "ce contrat n'est pas dans vos contrats")
         if note and not void and not _REPLACES.fullmatch(note):
             if any(word in plain(note) for word in ("annul", "avoir", "remise")):
                 raise _BadCellError("note", "écrivez : annulée, ou avoir sur FAC-028 avec des montants négatifs")
-            self.unread[row.file].append(row.line)
+            self.unread[row.place].append(row.line)
         head = Invoice(name, customer, issued, due, net.currency, void)
         if self.invoices.setdefault(folded(name), head) != head:
             raise _BadCellError(
@@ -347,7 +353,7 @@ class _Desk:
         if plain(self.number(row, "mode")) in MOBILE and not row["fee"]:
             raise _BadCellError("fee", "paiement mobile : indiquez les frais, ou 0 s'il n'y en a pas")
         fee, withheld = self.read.blank_money(row, "fee", net), self.read.blank_money(row, "withheld", net)
-        key = f"paiements.csv ligne {row.line}"
+        key = f"{row.place} ligne {row.line}"
         payment = Payment(key, customer, paid_on, net.add(fee), fee, status, withheld)
         named = cited(row["label"], self.invoices)
         if withheld.amount and len(named) != 1:
@@ -379,7 +385,7 @@ class _Desk:
             for _, amount in plan:
                 rest = rest.subtract(amount)
             parts = tuple((self.invoices[key].key, amount) for key, amount in plan)
-            self.out.splits.append(Split(row.line, self.names[payment.customer_id], parts, rest))
+            self.out.splits.append(Split(f"{row.place} ligne {row.line}", self.names[payment.customer_id], parts, rest))
 
     def plan(self, payment: Payment, named: list[str], left: dict[str, Money]) -> list[tuple[str, Money]]:
         """What the label lets us say, and nothing more."""
@@ -452,11 +458,13 @@ def _books(rows: dict[str, list[Row]], out: Ledgers, reader: _Reader, desk: _Des
 
 
 def _receipts(rows: list[Row], out: Ledgers, reader: _Reader, desk: _Desk) -> None:
-    blank = sum(not r["amount"] for r in rows)
+    blank = sum(not (r["amount"] or r.broken) for r in rows)
     if blank:
-        out.notes.append(f"{RECEIPTS} : {blank} ligne(s) sans montant reçu, ignorée(s)")
+        out.notes.append(f"{rows[0].place} : {blank} ligne(s) sans montant reçu, ignorée(s)")
     dated: list[tuple[date, int, Row]] = []
-    reader.each((r for r in rows if r["amount"]), lambda r: dated.append((reader.day(r, "date"), r.line, r)))
+    reader.each(
+        (r for r in rows if r["amount"] or r.broken), lambda r: dated.append((reader.day(r, "date"), r.line, r))
+    )
     left = desk.open_amounts()
     reader.each((r for _, _, r in sorted(dated, key=lambda d: d[:2])), lambda r: desk.receipt(r, left))
 
@@ -520,7 +528,7 @@ class _Control:
         found.everyone = any(not links.touched(row) for row in wrong)
         for file, rows in self.rows.items():
             used = len(kept[file]) - (len(wrong) if file == RECEIPTS else 0)
-            found.used[file] = (used, len(rows))
+            found.used[rows[0].place] = (used, len(rows))
         for row in {tuple(r.cells.items()): r for r in self.rows[CONTRACTS] if self.gone(r)}.values():
             try:
                 found.amounts.append(money(row["net"], currency(row["currency"])))
@@ -531,7 +539,12 @@ class _Control:
 
 def read(folder: Path, cutoff: date, order: str | None, delay: int) -> Ledgers:
     out = Ledgers()
-    rows = {file: open_table(folder / file, out.problems, out.notes) for file in NEEDED}
+    rows = find_tables(folder, out.problems, out.notes)
+    for file, columns in DATES.items():
+        for column in columns:
+            if convert.swapped(r[column] for r in rows.get(file, [])):
+                label = {**NEEDED[file], **OPTIONAL[file]}[column][0]
+                out.problems.append(Problem(rows[file][0].place, None, label, "", convert.SWAPPED))
     if out.problems:
         return out
     orders = {f: order or convert.day_order(r[c] for r in rows[f] for c in DATES[f]) for f in NEEDED}

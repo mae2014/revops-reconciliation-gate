@@ -112,8 +112,8 @@ def test_the_untidy_tables_give_the_same_answers_as_the_tidy_records():
     assert renamed == answers(clean)
     assert len(renamed) == 22
     assert [
-        (s.line, [(i, a.to_wire()["amount"]) for i, a in s.parts], s.left.to_wire()["amount"]) for s in out.splits
-    ] == [(35, [("FAC-036", "1431000"), ("FAC-037", "954000")], "115000")]
+        (s.place, [(i, a.to_wire()["amount"]) for i, a in s.parts], s.left.to_wire()["amount"]) for s in out.splits
+    ] == [("paiements.csv ligne 35", [("FAC-036", "1431000"), ("FAC-037", "954000")], "115000")]
 
 
 def sorted_dues(records):
@@ -473,9 +473,11 @@ def test_files_of_the_wrong_shape(look, tmp_path, monkeypatch):
         (tmp_path / name).unlink()
     (tmp_path / "factures.xlsx").touch()
     (tmp_path / "paiements.csv").symlink_to(contracts)
-    texts = [p.text for p in ledgers.read(tmp_path, CUTOFF, None, 5).problems]
-    assert texts[0] == texts[2] == "fichier manquant"
-    assert "Excel trouvé" in texts[1]
+    problems = ledgers.read(tmp_path, CUTOFF, None, 5).problems
+    assert [p.file for p in problems] == ["contrats", "factures.xlsx", "paiements.csv"]
+    assert "tableau introuvable" in problems[0].text
+    assert "classeur abîmé" in problems[1].text
+    assert "pas un raccourci" in problems[2].text
 
 
 def test_a_windows_export_is_read_and_announced(look, tmp_path):

@@ -87,7 +87,7 @@ enregistrez, puis appuyez sur Entrée pour réessayer.
 | deux lectures possibles : 1234 ou 1,234 | Écrivez `1234,00`. L'outil ne devine jamais un montant |
 | impossible de savoir si le jour ou le mois vient en premier | La fenêtre vous pose la question : répondez 1 ou 2 |
 | un fichier est ouvert ou protégé | Fermez-le dans Excel, puis réessayez |
-| fichier Excel trouvé | Dans Excel : Fichier > Enregistrer sous > CSV UTF-8 |
+| ancien format Excel | Dans Excel : Fichier > Enregistrer sous > Classeur Excel (.xlsx) |
 | référence introuvable | Ajoutez la ligne manquante dans l'autre fichier, ou corrigez la référence |
 | il manque le taux | Ajoutez le taux de ce jour. L'outil ne prend jamais celui de la veille à votre place |
 
