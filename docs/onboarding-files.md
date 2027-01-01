@@ -19,6 +19,9 @@ Status: candidate, tried on invented data only. This page covers the files thems
 For `verifier` and `rapport`, files keep their fixed names, as `.csv` or `.xlsx`. In a workbook, the sheet is the one that has the
 needed columns.
 
+These are the only headers that the commands know. The installed application also proposes columns under other titles, and a person
+confirms them: see [local-app.md](local-app.md).
+
 ## What a cell of a workbook says
 
 | Cell | Read as |

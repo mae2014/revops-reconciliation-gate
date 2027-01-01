@@ -157,10 +157,9 @@ def test_an_unknown_header_is_chosen_once_and_kept(gate, folder, tmp_path):
     gate.look()
     bank = next(t for t in gate.view["tableaux"] if t["role"] == RECEIPTS)
     assert bank["reconnu"] is False
-    assert "amount" not in bank["choix"]
-    given = picks(gate.view)
-    given[RECEIPTS]["amount"] = next(h["position"] for h in bank["entetes"] if h["titre"] == "Somme")
-    gate.confirm(given)
+    assert bank["proposes"] == ["amount"]
+    assert bank["choix"]["amount"] == next(h["position"] for h in bank["entetes"] if h["titre"] == "Somme")
+    gate.confirm(picks(gate.view))
     gate.look()
     assert found(gate.view)["remind.partly_paid"] == (1, ["600 XAF"])
     later = Gate(Settings.load(tmp_path / "memoire" / "reglages.json"), lambda: TODAY)

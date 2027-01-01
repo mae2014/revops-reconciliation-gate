@@ -11,9 +11,28 @@ from pathlib import Path
 from typing import Any
 
 from onboarding import convert, ledgers
+from onboarding.catalogue import plain
 from onboarding.convert import UnreadableError
 from onboarding.reading import HEADER_WITHIN, Problem
-from onboarding.tables import NAMES, NEEDED, OPTIONAL, ROLES, Table, choose, files, heading, survey
+from onboarding.suggest import ambiguous_currency, suggest
+from onboarding.tables import (
+    AFTER_ISSUE,
+    CONTRACTS,
+    INVOICES,
+    KNOWN,
+    NAMES,
+    NEEDED,
+    OPTIONAL,
+    RECEIPTS,
+    ROLES,
+    SAME_FOR_ALL,
+    Chosen,
+    Table,
+    choose,
+    files,
+    heading,
+    survey,
+)
 from rrg_workspace.__main__ import shown
 from rrg_workspace.money import SUPPORTED_CURRENCIES, Money
 
@@ -133,38 +152,26 @@ class Gate:
     def confirm(self, given: dict[str, dict[str, str]]) -> None:
         """`given`: role -> column -> position of its header in the table shown for this role."""
         with self._change():
-            columns = {**self.choices.columns, **{role: self._columns(role, picks) for role, picks in given.items()}}
+            old = self.choices
+            columns, fixed, places = dict(old.columns), dict(old.fixed), dict(old.places)
+            for role, picks in given.items():
+                table = self._table_of(role)
+                fixed[role] = _same_for_all(role, picks)
+                columns[role] = _columns(role, table, {c: p for c, p in picks.items() if c not in fixed[role]})
+                places[role] = table.place
             problems: list[Problem] = []
-            used = choose(survey(self._path(), columns), problems)
-            self.choices.columns = columns
-            self.choices.confirmed = {} if problems else _fingerprint(used, columns)
+            chosen = Chosen(columns, fixed, places)
+            used = choose(survey(self._path(), chosen), problems)
+            old.columns, old.fixed, old.places = columns, fixed, places
+            old.confirmed = {} if problems else _fingerprint(used, chosen)
 
-    def _columns(self, role: str, picks: dict[str, str]) -> dict[str, str]:
+    def _table_of(self, role: str) -> Table:
         if role not in NEEDED:
             raise RefusedError("tableau inconnu")
-        table = self._shown(role)
+        table = self._shown().get(role)
         if table is None:
             raise RefusedError("ce tableau n'est plus là ; relisez le dossier")
-        header = _header(table, role)[1]
-        wanted: dict[int, str] = {}
-        for column, position in picks.items():
-            if column not in {**NEEDED[role], **OPTIONAL[role]}:
-                raise RefusedError("colonne inconnue")
-            if position == "":
-                continue
-            if not position.isdecimal() or int(position) >= len(header) or not heading(header[int(position)]):
-                raise RefusedError("colonne inconnue")
-            if int(position) in wanted:
-                raise RefusedError(f"« {header[int(position)].strip()} » est choisie deux fois")
-            wanted[int(position)] = column
-        chosen: dict[str, str] = {}
-        for at, cell in enumerate(header):
-            name = heading(cell)
-            if name in chosen and chosen[name] != wanted.get(at, ""):
-                raise RefusedError(f"deux colonnes s'appellent « {cell.strip()} » ; renommez-en une dans votre fichier")
-            if name:
-                chosen[name] = wanted.get(at, "")
-        return {name: column for name, column in chosen.items() if NAMES[role].get(name, "") != column}
+        return table
 
     def set_up(self, day: str, order: str | None, delay: str, limits: dict[str, str]) -> None:
         if order not in ORDERS:
@@ -225,7 +232,11 @@ class Gate:
             return
         here = tuple((path.name, stat.st_size, stat.st_mtime_ns) for path in paths for stat in (path.stat(),))
         choices = self.choices
-        now = (here, repr((choices.columns, choices.confirmed, choices.order, choices.delay)), self._day())
+        now = (
+            here,
+            repr((choices.columns, choices.fixed, choices.confirmed, choices.order, choices.delay)),
+            self._day(),
+        )
         stable, self.seen = here == self.seen, here
         if not self.asked and (now == self.done or not stable):
             return
@@ -240,11 +251,12 @@ class Gate:
 
     def _control(self, folder: Path, choices: FolderChoices) -> None:
         self.result, self.refused = None, []
-        self.tables = survey(folder, choices.columns)
+        chosen = _chosen(choices)
+        self.tables = survey(folder, chosen)
         used = choose(self.tables, self.refused)
-        if self.refused or not (self.example or choices.confirmed == _fingerprint(used, choices.columns)):
+        if self.refused or not (self.example or choices.confirmed == _fingerprint(used, chosen)):
             return
-        read = ledgers.read(folder, self._day(), choices.order, choices.delay, choices.columns)
+        read = ledgers.read(folder, self._day(), choices.order, choices.delay, chosen)
         self.result = examine(read, self._day())
         if read.records is None:
             return  # nothing was controlled: nothing has gone
@@ -260,21 +272,25 @@ class Gate:
 
     # -- the view
 
-    def _shown(self, role: str) -> Table | None:
-        """The table that has this role, or the one that could."""
-        fit = [table for table in self.tables if role in table.roles]
+    def _shown(self) -> dict[str, Table]:
+        """The table that has each role, or the one that could: each table once, the surest first."""
+        found = {role: next((t for t in self.tables if role in t.roles), None) for role in ROLES}
+        kept = {role: table for role, table in found.items() if table}
         free = [table for table in self.tables if table.first and not table.roles]
-        near = [
-            t for t in free if t.looks_like(role) or len(list(filter(None, _header(t, role)[1]))) >= len(NEEDED[role])
-        ]
-        return fit[0] if fit else min(near, key=lambda table: len(table.lacks[role]), default=None)
+        fits = [(_likeness(t, role), at, role) for at, t in enumerate(free) for role in ROLES if role not in kept]
+        taken: set[int] = set()
+        for score, at, role in sorted(fits, key=lambda fit: (-fit[0], fit[1])):
+            if score * 2 >= len(NEEDED[role]) and role not in kept and at not in taken:
+                kept[role] = free[at]
+                taken.add(at)
+        return kept
 
     def _project(self, choices: FolderChoices) -> dict[str, Any]:
-        folder = self._path()
+        folder, shown_tables = self._path(), self._shown()
         view: dict[str, Any] = {
             "dossier": {"nom": folder.name, "chemin": "" if self.example else str(folder), "exemple": self.example},
             "date": self._day().isoformat(),
-            "tableaux": [self._table(role, choices) for role in ROLES],
+            "tableaux": _one_currency([_table(role, shown_tables.get(role), choices) for role in ROLES]),
             "refus": [_problem(problem) for problem in self.refused],
             "reglages": {
                 "date": choices.day or "",
@@ -319,30 +335,134 @@ class Gate:
         found |= {payment.gross.currency for payment in records.cash.payments} if records else set()
         return sorted(found | set(choices.limits))
 
-    def _table(self, role: str, choices: FolderChoices) -> dict[str, Any]:
-        table = self._shown(role)
-        needs = [
-            {"colonne": column, "libelle": labels[0], "obligatoire": column in NEEDED[role]}
-            for columns in (NEEDED, OPTIONAL)
-            for column, labels in columns[role].items()
-        ]
-        shown_as = {"role": role, "titre": ROLES[role].capitalize(), "besoins": needs}
-        if table is None:
-            return {**shown_as, "place": "", "reconnu": False, "entetes": [], "choix": {}}
-        at, header = _header(table, role)
-        names = {**NAMES[role], **choices.columns.get(role, {})}
-        below = [cells for _, cells in table.first[at + 1 : at + 4]]
-        return {
-            **shown_as,
-            "place": table.place,
-            "reconnu": role in table.roles,
-            "entetes": [
-                {"position": str(i), "titre": " ".join(cell.split()), "exemples": [c[i] for c in below if i < len(c)]}
-                for i, cell in enumerate(header)
-                if heading(cell)
-            ],
-            "choix": {names[heading(cell)]: str(i) for i, cell in enumerate(header) if names.get(heading(cell))},
+
+def _table(role: str, table: Table | None, choices: FolderChoices) -> dict[str, Any]:
+    needs = [
+        {
+            "colonne": column,
+            "libelle": labels[0],
+            "obligatoire": column in NEEDED[role],
+            "pour_tous": [[f"={value}", _said(column, value)] for value in SAME_FOR_ALL[role].get(column, ())],
         }
+        for columns in (NEEDED, OPTIONAL)
+        for column, labels in columns[role].items()
+    ]
+    shown_as = {"role": role, "titre": ROLES[role].capitalize(), "besoins": needs}
+    if table is None:
+        return {**shown_as, "place": "", "reconnu": False, "entetes": [], "choix": {}, "proposes": [], "fcfa": False}
+    at, header = _header(table, role)
+    below = [cells for _, cells in table.first[at + 1 :]]
+    known = _known(role, header, _chosen(choices))
+    fixed = _chosen(choices).values(role, table.place)
+    proposed: dict[str, str] = {}
+    vague = False
+    if role not in table.roles or not choices.confirmed:
+        columns = [[row[i] for row in below if i < len(row)] for i in range(len(header))]
+        doubtful = [i for i, cells in enumerate(columns) if ambiguous_currency(cells)]
+        vague = known["currency"] in doubtful if "currency" in known else "currency" not in fixed and bool(doubtful)
+        proposed = {c: str(i) for c, i in suggest(role, header, below, {**known, **dict.fromkeys(fixed, -1)}).items()}
+        proposed |= {c: f"={v}" for c, v in PROPOSED[role].items() if c not in {**known, **fixed, **proposed}}
+    picks = {c: str(i) for c, i in known.items() if not (vague and c == "currency")}
+    return {
+        **shown_as,
+        "place": table.place,
+        "reconnu": role in table.roles,
+        "entetes": [
+            {
+                "position": str(i),
+                "titre": " ".join(cell.split()),
+                "exemples": [c[i] for c in below[:SHOWN_SAMPLES] if i < len(c)],
+            }
+            for i, cell in enumerate(header)
+            if heading(cell)
+        ],
+        "choix": {**picks, **{c: f"={v}" for c, v in fixed.items()}, **proposed},
+        "proposes": sorted(proposed),
+        "fcfa": vague,
+    }
+
+
+def _one_currency(tables: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A table without a currency most likely has the one that all the others show."""
+    seen = set()
+    for table in tables:
+        pick = table["choix"].get("currency", "")
+        cells = [pick[1:]] if pick.startswith("=") else []
+        cells += [cell for head in table["entetes"] if head["position"] == pick for cell in head["exemples"]]
+        seen |= {cell.strip().upper() for cell in cells if cell.strip()}
+    if len(seen) == 1 and seen <= set(SAME_FOR_ALL[RECEIPTS]["currency"]) and not any(t["fcfa"] for t in tables):
+        for table in tables:
+            if table["place"] and "currency" not in table["choix"]:
+                table["choix"]["currency"] = f"={min(seen)}"
+                table["proposes"] = sorted([*table["proposes"], "currency"])
+    return tables
+
+
+# What most such tables mean when the column is not there. Shown as a proposal, and confirmed like the rest.
+PROPOSED = {CONTRACTS: {"trigger": "à date"}, INVOICES: {}, RECEIPTS: {"mode": "VIR"}}
+SHOWN_SAMPLES = 3
+SENTENCES = {
+    "à date": "Toujours à la date prévue",
+    "à la livraison": "Toujours à la livraison",
+    "à l'étape": "Toujours à la fin d'une étape",
+    "0": "Pas de TVA sur ces factures",
+    "VIR": "Jamais de paiement mobile",
+}
+
+
+def _said(column: str, value: str) -> str:
+    if value.startswith(AFTER_ISSUE):
+        return f"{value[1:]} jours après la facture" if value[1:] != "0" else "Le jour de la facture"
+    return f"{value} pour toutes les lignes" if column == "currency" else SENTENCES[value]
+
+
+def _chosen(choices: FolderChoices) -> Chosen:
+    return Chosen(choices.columns, choices.fixed, choices.places)
+
+
+def _known(role: str, header: list[str], chosen: Chosen) -> dict[str, int]:
+    names = chosen.names(role)
+    return {names[heading(cell)]: i for i, cell in enumerate(header) if names.get(heading(cell))}
+
+
+def _likeness(table: Table, role: str) -> float:
+    """How many needs its columns cover, known or proposed. Its own name settles a tie."""
+    at, header = _header(table, role)
+    known = _known(role, header, KNOWN)
+    covered = {*known, *suggest(role, header, [cells for _, cells in table.first[at + 1 :]], known)}
+    covered |= {column for column in PROPOSED[role] if len(covered) > 1}
+    return len(covered & NEEDED[role].keys()) + (0.5 if ROLES[role][:-1] in plain(table.place) else 0)
+
+
+def _same_for_all(role: str, picks: dict[str, str]) -> dict[str, str]:
+    """`=value`: one answer for the whole table, among those offered."""
+    found = {column: pick[1:] for column, pick in picks.items() if pick.startswith("=")}
+    if any(value not in SAME_FOR_ALL[role].get(column, ()) for column, value in found.items()):
+        raise RefusedError("réponse inconnue")
+    return found
+
+
+def _columns(role: str, table: Table, picks: dict[str, str]) -> dict[str, str]:
+    header = _header(table, role)[1]
+    wanted: dict[int, str] = {}
+    for column, position in picks.items():
+        if column not in {**NEEDED[role], **OPTIONAL[role]}:
+            raise RefusedError("colonne inconnue")
+        if position == "":
+            continue
+        if not position.isdecimal() or int(position) >= len(header) or not heading(header[int(position)]):
+            raise RefusedError("colonne inconnue")
+        if int(position) in wanted:
+            raise RefusedError(f"« {header[int(position)].strip()} » est choisie deux fois")
+        wanted[int(position)] = column
+    chosen: dict[str, str] = {}
+    for at, cell in enumerate(header):
+        name = heading(cell)
+        if name in chosen and chosen[name] != wanted.get(at, ""):
+            raise RefusedError(f"deux colonnes s'appellent « {cell.strip()} » ; renommez-en une dans votre fichier")
+        if name:
+            chosen[name] = wanted.get(at, "")
+    return {name: column for name, column in chosen.items() if NAMES[role].get(name, "") != column}
 
 
 def _header(table: Table, role: str) -> tuple[int, list[str]]:
@@ -354,11 +474,11 @@ def _header(table: Table, role: str) -> tuple[int, list[str]]:
     return at, lines[at][1]
 
 
-def _fingerprint(used: dict[str, Table], columns: dict[str, dict[str, str]]) -> dict[str, list[Any]]:
+def _fingerprint(used: dict[str, Table], chosen: Chosen) -> dict[str, list[Any]]:
     """What the person confirmed: which table, and which header for which need."""
     found: dict[str, list[Any]] = {}
     for role, table in used.items():
-        names = {**NAMES[role], **columns.get(role, {})}
+        names = chosen.names(role)
         pairs = [[name, names[name]] for name in map(heading, _header(table, role)[1]) if names.get(name)]
         found[role] = [table.place, pairs]
     return found

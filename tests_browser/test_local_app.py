@@ -66,8 +66,9 @@ def app(tmp_path: Path, folder: Path, monkeypatch: Any) -> Iterator[Server]:
 def result(page: Any, app: Server) -> Any:
     page.goto(app.address)
     page.click("text=Choisir le dossier")
-    page.wait_for_selector("text=Il manque une information")
-    page.get_by_label("Crédit").select_option(label="Somme")
+    page.wait_for_selector("text=Gate a bien compris")
+    assert page.locator(".need.miss").count() == 0
+    assert page.locator(".need .fresh").count() == 1  # the header it did not know
     page.click("text=Lancer le contrôle")
     page.wait_for_selector(".decide")
     return page
@@ -88,6 +89,31 @@ def test_from_a_folder_to_a_finding(result: Any, app: Server) -> None:
     page.fill("#recherche", "rien de tel")
     assert "Aucun constat" in page.inner_text(".reg-d")
     assert page.errors == []
+
+
+def test_fcfa_is_asked_once_for_the_three_tables(page: Any, app: Server, folder: Path) -> None:
+    for path in folder.iterdir():
+        path.write_text(path.read_text(encoding="utf-8").replace(";XAF;", ";FCFA;"), "utf-8")
+    page.goto(app.address)
+    page.click("text=Choisir le dossier")
+    page.wait_for_selector("text=Il manque une information")
+    assert page.locator(".need.miss").count() == 3
+    assert "Vos lignes disent FCFA" in page.inner_text("main")
+    page.get_by_label("Devise").first.select_option(label="XAF pour toutes les lignes")
+    assert page.locator(".need.miss").count() == 0
+    assert "Gate a bien compris" in page.inner_text("h2")
+    page.click("text=Lancer le contrôle")
+    page.wait_for_selector(".causes")
+    assert page.errors == []
+
+
+def test_what_was_recognised_is_folded_and_can_be_changed(page: Any, app: Server) -> None:
+    page.goto(app.address)
+    page.click("text=Choisir le dossier")
+    page.wait_for_selector("text=Gate a bien compris")
+    assert page.locator(".need:visible").count() == 1
+    page.click("summary >> nth=0")
+    assert page.locator(".need:visible").count() == 9
 
 
 def test_a_threshold_and_a_mistake_in_the_settings(result: Any) -> None:

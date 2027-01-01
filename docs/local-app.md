@@ -22,7 +22,13 @@ keeps what it remembers.
 
 1. **Choose a folder.** The computer's own window opens. Nothing is copied: files are read where they are.
 2. **Confirm the columns, once.** For each table, the application shows its place, the column used for each need and up to three
-   values of it. A needed column that is not recognised is chosen from the table's other columns. Nothing is controlled before this.
+   values of it. Nothing is controlled before this. When a header is not one of the known ones, Gate **proposes** the column: from
+   its title (French or English words), and only if the cells below look like it; or because it is the only column of this shape.
+   A proposal is marked as such, and becomes true when the person confirms. A title that could mean an amount with tax is never
+   proposed for an amount without. What stays in red has no safe answer.
+   When the column does not exist, one answer can be given for every line: the currency, what makes an amount billable, no VAT, the
+   days to pay, no mobile payment. This answer is for this table only and is repeated with the result. `FCFA` names two currencies,
+   so Gate asks which one, once.
    The choice is kept for this folder. It is asked again when a file, a sheet or a used header changes.
 3. **See the result.** It is computed on the day of today, or on the date chosen in the settings.
 4. **It follows the files.** The folder is looked at every two seconds. When a file changed and has stayed the same for one more

@@ -290,7 +290,7 @@
   // ---- The columns
   function columns() {
     const ready = view.etape !== "tableaux";
-    const picks = {};
+    const picks = {}, currencies = [];
     const blocks = view.tableaux.map((t) => {
       if (!t.place) return card(t.titre, null, el("p", {}, `Aucun tableau ne ressemble à vos ${t.titre.toLowerCase()}. Ajoutez le fichier dans le dossier : Gate le verra.`));
       picks[t.role] = {};
@@ -298,19 +298,36 @@
         const id = `c-${t.role}-${need.colonne}`.replace(/\W/g, "-");
         const example = el("span", { class: "ex" });
         const pick = el("select", { class: "field", id }, el("option", { value: "" }, need.obligatoire ? "À choisir" : "Aucune"),
-          t.entetes.map((h) => el("option", { value: h.position, selected: t.choix[need.colonne] === h.position }, h.titre)));
+          t.entetes.map((h) => el("option", { value: h.position, selected: t.choix[need.colonne] === h.position }, h.titre)),
+          need.pour_tous.length ? el("optgroup", { label: "Pas de colonne : la même réponse partout" }, need.pour_tous.map(([value, text]) => el("option", { value, selected: t.choix[need.colonne] === value }, text))) : null);
+        const hint = t.fcfa && need.colonne === "currency" ? "Vos lignes disent FCFA. Dites lequel : XAF (Afrique centrale) ou XOF (Afrique de l'Ouest)."
+          : !need.obligatoire ? "" : need.pour_tous.length ? "Pas trouvée. Choisissez la colonne, ou une seule réponse pour toutes les lignes." : "Pas trouvée. Choisissez la colonne.";
+        const proposal = t.proposes.includes(need.colonne) ? t.choix[need.colonne] : null;
         const row = el("div", { class: "need" }, el("label", { for: id }, need.libelle, need.obligatoire ? null : el("span", { class: "opt" }, "Facultatif")), pick, example);
         const show = () => {
           const found = t.entetes.find((h) => h.position === pick.value);
-          example.textContent = found ? found.exemples.filter(Boolean).map((text) => text.replace(/^(\d{4})-(\d\d)-(\d\d)$/, "$3/$2/$1")).join("  |  ") || "(vide)" : "";
+          example.textContent = found ? found.exemples.filter(Boolean).map((text) => text.replace(/^(\d{4})-(\d\d)-(\d\d)$/, "$3/$2/$1")).join("  |  ") || "(vide)" : pick.value ? "" : hint;
+          if (proposal && pick.value === proposal) example.prepend(el("span", { class: "tag fresh" }, "Proposé"), " ");
           row.classList.toggle("miss", need.obligatoire && !pick.value);
           picks[t.role][need.colonne] = pick.value;
         };
-        pick.addEventListener("change", () => { dirty = true; show(); });
+        pick.addEventListener("change", () => {
+          dirty = true;
+          show();
+          // One company mostly has one currency: the answer fills the tables that still wait for it.
+          if (need.colonne === "currency" && pick.value.startsWith("=")) currencies.filter((c) => !c.pick.value).forEach((c) => { c.pick.value = pick.value; c.show(); });
+          title();
+        });
+        if (need.colonne === "currency") currencies.push({ pick, show });
         show();
-        return row;
+        return { row, open: (need.obligatoire && !pick.value) || Boolean(proposal) };
       });
-      return card(t.titre, t.place, el("div", { class: "needs" }, rows));
+      // What was asked or proposed stays in sight. What was recognised is one click away.
+      const look = rows.filter((r) => r.open).map((r) => r.row), rest = rows.filter((r) => !r.open).map((r) => r.row);
+      const sure = t.besoins.filter((need) => t.choix[need.colonne] && !t.proposes.includes(need.colonne)).length;
+      return card(t.titre, t.place, look.length ? el("div", { class: "needs" }, look) : null,
+        el("details", { class: "closer", open: ready }, el("summary", {}, el("span", { class: "k" }, "Reconnu"), `${many(sure, "colonne", "colonnes")}. Voir ou changer`),
+          el("div", { class: "needs" }, rest)));
     });
     const usable = view.tableaux.some((t) => t.place);
     const confirm = () => act("/api/colonnes", { tableaux: picks }).then((done) => {
@@ -318,13 +335,18 @@
       dirty = false;
       if (ready) go("a-traiter"); else draw();
     });
-    const missing = view.tableaux.filter((t) => !t.reconnu).length;
+    const count = () => view.tableaux.filter((t) => !t.place).length + view.tableaux.reduce((sum, t) =>
+      sum + (t.place ? t.besoins.filter((need) => need.obligatoire && !picks[t.role][need.colonne]).length : 0), 0);
+    const missing = count();
     const named = new Set(view.tableaux.filter((t) => t.place && !t.reconnu).map((t) => t.titre.toLowerCase()));
-    const refused = view.refus.filter((p) => !named.has(p.place));  // the table below says it better
-    return [head(ready ? "Vos tableaux" : missing ? "Il manque une information" : "Gate a bien compris ?", ready ? "Les colonnes que vous avez confirmées. Vous pouvez en changer."
-      : missing ? "Choisissez ce qui est en rouge, et vérifiez le reste avec les exemples. Vous ne le ferez qu'une fois pour ce dossier."
-      : "Vérifiez que chaque colonne est la bonne, avec les exemples à droite. Vous ne le ferez qu'une fois pour ce dossier.",
-    usable && !view.dossier.exemple ? button(ready ? "Enregistrer et relire" : missing ? "Lancer le contrôle" : "Oui, lancer le contrôle", confirm, "primary") : null),
+    const shown = new Set(view.tableaux.map((t) => t.place));
+    const refused = view.refus.filter((p) => !named.has(p.place) && !shown.has(p.place));  // the table below says it better
+    const top = head(ready ? "Vos tableaux" : missing ? "Il manque une information" : "Gate a bien compris ?", ready ? "Les colonnes que vous avez confirmées. Vous pouvez en changer."
+      : missing ? "Complétez ce qui est en rouge. Gate a trouvé le reste : jetez un œil à ce qui est marqué «\u00a0Proposé\u00a0». Une seule fois pour ce dossier."
+      : "Gate a tout trouvé. Jetez un œil à ce qui est marqué «\u00a0Proposé\u00a0», puis lancez. Une seule fois pour ce dossier.",
+    usable && !view.dossier.exemple ? button(ready ? "Enregistrer et relire" : "Lancer le contrôle", confirm, "primary") : null);
+    const title = () => { if (!ready) top.querySelector("h2").textContent = count() ? "Il manque une information" : "Gate a bien compris ?"; };
+    return [top,
     refused.length ? card("Ce qui bloque", null, fixes(refused, refused.length)) : null,
     view.dossier.exemple ? el("p", { class: "note" }, "L'exemple ne se modifie pas.") : null, blocks];
   }

@@ -13,6 +13,7 @@ from itertools import islice
 from pathlib import Path
 
 from engine.schema import MAX_DATA_ROWS, MAX_FILE_BYTES
+from rrg_workspace.money import SUPPORTED_CURRENCIES
 
 from .catalogue import plain
 from .convert import UnreadableError
@@ -77,11 +78,36 @@ NAMES = {
     role: {heading(label): col for cols in (NEEDED, OPTIONAL) for col, labels in cols[role].items() for label in labels}
     for role in NEEDED
 }
-Extra = Mapping[str, Mapping[str, str]]  # role -> heading chosen by the client -> column
+# An invoice table without a due date: so many days after the invoice. Not something a file can hold.
+AFTER_ISSUE = "\x02"
+# What the client can say once for a whole table, when it has no such column.
+SAME_FOR_ALL: dict[str, dict[str, tuple[str, ...]]] = {
+    CONTRACTS: {"trigger": ("à date", "à la livraison", "à l'étape"), "currency": SUPPORTED_CURRENCIES},
+    INVOICES: {
+        "currency": SUPPORTED_CURRENCIES,
+        "tax": ("0",),
+        "due": tuple(f"{AFTER_ISSUE}{days}" for days in (0, 15, 30, 45, 60, 90)),
+    },
+    RECEIPTS: {"currency": SUPPORTED_CURRENCIES, "mode": ("VIR",)},
+}
 
 
-def _names(extra: Extra | None) -> dict[str, dict[str, str]]:
-    return {role: {**names, **(extra or {}).get(role, {})} for role, names in NAMES.items()}
+@dataclass(frozen=True, slots=True)
+class Chosen:
+    """What the client confirmed beyond the headers known from the start."""
+
+    columns: Mapping[str, Mapping[str, str]] = field(default_factory=dict)  # role -> heading -> column ("" for none)
+    fixed: Mapping[str, Mapping[str, str]] = field(default_factory=dict)  # role -> column -> value of every line
+    places: Mapping[str, str] = field(default_factory=dict)  # role -> the only table these values are for
+
+    def names(self, role: str) -> dict[str, str]:
+        return {**NAMES[role], **self.columns.get(role, {})}
+
+    def values(self, role: str, place: str) -> Mapping[str, str]:
+        return self.fixed.get(role, {}) if self.places.get(role) == place else {}
+
+
+KNOWN = Chosen()  # the headers known from the start, and nothing else
 
 
 @dataclass(slots=True)
@@ -182,18 +208,22 @@ def _filled(reader: _Reader) -> Iterator[list[str]]:
     return (cells for cells in reader if reader.broken or any(cell.strip() for cell in cells))
 
 
-SAMPLES = 3
+SAMPLES = 20
 
 
-def _identify(table: Table, reader: _Reader, names: dict[str, dict[str, str]]) -> Table:
+def _identify(table: Table, reader: _Reader, chosen: Chosen) -> Table:
     table.first = [(reader.line_num, cells) for cells in islice(_filled(reader), HEADER_WITHIN + SAMPLES)]
+    names = {role: chosen.names(role) for role in NEEDED}
+    given = {role: chosen.values(role, table.place) for role in NEEDED}
     for at, (line, cells) in enumerate(table.first[:HEADER_WITHIN]):
         for role, needed in NEEDED.items():
             known = {names[role].get(heading(cell)) for cell in cells}
-            lacks = [labels[0] for column, labels in needed.items() if column not in known]
+            lacks = [
+                labels[0] for column, labels in needed.items() if column not in known and column not in given[role]
+            ]
             if not lacks:
                 table.roles.append(role)
-            elif role not in table.lacks or len(lacks) < len(table.lacks[role]):
+            elif lacks and (role not in table.lacks or len(lacks) < len(table.lacks[role])):
                 table.lacks[role] = lacks
             else:
                 continue
@@ -204,7 +234,7 @@ def _identify(table: Table, reader: _Reader, names: dict[str, dict[str, str]]) -
     return table
 
 
-def _tables(path: Path, names: dict[str, dict[str, str]]) -> list[Table]:
+def _tables(path: Path, chosen: Chosen) -> list[Table]:
     if path.suffix.lower() in TO_XLSX:
         return [Table(path, why=TO_XLSX[path.suffix.lower()])]
     try:
@@ -212,7 +242,7 @@ def _tables(path: Path, names: dict[str, dict[str, str]]) -> list[Table]:
             return [
                 Table(path, sheet, why="feuille masquée ; affichez-la si elle compte")
                 if sheet and sheet.hidden
-                else _identify(Table(path, sheet), reader, names)
+                else _identify(Table(path, sheet), reader, chosen)
                 for sheet, reader in readers
             ]
     except UnreadableError as exc:
@@ -225,10 +255,9 @@ def files(folder: Path) -> list[Path]:
     return sorted(p for p in folder.iterdir() if p.suffix.lower() in wanted and not p.name.startswith((".", "~$")))
 
 
-def survey(folder: Path, extra: Extra | None = None) -> list[Table]:
+def survey(folder: Path, chosen: Chosen = KNOWN) -> list[Table]:
     """Every table of the folder, from its first lines only."""
-    names = _names(extra)
-    return [table for path in files(folder) for table in _tables(path, names)]
+    return [table for path in files(folder) for table in _tables(path, chosen)]
 
 
 def choose(tables: list[Table], problems: list[Problem]) -> dict[str, Table]:
@@ -263,15 +292,14 @@ def choose(tables: list[Table], problems: list[Problem]) -> dict[str, Table]:
 
 
 def find_tables(
-    folder: Path, problems: list[Problem], notes: list[str], extra: Extra | None = None
+    folder: Path, problems: list[Problem], notes: list[str], chosen: Chosen = KNOWN
 ) -> dict[str, list[Row]]:
     """The rows of each role, with what was used and what was not in `notes`."""
-    tables = survey(folder, extra)
+    tables = survey(folder, chosen)
     used = choose(tables, problems)
     if problems:
         return {}
-    names = _names(extra)
-    rows = {role: _load(table, role, names[role], problems, notes) for role, table in used.items()}
+    rows = {role: _load(table, role, chosen, problems, notes) for role, table in used.items()}
     for table in tables:
         if not table.roles:
             close = table.closest()
@@ -292,12 +320,12 @@ def _refusal(table: Table, role: str) -> Problem:
     )
 
 
-def _load(table: Table, role: str, names: dict[str, str], problems: list[Problem], notes: list[str]) -> list[Row]:
+def _load(table: Table, role: str, chosen: Chosen, problems: list[Problem], notes: list[str]) -> list[Row]:
     said: list[str] = []
     try:
         with _opened(table.path) as readers:
             reader = next(reader for sheet, reader in readers if sheet == table.sheet)
-            rows = _rows(table, role, names, reader, said)
+            rows = _rows(table, role, chosen, reader, said)
     except UnreadableError as exc:
         problems.append(Problem(table.place, None, "", "", str(exc)))
         return []
@@ -312,12 +340,33 @@ def _is_total(cells: list[str]) -> bool:
     return len(texts) == 1 and _TOTAL.fullmatch(heading(texts[0])) is not None
 
 
-def _rows(table: Table, role: str, names: dict[str, str], reader: _Reader, said: list[str]) -> list[Row]:
+def _same_for_all(role: str, given: Mapping[str, str]) -> list[str]:
+    said = []
+    for column, value in given.items():
+        shown = f"{value[1:]} jour(s) après la facture" if value.startswith(AFTER_ISSUE) else value
+        said.append(f"{NEEDED[role][column][0]} : {shown}, pour toutes les lignes, d'après votre choix")
+    return said
+
+
+def _after_sheet(reader: SheetReader, header: list[str], rows: list[Row], said: list[str]) -> None:
+    """Merged cells and hidden lines are known only once the whole sheet is read."""
+    known = {i for i, col in enumerate(header) if col}
+    for at, column in reader.under_merge([row.line for row in rows], known):
+        rows[at].broken[header[column]] = MERGED
+    if reader.cells.hidden:
+        said.append(f"{reader.cells.hidden} ligne(s) masquée(s) dans Excel, lue(s) comme les autres")
+
+
+def _rows(table: Table, role: str, chosen: Chosen, reader: _Reader, said: list[str]) -> list[Row]:
+    names, given = chosen.names(role), chosen.values(role, table.place)
     header: list[str] = []
     while reader.line_num != table.header:
         header = [names.get(heading(cell), "") for cell in next(reader)]
     if any(n > 1 for c, n in Counter(header).items() if c):
         raise UnreadableError("deux colonnes donnent la même information")
+    if not given.keys().isdisjoint(header):
+        raise UnreadableError("une colonne et une valeur unique donnent la même information")
+    said += _same_for_all(role, given)
     if "" in header:
         said.append(f"{header.count('')} colonne(s) ignorée(s)")
     if isinstance(reader, _CsvReader) and reader.note:
@@ -331,15 +380,11 @@ def _rows(table: Table, role: str, names: dict[str, str], reader: _Reader, said:
             continue
         if len(rows) >= MAX_DATA_ROWS:
             raise UnreadableError("trop de lignes (250 000 au maximum)")
-        used = {col: cell for col, cell in zip(header, cells, strict=True) if col}
+        used = {**given, **{col: cell for col, cell in zip(header, cells, strict=True) if col}}
         broken = {header[i]: why for i, why in reader.broken.items() if i < len(header) and header[i]}
         rows.append(Row(role, reader.line_num, used, table.place, broken))
     if isinstance(reader, SheetReader):
-        known = {i for i, col in enumerate(header) if col}
-        for at, column in reader.under_merge([row.line for row in rows], known):
-            rows[at].broken[header[column]] = MERGED
-        if reader.cells.hidden:
-            said.append(f"{reader.cells.hidden} ligne(s) masquée(s) dans Excel, lue(s) comme les autres")
+        _after_sheet(reader, header, rows, said)
     if totals:
         said.append(f"ligne(s) de total ignorée(s) : {', '.join(map(str, totals))}")
     if not rows:

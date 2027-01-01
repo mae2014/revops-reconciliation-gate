@@ -15,6 +15,8 @@ VERSION = 1
 @dataclass(slots=True)
 class FolderChoices:
     columns: dict[str, dict[str, str]] = field(default_factory=dict)  # role -> heading -> column ("" for none)
+    fixed: dict[str, dict[str, str]] = field(default_factory=dict)  # role -> column -> value of every line
+    places: dict[str, str] = field(default_factory=dict)  # role -> the table these values are for
     confirmed: dict[str, list[Any]] = field(default_factory=dict)  # role -> [place, [[heading, column], ...]]
     limits: dict[str, str] = field(default_factory=dict)  # currency -> alert threshold
     day: str | None = None  # None: today
@@ -64,7 +66,8 @@ class Settings:
 
 def _choices(raw: dict[str, Any]) -> FolderChoices:
     found = FolderChoices(**raw)
-    flat = [*found.limits.values(), *(c for names in found.columns.values() for c in names.values())]
+    flat = [*found.limits.values(), *found.places.values()]
+    flat += [text for role in (*found.columns.values(), *found.fixed.values()) for text in role.values()]
     if not isinstance(found.delay, int) or not all(isinstance(text, str) for text in flat):
         raise TypeError("choices")
     if not all(len(given) == 2 for given in found.confirmed.values()):

@@ -38,6 +38,8 @@
 .ri[aria-current="true"] { background: var(--raised); }
 
 /* Columns and settings */
+.card .closer .needs { padding: 0 18px 8px; }
+.needs + .closer { margin-top: 8px; }
 .needs { display: grid; }
 .need { display: grid; grid-template-columns: minmax(150px, 210px) minmax(180px, 280px) minmax(0, 1fr); gap: 6px 18px; align-items: center;
         padding: 12px 0; border-top: 1px solid var(--line); }

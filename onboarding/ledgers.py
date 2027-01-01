@@ -20,7 +20,18 @@ from .aside import CREDIT_NOTE, Links, Numbers, folded
 from .catalogue import plain
 from .convert import UnreadableError
 from .reading import Problem
-from .tables import CONTRACTS, INVOICES, NEEDED, OPTIONAL, RECEIPTS, Extra, Row, find_tables
+from .tables import (
+    AFTER_ISSUE,
+    CONTRACTS,
+    INVOICES,
+    KNOWN,
+    NEEDED,
+    OPTIONAL,
+    RECEIPTS,
+    Chosen,
+    Row,
+    find_tables,
+)
 
 DATES = {CONTRACTS: ("due",), INVOICES: ("date", "due", "period"), RECEIPTS: ("date", "certificate")}
 TRIGGERS: dict[str, Trigger] = {
@@ -261,7 +272,11 @@ class _Desk:
         name, customer = self.number(row, "invoice"), self.customer(row)
         issued, note = self.read.day(row, "date"), row["note"]
         net, tax = self.read.money(row, "net"), self.read.money(row, "tax")
-        due, contract = self.read.day(row, "due"), folded(self.number(row, "contract"))
+        if row["due"].startswith(AFTER_ISSUE):
+            due = issued + timedelta(days=int(row["due"][1:]))
+        else:
+            due = self.read.day(row, "due")
+        contract = folded(self.number(row, "contract"))
         void = plain(note) in ("annulee", "annule")
         if self.pasted(row, folded(name), customer, issued, net, tax, due, contract, row["period"], note):
             return
@@ -542,9 +557,9 @@ class _Control:
         return found
 
 
-def read(folder: Path, cutoff: date, order: str | None, delay: int, extra: Extra | None = None) -> Ledgers:
+def read(folder: Path, cutoff: date, order: str | None, delay: int, chosen: Chosen = KNOWN) -> Ledgers:
     out = Ledgers()
-    rows = find_tables(folder, out.problems, out.notes, extra)
+    rows = find_tables(folder, out.problems, out.notes, chosen)
     for file, columns in DATES.items():
         for column in columns:
             if convert.swapped(r[column] for r in rows.get(file, [])):

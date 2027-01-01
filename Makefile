@@ -32,7 +32,7 @@ test:
 browser: test-browser test-accessibility
 
 test-browser:
-	RRG_BROWSER_REQUIRED=1 $(PYTHON) -m pytest -q --min-browser-passed=186 tests_browser
+	RRG_BROWSER_REQUIRED=1 $(PYTHON) -m pytest -q --min-browser-passed=188 tests_browser
 
 test-accessibility:
 	RRG_BROWSER_REQUIRED=1 $(PYTHON) -m pytest -q --min-browser-passed=6 tests_browser/axe_checks.py
