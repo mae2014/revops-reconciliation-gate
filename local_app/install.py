@@ -30,7 +30,7 @@ MAC_LAUNCHER = """#!/bin/bash
 # Starts Gate in the background, then ends: each double click is a new start, and Gate opens the page already there.
 cd "$(dirname "$0")/../Resources/programme" || exit 1
 python={python}
-if ! "$python" -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1; then
+if ! "$python" -c 'import sys, pyexpat; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1; then
   /usr/bin/osascript -e 'display dialog "Python a changé sur ce Mac. Double-cliquez de nouveau sur INSTALLER-MAC." buttons {{"OK"}} with title "Reconciliation Gate"'
   exit 1
 fi

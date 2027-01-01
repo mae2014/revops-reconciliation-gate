@@ -209,6 +209,20 @@ def test_the_mac_launcher_runs_from_any_folder_and_skips_an_old_python(tmp_path)
 
 
 @posix
+@pytest.mark.parametrize("name", ["OUVRIR-MAC.command", "INSTALLER-MAC.command"])
+def test_a_recent_python_that_cannot_read_excel_is_skipped(tmp_path, name):
+    """Seen on a real Mac: Homebrew's Python 3.13 whose pyexpat no longer loads."""
+    (tmp_path / "pyexpat.py").write_text("raise ImportError('Symbol not found')")
+    fake_python(tmp_path / "broken", "python3.13", f'PYTHONPATH="{tmp_path}" exec "{sys.executable}" "$@"')
+    fake_python(tmp_path / "good", "python3.12", 'case "$1" in -c) exit 0;; esac; echo "good: $*"')
+    script = ROOT / name
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "GATE_NO_OPEN": "1"}
+    env["ONBOARDING_PYTHON_FOLDERS"] = f"{tmp_path / 'broken'} {tmp_path / 'good'}"
+    done = subprocess.run(["/bin/bash", str(script)], env=env, capture_output=True, text=True, check=False)  # noqa: S603
+    assert "good: -m" in done.stdout, done.stdout + done.stderr
+
+
+@posix
 def test_the_mac_launcher_says_what_to_install_and_never_calls_apples_python(tmp_path):
     done, copy = launch(tmp_path, "", path="/usr/bin:/bin" if sys.platform == "darwin" else "/nowhere")
     if sys.platform == "darwin":

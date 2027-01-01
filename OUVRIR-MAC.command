@@ -20,13 +20,14 @@ find_python() {
   return 1
 }
 
-usable() { "$1" -c 'import sys; sys.exit(sys.version_info < (3, 11))' </dev/null >/dev/null 2>&1; }
+# A Python can be recent and broken: after an update of Homebrew, pyexpat, which reads Excel files, may not load.
+usable() { "$1" -c 'import sys, pyexpat; sys.exit(sys.version_info < (3, 11))' </dev/null >/dev/null 2>&1; }
 
 if python="$(find_python)"; then
   "$python" -m onboarding guide
   status=$?
 else
-  echo "Il manque un programme gratuit sur ce Mac : Python, version 3.11 ou plus récente."
+  echo "Il manque un programme gratuit sur ce Mac : Python, version 3.11 ou plus récente, en bon état."
   echo "1. Téléchargez-le sur https://www.python.org/downloads/"
   echo "2. Ouvrez le fichier téléchargé et suivez les étapes."
   echo "3. Double-cliquez de nouveau sur OUVRIR-MAC."
