@@ -5,3 +5,5 @@ ruff==0.17.6
 mypy==2.4.1
 coverage==7.18.0
 pyyaml==6.0.4
+# The isolated browser job installs its full hash lock from requirements-browser.txt.
+playwright==1.63.0

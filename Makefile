@@ -2,7 +2,7 @@
 PYTHON ?= python3
 AS_OF  ?= 2026-11-30
 
-.PHONY: help lint typecheck test benchmark determinism ui-sync ui-check integrity error-codes readme serve verify clean
+.PHONY: help lint typecheck test benchmark determinism ui-sync ui-check integrity error-codes readme serve verify clean browser test-browser test-accessibility
 
 help:
 	@echo "make lint          ruff lint and format check (no changes made)"
@@ -16,7 +16,8 @@ help:
 	@echo "make error-codes   regenerate docs/error-codes.md from engine/errors.py"
 	@echo "make readme        regenerate the figures in README.md from the data they describe"
 	@echo "make serve         serve ui/ locally with the exact HTTP headers of ui/vercel.json"
-	@echo "make verify        all of the above checks, in order"
+	@echo "make verify        core checks without a browser"
+	@echo "make browser       full Chromium and axe-core checks (docs/viewer-acceptance.md)"
 
 lint:
 	ruff check .
@@ -27,6 +28,14 @@ typecheck:
 
 test:
 	$(PYTHON) -m pytest -q
+
+browser: test-browser test-accessibility
+
+test-browser:
+	RRG_BROWSER_REQUIRED=1 $(PYTHON) -m pytest -q --min-browser-passed=175 tests_browser
+
+test-accessibility:
+	RRG_BROWSER_REQUIRED=1 $(PYTHON) -m pytest -q --min-browser-passed=6 tests_browser/axe_checks.py
 
 benchmark:
 	$(PYTHON) -m engine.benchmark --data sample_data

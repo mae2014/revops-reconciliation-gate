@@ -23,6 +23,10 @@ All notable changes to this project are documented here. The format follows
 - **Three hand-kept tables** (`python -m onboarding carnets`, local candidate, in French): reads untidy contracts, invoices and
   receipts, announces what it assumed, and proposes how a receipt covers several invoices, to be confirmed. Rules:
   `docs/onboarding-ledgers.md`. Guide in French: `docs/guide-trois-tableaux.md`.
+- **One viewer**: the workspace screens (exposure, control library, data quality, identification and integrity, report preview,
+  source record), their fixes for phones, keyboard and evidence checks, and the plain wording of 17 December are now one
+  version. Fingerprints and technical names start folded under "Technical details"; long lists are drawn a page at a time.
+  175 browser tests and the axe-core checks run in their own CI job.
 - **Wrong lines set aside**: one wrong line no longer stops the three-table control. Its customers leave the control, or their
   reminders are suspended when the line is a receipt, and the output starts with what is missing.
 

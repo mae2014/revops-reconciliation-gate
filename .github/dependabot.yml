@@ -14,3 +14,7 @@ updates:
     groups:
       dev-tools:
         patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /tests_browser
+    schedule:
+      interval: weekly
