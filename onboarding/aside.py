@@ -10,22 +10,30 @@ from .catalogue import plain
 from .tables import CONTRACTS, INVOICES, RECEIPTS, Row
 
 CREDIT_NOTE = re.compile(r"\s*avoir sur\s+([^\s:]+)\s*(?::.*)?", re.IGNORECASE | re.DOTALL)
+_WORD = re.compile(r"[\w-]+")
 
 
 def folded(raw: str) -> str:
     return raw.strip().casefold()
 
 
-def cited(label: str, numbers: Iterable[str]) -> list[str]:
-    """The invoice numbers written in a label. A short number without a letter could be anything."""
-    text = label.casefold()
-    return [
-        key
-        for key in numbers
-        if (len(key) >= 4 or any(ch.isalpha() for ch in key))
-        and key in text
-        and re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", text)
-    ]
+class Numbers:
+    """The invoice numbers that a label can cite, found without trying each of them on each label."""
+
+    def __init__(self, numbers: Iterable[str]) -> None:
+        self.keys: dict[str, list[tuple[int, str]]] = defaultdict(list)  # first word -> place in the order, number
+        for place, key in enumerate(numbers):
+            if len(key) >= 4 or any(ch.isalpha() for ch in key):  # a short number without a letter could be anything
+                first = _WORD.match(key)
+                self.keys[first[0] if first else ""].append((place, key))
+
+    def cited(self, label: str) -> list[str]:
+        """The numbers written in a label, in the order the invoices were given."""
+        text = label.casefold()
+        found = [item for word in {"", *_WORD.findall(text)} for item in self.keys.get(word, ())]
+        return [
+            key for _, key in sorted(found) if key in text and re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", text)
+        ]
 
 
 def who(row: Row) -> str:
@@ -52,6 +60,7 @@ class Links:
                     self.by_invoice[folded(row["invoice"])].add(name)
         for numbers in (self.by_contract, self.by_invoice):
             numbers.pop("", None)
+        self.numbers = Numbers(self.by_invoice)
 
     def touched(self, row: Row) -> set[str]:
         """The customers of a line. Kept, because a long file is asked about several times."""
@@ -63,7 +72,7 @@ class Links:
     def search(self, row: Row) -> set[str]:
         found = {who(row)}
         if row.file == RECEIPTS:
-            for number in cited(row["label"], self.by_invoice):
+            for number in self.numbers.cited(row["label"]):
                 found |= self.by_invoice[number]
             return (found & self.names.keys()) - {""}
         found |= self.by_contract.get(folded(row["contract"]), set())

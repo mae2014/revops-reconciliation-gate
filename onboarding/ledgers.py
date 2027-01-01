@@ -16,7 +16,7 @@ from rrg_workspace.money import MINOR_UNITS, Money
 from rrg_workspace.records import Records
 
 from . import convert
-from .aside import CREDIT_NOTE, Links, cited, folded
+from .aside import CREDIT_NOTE, Links, Numbers, folded
 from .catalogue import plain
 from .convert import UnreadableError
 from .reading import Problem
@@ -173,6 +173,7 @@ class _Desk:
         self.dues: dict[str, list[Obligation]] = defaultdict(list)  # contract -> amounts to invoice
         self.amendments: list[Amendment] = []
         self.invoices: dict[str, Invoice] = {}  # folded number -> invoice
+        self.numbers = Numbers(())  # filled once every invoice is known
         self.lines: dict[str, list[InvoiceLine]] = defaultdict(list)
         self.credits: list[Credit] = []
         self.payments: list[Payment] = []
@@ -355,7 +356,7 @@ class _Desk:
         fee, withheld = self.read.blank_money(row, "fee", net), self.read.blank_money(row, "withheld", net)
         key = f"{row.place} ligne {row.line}"
         payment = Payment(key, customer, paid_on, net.add(fee), fee, status, withheld)
-        named = cited(row["label"], self.invoices)
+        named = self.numbers.cited(row["label"])
         if withheld.amount and len(named) != 1:
             raise _BadCellError("withheld", "le libellé doit citer la seule facture concernée par cette retenue")
         if row["certificate"]:
@@ -465,7 +466,7 @@ def _receipts(rows: list[Row], out: Ledgers, reader: _Reader, desk: _Desk) -> No
     reader.each(
         (r for r in rows if r["amount"] or r.broken), lambda r: dated.append((reader.day(r, "date"), r.line, r))
     )
-    left = desk.open_amounts()
+    left, desk.numbers = desk.open_amounts(), Numbers(desk.invoices)
     reader.each((r for _, _, r in sorted(dated, key=lambda d: d[:2])), lambda r: desk.receipt(r, left))
 
 

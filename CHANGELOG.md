@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- `carnets` finds the invoices cited by a payment without trying every number on every label. Same result, checked against the rule
+  itself. On invented data, 20,000 contracts, invoices and payments went from 24.6 s to 5.2 s; 80,000 of each take 23.5 s.
+
 ### Added
 - **Excel workbooks and tables found by their columns** ([rules](docs/onboarding-files.md)): `carnets` reads `.xlsx` and CSV files
   under any name, and refuses two tables for one role. `verifier` and `rapport` read `.xlsx` under the fixed names. Struck-through

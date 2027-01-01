@@ -12,6 +12,7 @@ import pytest
 
 from onboarding import ledgers, tables, workbook
 from onboarding.__main__ import main
+from onboarding.aside import Numbers
 from onboarding.convert import UnreadableError, swapped
 from onboarding.workbook import SheetReader, Style, Workbook, style_of
 from tests import test_onboarding as five
@@ -548,3 +549,40 @@ def test_an_old_workbook_says_what_to_do(client):
     Path("client/factures.csv").rename("client/factures.xls")
     assert five.run() == 1
     assert any("factures.xls : ancien format" in row[3] for row in five.problems())
+
+
+# ---- Citations on a long list of invoices --------------------------------------------------------------
+
+
+def one_by_one(label, numbers):
+    """The rule itself, with every number tried on the label."""
+    text = label.casefold()
+    return [
+        key
+        for key in numbers
+        if (len(key) >= 4 or any(ch.isalpha() for ch in key))
+        and re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", text)
+    ]
+
+
+def test_cited_numbers_are_the_same_as_when_each_is_tried():
+    chance = random.Random(3)
+    alphabet = ["fac", "-", "1", "12", "2026", " ", "/", ".", "é", "#", "a"]
+
+    def text(size):
+        return "".join(chance.choice(alphabet) for _ in range(chance.randint(1, size)))
+
+    cited = 0
+    for _ in range(3000):
+        numbers = list(dict.fromkeys(filter(None, (text(4).strip() for _ in range(6)))))
+        label = text(4).join(chance.choice([text(3), *numbers]) for _ in range(4))
+        found = Numbers(numbers).cited(label)
+        assert found == one_by_one(label, numbers), (label, numbers)
+        cited += len(found)
+    assert cited > 1000
+
+
+def test_a_label_is_compared_with_its_own_words_only():
+    numbers = Numbers(f"fac-{i}" for i in range(50_000))
+    assert numbers.cited("VIR FAC-17 et FAC-4") == ["fac-4", "fac-17"]
+    assert max(map(len, numbers.keys.values())) == 1
